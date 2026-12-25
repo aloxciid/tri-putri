@@ -64,10 +64,11 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 
 - **Papan kamar:** warna per keadaan: kosong, terisi, check-in hari ini, check-out hari ini/terlambat. Ketuk kamar untuk melihat foto, tamu, dan pesanan berikutnya.
 - **Reservasi:** tanggal bentrok ditolak dan kamar yang kosong langsung ditawarkan. Tanggal check-out boleh sama dengan check-in tamu berikutnya.
-- **Harga:** tamu langsung memakai harga kamar. Pesanan dari aplikasi booking boleh memakai harga lain. Admin boleh mengubah semua harga.
+- **Harga:** terisi otomatis dari harga kamar, tapi siapa pun boleh memakai harga khusus. Kalau harganya berbeda, alasannya wajib diisi dan tercatat di log.
 - **Extend:** kalau kamar sudah dipesan orang lain, aplikasi menawarkan kamar kosong. Tamu bisa pindah kamar untuk malam tambahan, dan tagihannya tetap satu.
 - **Check-out lebih awal** otomatis mengurangi malam yang ditagih.
-- **Tagihan:** kamar + sewa motor + laundry + biaya lain, dikurangi pembayaran (bisa beberapa kali: DP, pelunasan).
+- **Layanan tambahan:** daftar diatur admin (misalnya sewa motor 110cc Rp80.000/hari, 150cc Rp150.000/hari, mobil, laundry per kg), harga bisa disesuaikan saat mencatat.
+- **Tagihan:** kamar + layanan tambahan, dikurangi pembayaran (bisa beberapa kali: DP, pelunasan).
 - **Foto kamar:** maksimal 5 per kamar, dikecilkan otomatis (target 40 KB), hanya admin yang bisa menambah atau menghapus.
 - Tamu baru diarsip setelah semua kamarnya check-out atau batal dan tagihannya lunas.
 

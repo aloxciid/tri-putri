@@ -179,6 +179,8 @@ input[type=search] { margin-bottom: 12px; }
 /* ---------- Homestay ---------- */
 .catatan > .aksi-res { flex-basis: 100%; }
 .aksi-res button { flex: 1 1 auto; }
+.layanan-baris .kolom:first-child { grid-column: 1 / -1; }
+.layanan-baris > button { grid-column: 1 / -1; justify-self: start; }
 .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ringkas-papan { margin-top: 0; }
 .papan { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }

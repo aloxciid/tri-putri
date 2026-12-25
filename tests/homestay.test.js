@@ -32,7 +32,8 @@ cek('akses: staff gym tidak bisa membuka homestay; staff homestay tidak bisa pen
 cek('admin membuat kamar; nama dobel ditolak', () => {
   tolak(api('hsSimpanAtur', { kamar: [{ nama: '101', harga: 250000 }, { nama: '101', harga: 1 }] }, adm()), '', /dobel/);
   ok(api('hsSimpanAtur', { kamar: [1, 2, 3].map((i) => ({ nama: '10' + i, tipe: i === 3 ? 'Family' : 'Standar', harga: i === 3 ? 400000 : 250000 })),
-    tarif: { motor: 75000, laundry: 15000 } }, adm()));
+    layanan: [{ nama: 'Motor 110cc', satuan: 'hari', harga: 80000 }, { nama: 'Motor 150cc', satuan: 'hari', harga: 150000 }, { nama: 'Mobil', satuan: 'hari', harga: 0 }, { nama: 'Laundry', satuan: 'kg', harga: 15000 }] }, adm()));
+  tolak(api('hsSimpanAtur', { layanan: [{ nama: 'X', satuan: 'tahun', harga: 1 }] }, adm()), '', /Satuan/);
   ok(api('hsPapan', {}, hs())).kamar.forEach((k) => { K[k.nama] = k.id; });
   assert.strictEqual(Object.keys(K).length, 3);
 });
@@ -47,10 +48,13 @@ cek('pesan kamar: tanggal bentrok ditolak dan kamar kosong ditawarkan', () => {
   tolak(api('hsSimpan', { kamar: K['102'], tamu: 'X', checkin: '2027-08-20', checkout: '2027-08-22', langsungMasuk: true }, hs()), '', /belum tiba/);
   const p = ok(api('hsPapan', {}, hs())); assert.strictEqual(p.reservasi.find((x) => x.tamu === 'Anna').status, 'menginap');
 });
-cek('harga: tamu langsung ikut harga kamar; OTA boleh beda; admin bebas', () => {
-  tolak(api('hsSimpan', { kamar: K['103'], tamu: 'C', checkin: '2027-08-10', checkout: '2027-08-11', harga: 100000 }, hs()), '', /minta admin/);
-  R.ota = ok(api('hsSimpan', { kamar: K['103'], tamu: 'Chen', sumber: 'Booking.com', checkin: '2027-08-10', checkout: '2027-08-12', harga: 350000 }, hs()));
-  assert.strictEqual(tabel('Hs_Reservasi').find((r) => r.id === R.ota.id).harga, '350000');
+cek('harga: ikut harga kamar; harga khusus boleh untuk semua, alasan wajib dan tercatat', () => {
+  tolak(api('hsSimpan', { kamar: K['103'], tamu: 'C', checkin: '2027-08-10', checkout: '2027-08-11', harga: 100000 }, hs()), '', /Alasan harga khusus/);
+  R.ota = ok(api('hsSimpan', { kamar: K['103'], tamu: 'Chen', sumber: 'Booking.com', checkin: '2027-08-10', checkout: '2027-08-12', harga: 350000, alasanHarga: 'harga Booking.com' }, hs()));
+  const x = tabel('Hs_Reservasi').find((r) => r.id === R.ota.id); assert.strictEqual(x.harga, '350000'); assert.strictEqual(x.alasanHarga, 'harga Booking.com');
+  assert.ok(tabel('Log').some((l) => /harga khusus, patokan Rp400\.000: harga Booking\.com/.test(l.rincian)));
+  ok(api('hsSimpan', { id: R.ota.id, kamar: K['103'], tamu: 'Chen Wei', sumber: 'Booking.com', checkin: '2027-08-10', checkout: '2027-08-12', harga: 350000 }, hs())); // ubah nama: alasan lama tetap
+  assert.strictEqual(tabel('Hs_Reservasi').find((r) => r.id === R.ota.id).alasanHarga, 'harga Booking.com');
   tolak(api('hsSimpan', { kamar: K['103'], tamu: 'C', sumber: 'Lainnya', checkin: '2027-08-12', checkout: '2027-08-13', harga: 'abc' }, hs()));
 });
 cek('extend: kamar sama kalau kosong; kalau bentrok tawarkan kamar lain lalu pindah', () => {
@@ -63,13 +67,17 @@ cek('extend: kamar sama kalau kosong; kalau bentrok tawarkan kamar lain lalu pin
   ok(api('hsExtend', { id: seg[1].id, malam: 1 }, hs())); // dari reservasi terakhir, kamar 102 kosong
   const d = ok(api('hsDetail', { grup: R.a.grup }, hs())); assert.strictEqual(d.kamar, 3 * 250000 + 3 * 250000); assert.strictEqual(d.reservasi.length, 2);
 });
-cek('tambahan dan pembayaran; tagihan satu untuk semua kamar tamu', () => {
-  ok(api('hsTambahan', { grup: R.a.grup, jenis: 'motor', jumlah: 2, harga: 75000 }, hs()));
-  ok(api('hsTambahan', { grup: R.a.grup, jenis: 'laundry', jumlah: 3, harga: 15000, keterangan: 'kg' }, hs()));
-  tolak(api('hsTambahan', { grup: R.a.grup, jenis: 'lain', jumlah: 1, harga: 1000 }, hs()), '', /Keterangan/);
+cek('layanan tambahan fleksibel dan pembayaran; tagihan satu untuk semua kamar tamu', () => {
+  const lay = ok(api('hsPapan', {}, hs())).layanan, id = (n) => lay.find((l) => l.nama === n).id;
+  ok(api('hsTambahan', { grup: R.a.grup, layanan: id('Motor 150cc'), jumlah: 1, harga: 75000, keterangan: 'DK 1234 AB' }, hs()));
+  ok(api('hsTambahan', { grup: R.a.grup, layanan: id('Laundry'), jumlah: 5, harga: 15000 }, hs()));
+  tolak(api('hsTambahan', { grup: R.a.grup, layanan: 'lain', jumlah: 1, harga: 1000 }, hs()), '', /Nama biaya/);
+  tolak(api('hsTambahan', { grup: R.a.grup, layanan: 'kuda', jumlah: 1, harga: 1000 }, hs()), '', /Pilih layanan/);
+  const dt = ok(api('hsDetail', { grup: R.a.grup }, hs())).tambahan;
+  assert.strictEqual(dt[0].nama, 'Motor 150cc'); assert.strictEqual(dt[0].keterangan, 'DK 1234 AB'); assert.strictEqual(dt[1].satuan, 'kg');
   ok(api('hsBayar', { grup: R.a.grup, jumlah: 1000000, metode: 'tf' }, hs()));
   const d = ok(api('hsDetail', { grup: R.a.grup }, hs()));
-  assert.strictEqual(d.tagihan, 1500000 + 150000 + 45000); assert.strictEqual(d.sisa, 1695000 - 1000000);
+  assert.strictEqual(d.tagihan, 1500000 + 75000 + 75000); assert.strictEqual(d.sisa, 1650000 - 1000000);
   tolak(api('hsHapusItem', { jenis: 'bayar', id: d.bayar[0].id }, hs2()), 'AKSES');
 });
 cek('check-in hanya kalau tanggalnya tiba; batal oleh staff hanya sebelum menginap', () => {
@@ -86,7 +94,7 @@ cek('check-out lebih awal mengurangi malam; grup belum lunas tidak diarsip', () 
   let seg = tabel('Hs_Reservasi').filter((r) => r.grup === R.a.grup);
   assert.strictEqual(seg[0].checkout, '2027-08-12'); assert.strictEqual(seg[0].status, 'selesai'); assert.strictEqual(seg[0].arsip, '');
   ok(api('hsBatal', { id: seg[1].id, alasan: 'Pulang lebih awal' }, hs())); // reservasi lanjutan dibatalkan
-  const d = ok(api('hsDetail', { grup: R.a.grup }, hs())); assert.strictEqual(d.kamar, 2 * 250000); assert.strictEqual(d.sisa, 500000 + 195000 - 1000000);
+  const d = ok(api('hsDetail', { grup: R.a.grup }, hs())); assert.strictEqual(d.kamar, 2 * 250000); assert.strictEqual(d.sisa, 500000 + 150000 - 1000000);
   assert.ok(d.selesai); seg = tabel('Hs_Reservasi').filter((r) => r.grup === R.a.grup); assert.ok(seg.every((r) => r.arsip === '2027-08-12')); // lebih bayar: boleh diarsip
 });
 cek('foto kamar: admin saja, maksimal 5, hapus memindahkan file ke sampah', () => {
@@ -105,10 +113,10 @@ cek('kamar yang masih dipakai tidak bisa dihapus atau dinonaktifkan', () => {
 });
 cek('riwayat bulanan: malam terjual, okupansi, uang masuk', () => {
   const r = ok(api('hsRiwayat', { bulan: '2027-08' }, adm()));
-  assert.strictEqual(r.rekap.uangTf, 1000000); assert.strictEqual(r.rekap.motor, 150000);
+  assert.strictEqual(r.rekap.uangTf, 1000000); assert.strictEqual(r.rekap['layanan_Motor 150cc'], 75000); assert.strictEqual(r.rekap.layanan, 150000);
   assert.strictEqual(r.rekap.malam, 2 + 2 + 2); // Anna 2, Budi 2, Dewi 2
   assert.strictEqual(r.rekap.okupansi, Math.round(6 / (3 * 31) * 1000) / 10);
-  assert.ok(r.tamu.find((t) => t.tamu === 'Chen').batal);
+  assert.ok(r.tamu.find((t) => t.tamu === 'Chen Wei').batal);
 });
 cek('arsip: grup selesai pindah, tamu yang masih aktif tetap', () => {
   setJam('2027-09-05T02:00:00+08:00'); ctx.arsipOtomatis();

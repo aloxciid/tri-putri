@@ -48,35 +48,37 @@
     var hp = h('input', { type: 'tel', maxlength: 25, value: r.hp || '' }), asal = h('input', { maxlength: 40, value: r.asal || '' });
     var orang = h('input', { type: 'number', min: 1, max: 20, inputmode: 'numeric', value: r.orang || 1 });
     var sumber = A.pilihan({}, d.sumber.map(function (s) { return [s, s]; }), r.sumber || d.sumber[0]);
-    var harga = A.uang({}, r.harga), kolomHarga = A.kolom('Harga per malam', harga);
+    var harga = A.uang({ required: true }, r.harga), kolomHarga = A.kolom('Harga per malam', harga, ' ');
+    var alasanHarga = h('input', { maxlength: 100, value: r.alasanHarga || '', placeholder: 'Misalnya: tamu langganan, harga Booking.com, menginap lama' });
+    var kolomAlasan = A.kolom('Alasan harga khusus', alasanHarga), hargaTadi = r.kamar || '';
     var catatan = h('input', { maxlength: 200, value: r.catatan || '' });
     var langsung = h('input', { type: 'checkbox' }), kolomLangsung = h('label.centang', langsung, 'Tamu sudah datang (langsung check-in)');
     var ringkas = h('div.kotak-hasil', { 'aria-live': 'polite' }), saran = h('div');
     var hargaKamar = function () { var k = d.kamar.filter(function (x) { return x.id === kamar.value; })[0]; return k ? k.harga : 0; };
-    var bolehHarga = function () { return adminKah() || sumber.value !== d.sumber[0]; };
+
     function hitung() {
-      // Isi langsung dengan format ribuan; jangan memicu event input supaya tidak berputar terus
-      if (!bolehHarga() || !harga.value) { if (!r.id || kamar.value !== r.kamar) harga.value = hargaKamar() ? A.rp(hargaKamar()).replace('Rp', '') : ''; }
-      harga.disabled = !bolehHarga();
-      kolomHarga.querySelector('small') || kolomHarga.append(h('small', ''));
-      kolomHarga.querySelector('small').textContent = bolehHarga() ? 'Boleh diubah untuk pesanan dari ' + (adminKah() ? 'mana saja' : 'aplikasi booking') + '.' : 'Tamu langsung memakai harga kamar.';
+      // Ganti kamar = isi ulang dengan harga kamar itu (format ribuan, tanpa memicu event input)
+      if (kamar.value !== hargaTadi) { hargaTadi = kamar.value; harga.value = hargaKamar() ? A.rp(hargaKamar()).replace('Rp', '') : ''; }
+      var khusus = !!kamar.value && harga.nilai() !== hargaKamar();
+      kolomHarga.querySelector('small').textContent = kamar.value ? 'Harga kamar ' + A.rp(hargaKamar()) + '. Boleh diganti kalau ada harga khusus.' : 'Pilih kamar dulu.';
+      kolomAlasan.hidden = !khusus; alasanHarga.required = khusus;
       kolomLangsung.hidden = !!r.id || masuk.value > d.hariIni;
       var n = masuk.value && keluar.value ? malam(masuk.value, keluar.value) : 0;
       A.ganti(ringkas, n > 0 ? [h('div.baris-hasil', h('span', n + ' malam × ' + A.rp(harga.nilai())), h('b', A.rp(n * harga.nilai()))),
         h('div.baris-hasil', h('span', 'Check-in → check-out'), h('b', tgl(masuk.value) + ' → ' + tgl(keluar.value)))] : h('p.galat', 'Tanggal check-out harus setelah check-in.'));
     }
-    [kamar, masuk, keluar, sumber].forEach(function (x) { x.addEventListener('change', hitung); }); harga.addEventListener('input', function () { if (!harga.disabled) hitung(); });
+    [kamar, masuk, keluar, sumber].forEach(function (x) { x.addEventListener('change', hitung); }); harga.addEventListener('input', hitung);
     masuk.addEventListener('change', function () { if (keluar.value <= masuk.value) keluar.value = geser(masuk.value, 1); hitung(); });
     hitung();
     var dlg = A.dialog(r.id ? 'Ubah reservasi' : 'Reservasi baru', A.form([
       A.kolom('Kamar', kamar), h('div.dua', A.kolom('Check-in', masuk), A.kolom('Check-out', keluar)), ringkas, saran,
       A.kolom('Nama tamu', tamu), h('div.dua', A.kolom('Nomor HP / WA', hp), A.kolom('Jumlah orang', orang)), A.kolom('Asal / negara (boleh kosong)', asal),
-      A.kolom('Sumber pemesanan', sumber), kolomHarga, A.kolom('Catatan (boleh kosong)', catatan), kolomLangsung,
+      A.kolom('Sumber pemesanan', sumber), kolomHarga, kolomAlasan, A.kolom('Catatan (boleh kosong)', catatan), kolomLangsung,
       menginap && h('p.redup', 'Tamu sudah menginap, jadi kamar dan tanggal check-in terkunci. Untuk tambah malam pakai Extend.')
     ], 'Simpan', function () {
       A.ganti(saran);
       return A.api('hsSimpan', { id: r.id, kamar: kamar.value, checkin: masuk.value, checkout: keluar.value, tamu: tamu.value, hp: hp.value, asal: asal.value,
-        orang: orang.value, sumber: sumber.value, harga: harga.disabled ? '' : harga.nilai(), catatan: catatan.value, langsungMasuk: langsung.checked })
+        orang: orang.value, sumber: sumber.value, harga: harga.nilai(), alasanHarga: kolomAlasan.hidden ? '' : alasanHarga.value, catatan: catatan.value, langsungMasuk: langsung.checked })
         .then(function () { dlg.close(); A.pesan('Reservasi disimpan.'); segarkan(); }, function (e) {
           if (e.kode === 'BENTROK' && e.data && e.data.kosong) {
             A.ganti(saran, h('div.saran', h('p', e.data.kosong.length ? 'Kamar yang kosong di tanggal itu:' : 'Tidak ada kamar kosong di tanggal itu.'),
@@ -147,15 +149,16 @@
           r0.hp && h('p', h('a', { href: 'https://wa.me/' + wa, target: '_blank', rel: 'noopener noreferrer' }, 'WhatsApp ' + r0.hp)),
           h('ul.daftar.catatan-daftar', d.reservasi.map(function (r) {
             return h('li.catatan', h('div', h('b', 'Kamar ' + r.kamarNama), h('span', tgl(r.checkin) + ' – ' + tgl(r.checkout) + ' · ' + r.malam + ' malam × ' + A.rp(r.harga)),
+              r.alasanHarga && h('span.redup', 'Harga khusus: ' + r.alasanHarga),
               r.catatan && h('span.redup', r.catatan)),
               h('div.kanan', h('span.tanda.' + ({ menginap: 'baik', pesan: 'awas', selesai: '', batal: '' })[r.status], r.statusNama),
                 h('b.nominal' + (r.status === 'batal' ? '.nol' : ''), A.rp(r.status === 'batal' ? 0 : r.malam * r.harga))), aksiRes(r));
           })),
           h('h3', 'Tambahan'),
           d.tambahan.length ? h('ul.daftar.catatan-daftar', d.tambahan.map(function (t) {
-            return h('li.catatan', h('div', h('b', t.jenisNama + (t.keterangan ? ' · ' + t.keterangan : '')), h('span.redup', t.jumlah + ' × ' + A.rp(t.harga) + ' · ' + tgl(t.tanggal) + ' · ' + t.olehNama)),
+            return h('li.catatan', h('div', h('b', t.nama), t.keterangan && h('span', t.keterangan), h('span.redup', t.jumlah + ' ' + t.satuan + ' × ' + A.rp(t.harga) + ' · ' + tgl(t.tanggal) + ' · ' + t.olehNama)),
               h('div.kanan', h('b.nominal', A.rp(t.total)), t.bolehHapus && h('button', { type: 'button', onclick: function () { hapusItem('tambahan', t.id); } }, 'Hapus')));
-          })) : h('p.redup', 'Belum ada sewa motor, laundry, atau biaya lain.'),
+          })) : h('p.redup', 'Belum ada sewa kendaraan, laundry, atau biaya lain.'),
           h('button', { type: 'button', onclick: function () { formTambahan(d, grup, muatUlang); } }, 'Tambah biaya'),
           h('h3', 'Pembayaran'),
           d.bayar.length ? h('ul.daftar.catatan-daftar', d.bayar.map(function (b) {
@@ -180,22 +183,29 @@
   }
 
   function formTambahan(d, grup, selesai) {
-    var jenis = A.pilihTombol('jenis-tambahan', Object.keys(d.jenisTambahan).map(function (k) { return [k, d.jenisTambahan[k]]; }), 'motor', atur);
-    var ket = h('input', { maxlength: 80 }), jumlah = h('input', { type: 'number', min: 1, max: 365, inputmode: 'numeric', required: true, value: 1 });
-    var harga = A.uang({ required: true }), labelJumlah = A.kolom('Jumlah', jumlah), total = h('p.total');
-    function atur(v) {
-      v = v || jenis.nilai();
-      labelJumlah.firstChild.textContent = v === 'motor' ? 'Berapa hari' : v === 'laundry' ? 'Berapa kg' : 'Jumlah';
-      if (d.tarif[v]) { harga.value = String(d.tarif[v]); harga.dispatchEvent(new Event('input')); } else if (v === 'lain') harga.value = '';
-      ket.required = v === 'lain'; hitung();
+    var BANTU = { hari: 'Berapa hari', jam: 'Berapa jam', kg: 'Berapa kg', kali: 'Jumlah' };
+    var pilih = A.pilihan({ required: true, 'aria-label': 'Layanan' }, [['', 'Pilih layanan']].concat(d.layanan.map(function (l) {
+      return [l.id, l.nama + (l.harga ? ' · ' + A.rp(l.harga) + '/' + l.satuan : '')];
+    })).concat([['lain', 'Lainnya (tulis sendiri)']]), '');
+    var ket = h('input', { maxlength: 80 }), labelKet = A.kolom('Keterangan (boleh kosong)', ket, 'Misalnya plat nomor kendaraan atau catatan.');
+    var jumlah = h('input', { type: 'number', min: 1, max: 999, inputmode: 'numeric', required: true, value: 1 });
+    var harga = A.uang({ required: true }), labelJumlah = A.kolom('Jumlah', jumlah), labelHarga = A.kolom('Harga satuan', harga), total = h('p.total');
+    function atur() {
+      var lain = pilih.value === 'lain', l = d.layanan.filter(function (x) { return x.id === pilih.value; })[0];
+      labelJumlah.firstChild.textContent = l ? BANTU[l.satuan] || 'Jumlah' : 'Jumlah';
+      labelHarga.firstChild.textContent = l ? 'Harga per ' + l.satuan : 'Harga satuan';
+      harga.value = l && l.harga ? A.rp(l.harga).replace('Rp', '') : '';
+      labelKet.firstChild.textContent = lain ? 'Nama biaya' : 'Keterangan (boleh kosong)';
+      ket.required = lain; ket.placeholder = lain ? 'Misalnya: antar jemput bandara' : '';
+      hitung();
     }
     function hitung() { total.textContent = 'Total ' + A.rp((Number(jumlah.value) || 0) * harga.nilai()); }
-    jumlah.addEventListener('input', hitung); harga.addEventListener('input', hitung);
-    var dlg = A.dialog('Tambah biaya', A.form([A.kolom('Jenis', jenis), labelJumlah, A.kolom('Harga satuan', harga), A.kolom('Keterangan', ket), total], 'Simpan', function () {
-      return A.api('hsTambahan', { grup: grup, jenis: jenis.nilai(), jumlah: Number(jumlah.value), harga: harga.nilai(), keterangan: ket.value })
+    pilih.addEventListener('change', atur); jumlah.addEventListener('input', hitung); harga.addEventListener('input', hitung);
+    var dlg = A.dialog('Tambah biaya', A.form([A.kolom('Layanan', pilih), labelKet, labelJumlah, labelHarga, total], 'Simpan', function () {
+      return A.api('hsTambahan', { grup: grup, layanan: pilih.value, jumlah: Number(jumlah.value), harga: harga.nilai(), keterangan: ket.value })
         .then(function () { dlg.close(); A.pesan('Biaya ditambahkan.'); selesai(); });
     }));
-    atur('motor');
+    atur();
   }
 
   function formBayar(grup, sisa, selesai) {
@@ -331,7 +341,8 @@
         A.ganti(wadah,
           h('div.angka-grid', angka('Uang diterima', x.uang, true), angka('Tunai', x.uangTunai, true), angka('Transfer / QRIS', x.uangTf, true),
             angka('Okupansi', x.okupansi + '%'), angka('Malam terjual', x.malam), angka('Tamu check-in', x.tamu),
-            angka('Sewa motor', x.motor, true), angka('Laundry', x.laundry, true), angka('Biaya lain', x.lain, true),
+            angka('Layanan tambahan', x.layanan, true),
+            Object.keys(x).filter(function (k) { return k.indexOf('layanan_') === 0; }).map(function (k) { return angka(k.slice(8), x[k], true); }),
             r.sumber.filter(function (s) { return x['sumber_' + s]; }).map(function (s) { return angka('Dari ' + s, x['sumber_' + s]); })),
           h('p.redup', r.tamu.length + ' tamu' + (r.arsip ? ', sebagian dibuka dari arsip' : '')),
           h('ul.daftar', r.tamu.map(function (t) {
@@ -382,7 +393,16 @@
       };
       d.kamar.forEach(buatBaris);
       var dari = h('input', { type: 'number', min: 1, max: 999, inputmode: 'numeric', value: 101, 'aria-label': 'Nomor awal' }), sampai = h('input', { type: 'number', min: 1, max: 999, inputmode: 'numeric', value: 110, 'aria-label': 'Nomor akhir' });
-      var hargaMassal = A.uang({ 'aria-label': 'Harga kamar baru' }, 250000), motor = A.uang({}, d.tarif.motor), laundry = A.uang({}, d.tarif.laundry);
+      var hargaMassal = A.uang({ 'aria-label': 'Harga kamar baru' }, 250000), barisL = [], wadahL = h('div.galon-atur');
+      var buatLayanan = function (l) {
+        l = l || { id: '', nama: '', satuan: 'hari', harga: '' };
+        var o = { id: l.id, nama: h('input', { required: true, maxlength: 40, value: l.nama, 'aria-label': 'Nama layanan', placeholder: 'Misalnya: Sewa motor 125cc' }),
+          satuan: A.pilihan({ 'aria-label': 'Satuan' }, d.satuan.map(function (s) { return [s, 'per ' + s]; }), l.satuan), harga: A.uang({ 'aria-label': 'Harga layanan' }, l.harga) };
+        o.el = h('div.galon-baris.layanan-baris', A.kolom('Nama layanan', o.nama), A.kolom('Satuan', o.satuan), A.kolom('Harga (0 = isi saat mencatat)', o.harga),
+          h('button', { type: 'button', onclick: function () { barisL.splice(barisL.indexOf(o), 1); o.el.remove(); } }, 'Hapus'));
+        barisL.push(o); wadahL.append(o.el);
+      };
+      d.layanan.forEach(buatLayanan);
       var sumber = h('textarea', { rows: d.sumber.length + 1, required: true }, d.sumber.join('\n'));
       var simpan = function (data) { return A.api('hsSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
       return h('div',
@@ -398,9 +418,10 @@
             return simpan({ kamar: baris.map(function (o) { return { id: o.k.id, nama: o.nama.value, tipe: o.tipe.value, harga: o.harga.nilai(), aktif: o.aktif.checked }; }) });
           })),
         h('div.unit',
-          h('section.kartu', h('h2', 'Tarif tambahan'), A.form([A.kolom('Sewa motor per hari', motor), A.kolom('Laundry per kg', laundry)], 'Simpan tarif', function () {
-            return simpan({ tarif: { motor: motor.nilai(), laundry: laundry.nilai() } });
-          })),
+          h('section.kartu', h('h2', 'Sewa dan layanan'), h('p.redup', 'Misalnya motor per cc, mobil, laundry, antar jemput. Harga bisa diubah staff saat mencatat.'),
+            A.form([wadahL, h('button', { type: 'button', onclick: function () { buatLayanan(); } }, 'Tambah layanan')], 'Simpan layanan', function () {
+              return simpan({ layanan: barisL.map(function (o) { return { id: o.id, nama: o.nama.value, satuan: o.satuan.value, harga: o.harga.nilai() }; }) });
+            })),
           h('section.kartu', h('h2', 'Sumber pemesanan'), A.form([A.kolom('Satu per baris. Baris pertama = tamu langsung.', sumber)], 'Simpan sumber', function () {
             return simpan({ sumber: sumber.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) });
           }))));

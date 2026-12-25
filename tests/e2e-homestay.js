@@ -45,7 +45,10 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.strictEqual(await pc.locator('.kamar-baris').count(), 12);
   await pc.locator('.kamar-baris').nth(11).getByLabel('Tipe kamar').fill('Family'); await pc.locator('.kamar-baris').nth(11).getByLabel('Harga per malam').fill('450000');
   await pc.click('button:text-is("Simpan kamar")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
-  await pc.getByLabel('Sewa motor per hari').fill('75000'); await pc.getByLabel('Laundry per kg').fill('15000'); await pc.click('button:text-is("Simpan tarif")'); await siap(pc);
+  // Layanan: tambah sewa motor 125cc
+  await pc.click('button:text-is("Tambah layanan")'); await pc.locator('.layanan-baris').last().getByLabel('Nama layanan').fill('Sewa motor 125cc');
+  await pc.locator('.layanan-baris').last().getByLabel('Harga layanan').fill('100000'); await pc.click('button:text-is("Simpan layanan")'); await siap(pc);
+  assert.strictEqual(await pc.locator('.layanan-baris').count(), 5);
   // foto kamar 101
   const gambar = Buffer.from(await pc.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 2400; c.height = 1800; const x = c.getContext('2d');
@@ -77,6 +80,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   // Reservasi bentrok lewat layar: tawarkan kamar kosong
   await hp.click('button:text-is("Reservasi baru")');
   await d.locator('label.kolom:has(> span:text-is("Kamar")) select').selectOption({ label: '101 · Rp250.000' }); await d.getByLabel('Nama tamu').fill('Chen');
+  assert.ok(await d.getByLabel('Alasan harga khusus').isHidden());
+  await d.getByLabel('Harga per malam').fill('200000'); assert.ok(await d.getByLabel('Alasan harga khusus').isVisible());
+  await d.getByLabel('Alasan harga khusus').fill('Tamu langganan'); await d.getByLabel('Alasan harga khusus').scrollIntoViewIfNeeded(); await foto(hp, 'h15-harga-khusus');
   await d.locator('button:text-is("Simpan")').click(); await d.locator('.saran').waitFor();
   await d.locator('.pilih-kamar button:has-text("102")').click(); await d.locator('button:text-is("Simpan")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
   await hp.reload(); await siap(hp); await foto(hp, 'h4-papan');
@@ -91,14 +97,16 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   // Tambah biaya motor dan bayar sebagian
   const det = hp.locator('dialog').first();
   await det.locator('button:text-is("Tambah biaya")').click(); const tb = hp.locator('dialog').last();
-  assert.strictEqual(await tb.getByLabel('Harga satuan').inputValue(), '75.000'); await tb.getByLabel('Berapa hari').fill('2');
+  await tb.getByLabel('Layanan', { exact: true }).selectOption({ label: 'Sewa motor 125cc · Rp100.000/hari' });
+  assert.strictEqual(await tb.getByLabel('Harga per hari').inputValue(), '100.000'); await tb.getByLabel('Berapa hari').fill('2');
+  await tb.getByLabel('Keterangan (boleh kosong)').fill('DK 4321 XY'); await foto(hp, 'h14-layanan');
   await tb.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Biaya ditambahkan.');
   await det.locator('.hasil-kas').waitFor();
-  assert.match(await det.locator('.hasil-kas').innerText(), /SISA Rp1\.400\.000/); // 3+2 malam x 250.000 + 150.000
+  assert.match(await det.locator('.hasil-kas').innerText(), /SISA Rp1\.450\.000/); // 3+2 malam x 250.000 + 2 hari motor 125cc
   await det.locator('button:text-is("Terima pembayaran")').click(); const by = hp.locator('dialog').last();
   await by.getByLabel('Jumlah diterima').fill('1000000'); await by.locator('.segmen label:has-text("Transfer")').click();
   await by.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pembayaran dicatat.');
-  await hp.waitForFunction(() => /SISA Rp400\.000/.test(document.querySelector('dialog .hasil-kas') ? document.querySelector('dialog .hasil-kas').textContent : ''));
+  await hp.waitForFunction(() => /SISA Rp450\.000/.test(document.querySelector('dialog .hasil-kas') ? document.querySelector('dialog .hasil-kas').textContent : ''));
   await det.locator('.hasil-kas').scrollIntoViewIfNeeded(); await foto(hp, 'h7-tagihan');
   await det.locator('.dialog-kepala button').click(); await siap(hp);
 
