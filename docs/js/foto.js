@@ -29,11 +29,13 @@
   async function kompres(file, opsi) {
     if (!file || !/^image\//.test(file.type)) throw new Error('Pilih file foto.');
     if (file.size > 40 * 1024 * 1024) throw new Error('Foto terlalu besar (maksimal 40 MB).');
-    var bmp;
-    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
-    catch (e) { throw new Error('Format foto ini tidak didukung. Ambil ulang sebagai JPG.'); }
+    // Pakai <img>, bukan createImageBitmap: arah foto ikut benar juga di Safari iPhone lama
+    var bmp = new Image(), url = URL.createObjectURL(file);
     try {
-      // Safari lama tidak bisa membuat WebP, jadi pakai JPEG
+      bmp.src = url;
+      try { await bmp.decode(); }
+      catch (e) { throw new Error('Format foto ini tidak didukung. Ambil ulang sebagai JPG.'); }
+      // Safari tidak bisa membuat WebP, jadi pakai JPEG
       var uji = await keBlob(gambar(bmp, 8), 'image/webp', 0.5);
       var tipe = uji && uji.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
       var minMutu = 0.45;
@@ -51,7 +53,7 @@
         return { blob: terbaik, lebar: k.width, tinggi: k.height, asal: file.size };
       }
       throw new Error('Foto tidak bisa dikecilkan sampai target.');
-    } finally { bmp.close(); }
+    } finally { URL.revokeObjectURL(url); }
   }
 
   window.Foto = { JENIS: JENIS, kompres: kompres };

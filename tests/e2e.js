@@ -65,6 +65,13 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const teks = await pc.locator('.sapaan').innerText(); console.log('Foto: ' + teks); assert.ok(Number(/menjadi (\d+) KB/.exec(teks)[1]) <= 80);
   await foto(pc, '14-foto-pc');
 
+  // Safari iPhone: tidak bisa membuat WebP, dan foto kamera membawa tanda putar (EXIF)
+  const exif = Buffer.from('ffe1002245786966000049492a00080000000100120103000100000006000000000000000000', 'hex').subarray(0, 36);
+  const putar = Buffer.concat([besar.subarray(0, 2), exif, besar.subarray(2)]);
+  await pc.evaluate(() => { const t = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (f, tipe, m) { return t.call(this, f, tipe === 'image/webp' ? 'image/png' : tipe, m); }; });
+  const ip = await pc.evaluate(async (a) => { const r = await Foto.kompres(new File([new Uint8Array(a)], 'x.jpg', { type: 'image/jpeg' }), { target: 80 * 1024, sisi: 1600 }); return { tipe: r.blob.type, kb: Math.round(r.blob.size / 1024), l: r.lebar, t: r.tinggi }; }, Array.from(putar));
+  console.log('Tanpa WebP: ' + JSON.stringify(ip)); assert.ok(ip.tipe === 'image/jpeg' && ip.kb <= 80 && ip.l > ip.t);
+
   // Ganti role: staff langsung keluar
   const id = m.ctx.bacaTabel_('Users').find((u) => u.username === 'ani.toko').id; m.ctx.matikanSesi_(id);
   await pc.click('nav >> text=Akun Saya'); await pc.waitForSelector('h2:text-is("Masuk")');
