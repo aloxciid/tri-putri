@@ -52,6 +52,7 @@ Jalankan fungsi **pulihkanSuperadmin** dari editor. Kode aktivasi baru muncul di
 - Orang yang tahu username seseorang bisa sengaja membuat akun itu terkunci sementara. Jangan menyebarkan username.
 - Alamat server bisa dilihat siapa saja. Orang iseng tidak bisa membaca data, tapi bisa menghabiskan kuota harian Google dengan permintaan massal.
 - Kekuatan password diperiksa di browser, karena server memang tidak pernah melihat password aslinya.
+- Semua situs GitHub Pages dari pemilik yang sama berbagi satu alamat (`namapemilik.github.io`), jadi browser menganggapnya satu situs. Bila salah satunya disusupi, sesi aplikasi ini ikut berisiko. Domain sendiri menghilangkan risiko ini.
 - HP yang tidak dikunci tetap berisiko. Pakai kunci layar, dan keluarkan perangkat yang hilang lewat Reset di Kelola Akun.
 
 ## Pengembangan
