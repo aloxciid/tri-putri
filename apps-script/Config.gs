@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '1.1.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '1.2.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -50,6 +50,7 @@ var SKEMA = {
                'setor', 'sisa', 'rincian', 'catatan', 'sebelum', 'oleh', 'olehNama', 'dibuat'],
   Toko_Pelanggan: ['id', 'nama', 'saldo', 'diubah'],
   Toko_Supplier: ['nama', 'dibuat'],
+  Toko_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
 
   Rekap_Bulanan: ['bulan', 'unit', 'kunci', 'nilai', 'diubah'],
   Arsip_Index: ['bulan', 'fileId', 'jumlah', 'sidik', 'dibuat']
@@ -61,5 +62,6 @@ var TABEL_BULANAN = {
   Log: { kolom: 'waktu' },
   // Transaksi toko yang belum ditutup kasir tidak ikut diarsip
   Toko_Transaksi: { kolom: 'tanggal', syarat: function (r) { return r.tutupId !== ''; } },
-  Toko_Tutup: { kolom: 'tanggal' }
+  Toko_Tutup: { kolom: 'tanggal' },
+  Toko_Opname: { kolom: 'tanggal' }
 };

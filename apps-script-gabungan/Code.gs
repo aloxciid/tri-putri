@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '1.1.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '1.2.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -53,6 +53,7 @@ var SKEMA = {
                'setor', 'sisa', 'rincian', 'catatan', 'sebelum', 'oleh', 'olehNama', 'dibuat'],
   Toko_Pelanggan: ['id', 'nama', 'saldo', 'diubah'],
   Toko_Supplier: ['nama', 'dibuat'],
+  Toko_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
 
   Rekap_Bulanan: ['bulan', 'unit', 'kunci', 'nilai', 'diubah'],
   Arsip_Index: ['bulan', 'fileId', 'jumlah', 'sidik', 'dibuat']
@@ -64,7 +65,8 @@ var TABEL_BULANAN = {
   Log: { kolom: 'waktu' },
   // Transaksi toko yang belum ditutup kasir tidak ikut diarsip
   Toko_Transaksi: { kolom: 'tanggal', syarat: function (r) { return r.tutupId !== ''; } },
-  Toko_Tutup: { kolom: 'tanggal' }
+  Toko_Tutup: { kolom: 'tanggal' },
+  Toko_Opname: { kolom: 'tanggal' }
 };
 
 // ================= Db.gs =================
@@ -658,6 +660,19 @@ function aksiMatikan2fa_(d, sesi) {
   ubahBaris_('Users', u);
   catat_(u, 'MATIKAN_2_LANGKAH', '');
   return {};
+}
+
+/** Ganti nama tampilan sendiri. Username tidak berubah, jadi log tetap jelas. */
+function aksiUbahNamaSaya_(d, sesi) {
+  var u = userSesi_(sesi), nama = cekNama_(d.nama);
+  if (nama === u.nama) return { user: profil_(sesi) };
+  var lama = u.nama;
+  u.nama = nama;
+  ubahBaris_('Users', u);
+  sesiAkun_(u.id).forEach(function (x) { x.s.n = nama; props_().setProperty(x.k, JSON.stringify(x.s)); });
+  sesi.n = nama;
+  catat_(sesi, 'GANTI_NAMA', lama + ' > ' + nama);
+  return { user: profil_(sesi) };
 }
 
 function aksiKeluarkanLain_(d, sesi) {
@@ -1348,6 +1363,42 @@ function aksiTokoBonAwal_(d, sesi) {
   return {};
 }
 
+// ---------- Stok dan opname galon / gas ----------
+
+function aksiTokoStok_(d, sesi) {
+  sesiToko_(sesi);
+  return {
+    galon: aturToko_('galon'),
+    opname: bacaTabel_('Toko_Opname').slice(-60).reverse().map(function (o) {
+      return { tanggal: o.tanggal, nama: o.nama, sistem: Number(o.sistem), fisik: Number(o.fisik), selisih: Number(o.selisih), catatan: o.catatan, olehNama: o.olehNama, dibuat: o.dibuat };
+    })
+  };
+}
+
+/** Hitung fisik stok. Stok di aplikasi disamakan dengan hasil hitung, dan selisihnya tercatat. */
+function aksiTokoOpname_(d, sesi) {
+  sesiToko_(sesi);
+  if (!Array.isArray(d.hitung) || !d.hitung.length || d.hitung.length > 20) throw tolak_('Isi hasil hitung minimal satu jenis.');
+  var daftar = aturToko_('galon'), baris = [], beda = false, kini = sekarangIso_();
+  d.hitung.forEach(function (x) {
+    var g = daftar.filter(function (y) { return y.id === String(x.id); })[0];
+    if (!g) throw tolak_('Jenis galon/gas tidak ada.');
+    if (Number(x.sistem) !== Number(g.stok)) throw tolak_('Stok ' + g.nama + ' berubah sejak layar dibuka (ada penjualan baru). Muat ulang lalu hitung lagi.', 'BERUBAH');
+    var fisik = cekUang_(x.fisik, 'Hasil hitung ' + g.nama, true);
+    if (fisik > 99999) throw tolak_('Hasil hitung ' + g.nama + ' terlalu besar.');
+    if (fisik !== Number(g.stok)) beda = true;
+    baris.push({ id: 'O' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: hariIni_(), item: g.id, nama: g.nama, sistem: String(g.stok),
+      fisik: String(fisik), selisih: String(fisik - Number(g.stok)), catatan: '', oleh: sesi.u, olehNama: sesi.n, dibuat: kini });
+    g.stok = fisik;
+  });
+  var catatan = cekTeks_(d.catatan, 'Penjelasan selisih', 200, beda);
+  baris.forEach(function (b) { b.catatan = catatan; });
+  setAtur_('toko.galon', daftar);
+  tambahBaris_('Toko_Opname', baris);
+  catat_(sesi, 'TOKO_OPNAME', baris.map(function (b) { return b.nama + ' ' + b.sistem + '>' + b.fisik; }).join(', ').slice(0, 280));
+  return { beda: baris.filter(function (b) { return b.selisih !== '0'; }).length };
+}
+
 // ---------- Pengaturan toko (admin) ----------
 
 function aksiTokoAtur_() {
@@ -1498,6 +1549,7 @@ function rute_() {
     akunSaya:      { f: aksiAkunSaya_, role: '*', dasar: true },
     konfirmasi:    { f: aksiKonfirmasi_, role: '*', dasar: true, tulis: true },
     gantiPassword: { f: aksiGantiPassword_, role: '*', dasar: true, tulis: true },
+    ubahNama:      { f: aksiUbahNamaSaya_, role: '*', dasar: true, tulis: true },
     keluarkanLain: { f: aksiKeluarkanLain_, role: '*', dasar: true, tulis: true },
     mulai2fa:      { f: aksiMulai2fa_, role: '*', dasar: true, tulis: true, ulang: true, rahasia: true },
     aktifkan2fa:   { f: aksiAktifkan2fa_, role: '*', dasar: true, tulis: true, ulang: true },
@@ -1520,6 +1572,8 @@ function rute_() {
     tokoSimpan:    { f: aksiTokoSimpan_, role: T, tulis: true, besar: true },
     tokoHapus:     { f: aksiTokoHapus_, role: T, tulis: true },
     tokoTutup:     { f: aksiTokoTutup_, role: T, tulis: true },
+    tokoStok:      { f: aksiTokoStok_, role: T },
+    tokoOpname:    { f: aksiTokoOpname_, role: T, tulis: true },
     tokoBon:       { f: aksiTokoBon_, role: T },
     tokoRiwayat:   { f: aksiTokoRiwayat_, role: A },
     tokoDetail:    { f: aksiTokoDetail_, role: A },

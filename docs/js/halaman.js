@@ -70,7 +70,7 @@
   P.log = { nama: 'Log Aktivitas', grup: 'Sistem', urut: 51, role: ['superadmin'], isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
     function muat(b) {
-      wadah.replaceChildren(h('p.redup', 'Memuat…'));
+      wadah.replaceChildren(A.memuat(4));
       return A.api('lihatLog', b ? { bulan: b } : {}).then(function (r) {
         bulan.value = r.bulan;
         wadah.replaceChildren(h('p.redup', r.total + ' catatan' + (r.arsip ? ', dibuka dari arsip' : '') + (r.total > 300 ? '. Yang tampil 300 terbaru.' : '')),
@@ -113,7 +113,14 @@
   P.saya = { nama: 'Akun Saya', grup: 'Akun', urut: 90, isi: function () {
     return A.api('akunSaya').then(function (r) {
       var lama = A.sandi({ autocomplete: 'current-password' }), baru = A.isianSandiBaru();
+      var nama = h('input', { required: true, maxlength: 40, value: r.user.nama, autocomplete: 'name' });
       return h('div.unit',
+        h('section.kartu', h('h2', 'Profil'), h('p.redup', 'Username: ' + r.user.username + ' · ' + r.user.roleNama + '. Username tidak bisa diubah.'),
+          A.form([A.kolom('Nama tampilan', nama, 'Nama ini muncul di menu, catatan, dan tutup kasir.')], 'Simpan nama', function () {
+            return A.api('ubahNama', { nama: nama.value }).then(function (x) {
+              A.user = x.user; document.getElementById('nama-saya').textContent = x.user.nama; A.pesan('Nama disimpan.');
+            });
+          })),
         h('section.kartu', h('h2', 'Verifikasi 2 langkah'), h('p', r.totpAktif ? 'Aktif. Setiap masuk perlu kode dari HP Anda.' : 'Belum aktif. Sangat disarankan untuk admin.'),
           !r.totpAktif && A.pasang2fa(segarkan),
           r.totpAktif && A.user.role !== 'superadmin' && A.form([], 'Matikan', function () { return A.api('matikan2fa').then(segarkan); }, 'bahaya')),

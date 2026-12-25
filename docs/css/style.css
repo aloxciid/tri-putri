@@ -89,6 +89,39 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
 .roti { max-width: 520px; padding: 12px 16px; border-radius: 10px; background: var(--hijau); color: #fff; font-weight: 600; }
 .roti.salah { background: var(--merah); }
 
+/* ---------- Memuat ---------- */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.memuat { display: grid; justify-items: center; gap: 22px; padding: 26px 0; }
+.memuat-logo { position: relative; display: grid; place-items: center; width: 74px; height: 74px; }
+.memuat-logo img { width: 62px; height: 62px; border-radius: 50%; background: var(--hitam); animation: denyut 1.6s ease-in-out infinite; }
+.cincin { position: absolute; inset: 0; border: 2px solid transparent; border-top-color: var(--emas); border-right-color: rgba(227, 189, 69, .35); border-radius: 50%; animation: putar 1s linear infinite; }
+.kerangka { display: grid; gap: 12px; width: 100%; }
+.kerangka-blok { display: grid; gap: 10px; padding: 18px; background: var(--kertas); border: 1px solid var(--garis); border-radius: 14px; }
+.kerangka-blok span { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #ece8de 0%, #f8f6f0 40%, #ece8de 80%) 0 0 / 300% 100%; animation: kilau 1.4s ease-in-out infinite; }
+.kerangka-blok span:first-child { width: 42%; height: 16px; }
+.kerangka-blok span:last-child { width: 68%; }
+.layar-muat { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; background: var(--hitam); }
+.layar-muat .memuat { padding-bottom: 8px; }
+.layar-muat .memuat-logo { width: 116px; height: 116px; }
+.layar-muat .memuat-logo img { width: 100px; height: 100px; }
+.layar-muat > p { color: var(--emas); font-size: 22px; font-weight: 700; letter-spacing: .04em; }
+.putar { display: inline-block; flex: none; width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: putar .8s linear infinite; }
+.sibuk { display: flex; align-items: center; }
+@keyframes putar { to { transform: rotate(360deg); } }
+@keyframes denyut { 0%, 100% { transform: scale(.94); opacity: .75; } 50% { transform: scale(1); opacity: 1; } }
+@keyframes kilau { 0% { background-position: 100% 0; } 100% { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .memuat-logo img, .cincin, .kerangka-blok span, .putar { animation-duration: 3s; } }
+
+/* ---------- Stok galon ---------- */
+.stok-daftar .stok { font-size: 17px; white-space: nowrap; }
+.opname { display: grid; }
+.opname-baris { display: grid; grid-template-columns: 1fr 110px; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--garis); font-weight: 400; }
+.opname-baris > span:first-child { display: grid; }
+.opname-baris small { color: var(--redup); }
+.opname-baris input { text-align: right; font-size: 18px; font-weight: 600; }
+.beda { grid-column: 1 / -1; justify-self: end; font-size: 14px; font-weight: 700; }
+.beda:empty { display: none; }
+
 /* ---------- Transaksi ---------- */
 textarea { width: 100%; padding: 10px 12px; border: 1px solid #a39d90; border-radius: 8px; font: inherit; font-weight: 400; resize: vertical; }
 h3 { margin: 18px 0 4px; font-size: 17px; }

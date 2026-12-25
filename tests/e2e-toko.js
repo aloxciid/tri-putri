@@ -96,6 +96,18 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(await hp.locator('dialog').innerText(), /Rp2\.306\.000/);
   await hp.click('dialog .dialog-kepala button'); await siap(hp);
   assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp2\.306\.000/);
+  // Opname stok galon
+  await hp.click('header .menu'); await hp.click('nav >> text=Stok Galon'); await siap(hp);
+  await hp.getByLabel('Hasil hitung Galon Narmada').fill('7'); assert.strictEqual(await hp.locator('.beda.minus').innerText(), 'Kurang 1');
+  await hp.getByLabel('Hasil hitung Galon Aqua').fill('10');
+  await hp.click('button:text-is("Simpan hasil opname")'); await hp.waitForSelector('text=Penjelasan selisih (wajib)');
+  await hp.getByLabel('Penjelasan selisih (wajib)').fill('1 galon pecah'); await hp.locator('.opname').scrollIntoViewIfNeeded(); await foto(hp, 't16-opname');
+  await hp.click('button:text-is("Simpan hasil opname")'); await hp.waitForSelector('text=Riwayat opname'); await foto(hp, 't17-stok');
+  assert.match(await hp.locator('.stok-daftar li').first().innerText(), /Stok 7/);
+  // Tampilan memuat terlihat sesaat
+  await hp.evaluate(() => { A.halaman.uji = { nama: 'Uji', isi: () => new Promise(() => {}) }; A.buka('uji'); });
+  await hp.waitForSelector('.memuat .cincin'); await foto(hp, 't18-memuat');
+  await hp.evaluate(() => { delete A.halaman.uji; A.buka('toko'); }); await siap(hp);
   await hp.click('header .menu'); await foto(hp, 't9-menu-staff'); await hp.click('nav >> text=Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
 
   // ---------- Admin di laptop ----------

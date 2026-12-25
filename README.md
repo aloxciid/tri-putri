@@ -47,6 +47,7 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - Setelah tutup kasir, catatan hari itu terkunci. Hanya admin yang bisa membuka ulang tutup kasir terakhir, dengan password dan alasan yang tercatat di log.
 - Foto nota dan bukti transfer dikecilkan otomatis di HP (target 80 KB), lalu disimpan privat di Drive `TRI PUTRI/Foto/YYYY-MM`.
 - Harga galon/gas dikunci dari Pengaturan Toko, dan stoknya berkurang sendiri.
+- Stok galon/gas bisa diopname di menu Stok Galon. Stok disamakan dengan hasil hitung, selisihnya wajib dijelaskan dan tercatat.
 - Riwayat dan rekap bulanan hanya untuk admin dan superadmin.
 
 ## Keamanan

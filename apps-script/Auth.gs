@@ -170,6 +170,19 @@ function aksiMatikan2fa_(d, sesi) {
   return {};
 }
 
+/** Ganti nama tampilan sendiri. Username tidak berubah, jadi log tetap jelas. */
+function aksiUbahNamaSaya_(d, sesi) {
+  var u = userSesi_(sesi), nama = cekNama_(d.nama);
+  if (nama === u.nama) return { user: profil_(sesi) };
+  var lama = u.nama;
+  u.nama = nama;
+  ubahBaris_('Users', u);
+  sesiAkun_(u.id).forEach(function (x) { x.s.n = nama; props_().setProperty(x.k, JSON.stringify(x.s)); });
+  sesi.n = nama;
+  catat_(sesi, 'GANTI_NAMA', lama + ' > ' + nama);
+  return { user: profil_(sesi) };
+}
+
 function aksiKeluarkanLain_(d, sesi) {
   matikanSesi_(sesi.u, sesi);
   catat_(sesi, 'KELUARKAN_PERANGKAT_LAIN', '');

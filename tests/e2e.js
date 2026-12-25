@@ -45,8 +45,10 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.getByLabel('Nama', { exact: true }).fill('Ani'); await hp.click('button:text-is("Simpan")');
   const kode = await hp.locator('code.kunci').innerText(); await foto(hp, '6-kode-hp'); await hp.click('dialog >> text=Tutup'); await foto(hp, '7-akun-hp');
   for (const [n, f] of [['Log Aktivitas', '8-log-hp'], ['Arsip & Backup', '9-arsip-hp'], ['Cek Keamanan', '10-keamanan-hp'], ['Akun Saya', '11-saya-hp']]) { await ke(hp, n); await hp.waitForTimeout(400); await foto(hp, f); }
+  await ke(hp, 'Akun Saya'); await hp.getByLabel('Nama tampilan').fill('Pak Bos'); await hp.click('button:text-is("Simpan nama")'); await hp.waitForSelector('text=Nama disimpan.');
+  assert.strictEqual(await hp.locator('#nama-saya').innerText(), 'Pak Bos');
   await ke(hp, 'Arsip & Backup'); await hp.click('text=Backup sekarang'); await hp.waitForSelector('text=dibuat.');
-  await hp.reload(); await hp.waitForSelector('text=Halo, Superadmin');
+  await hp.reload(); await hp.waitForSelector('text=Halo, Pak Bos');
 
   // Staff toko di laptop: hanya unitnya sendiri
   const pc = await buat({ viewport: { width: 1280, height: 800 } }); await foto(pc, '12-masuk-pc');
@@ -76,7 +78,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const id = m.ctx.bacaTabel_('Users').find((u) => u.username === 'ani.toko').id; m.ctx.matikanSesi_(id);
   await pc.click('nav >> text=Akun Saya'); await pc.waitForSelector('h2:text-is("Masuk")');
   assert.strictEqual(await pc.evaluate(() => localStorage.length), 0);
-  await hp.click('header .menu'); await hp.click('nav >> text=Keluar'); await hp.waitForSelector('h2:text-is("Masuk")');
+  await hp.click('header .menu'); await hp.click('nav >> text=Keluar'); await hp.waitForSelector('text=Keluar dari aplikasi?'); await foto(hp, '15-keluar-hp');
+  await hp.click('dialog button:text-is("Batal")'); assert.strictEqual(await hp.locator('#isi').count(), 1); // batal: tetap masuk
+  await hp.click('header .menu'); await hp.click('nav >> text=Keluar'); await hp.click('dialog button:text-is("Keluar")'); await hp.waitForSelector('h2:text-is("Masuk")');
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e lulus');
 })().catch((e) => { console.error(e); process.exit(1); });

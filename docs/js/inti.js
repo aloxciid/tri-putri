@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '1.1.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '1.2.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -28,6 +28,14 @@
     return el;
   };
   var h = A.h;
+
+  /** Tampilan memuat: logo berdenyut dan kerangka isi yang berkilau. */
+  A.memuat = function (baris) {
+    var k = [];
+    for (var i = 0; i < (baris === undefined ? 3 : baris); i++) k.push(h('div.kerangka-blok', h('span'), h('span'), h('span')));
+    return h('div.memuat', { role: 'status' }, h('div.memuat-logo', h('img', { src: 'img/logo-192.png', alt: '' }), h('span.cincin')),
+      h('span.sr', 'Memuat…'), k.length > 0 && h('div.kerangka', k));
+  };
 
   A.kolom = function (label, input, bantuan) {
     return h('label.kolom', h('span', label), input, bantuan && h('small', bantuan));
@@ -72,10 +80,10 @@
     var f = h('form', { onsubmit: function (e) {
       e.preventDefault();
       if (b.disabled) return;
-      b.disabled = true; b.textContent = 'Memproses…'; salah.textContent = '';
+      b.disabled = true; b.replaceChildren(h('span.putar', { 'aria-hidden': 'true' }), 'Memproses…'); salah.textContent = '';
       Promise.resolve().then(function () { return kirim(f); }).catch(function (err) {
         if (err.kode !== 'BATAL') salah.textContent = err.message;
-      }).then(function () { b.disabled = false; b.textContent = tombol; });
+      }).then(function () { b.disabled = false; b.replaceChildren(tombol); });
     } }, isi, salah, b);
     return f;
   };
@@ -205,7 +213,9 @@
   A.yakin = function (judul, pesan, tombol, bahaya) {
     return new Promise(function (ok) {
       var jawab = false;
-      var d = A.dialog(judul, A.form([h('p', pesan)], tombol || 'Ya, lanjutkan', function () { jawab = true; d.close(); }, bahaya ? 'bahaya' : ''));
+      var f = A.form([h('p', pesan)], tombol || 'Ya, lanjutkan', function () { jawab = true; d.close(); }, bahaya ? 'bahaya' : '');
+      f.append(h('button', { type: 'button', onclick: function () { d.close(); } }, 'Batal'));
+      var d = A.dialog(judul, f);
       d.addEventListener('close', function () { ok(jawab); });
     });
   };
@@ -244,7 +254,7 @@
     file.addEventListener('change', function () {
       var f = file.files[0];
       if (!f) return;
-      pratinjau.replaceChildren(h('p.redup', 'Mengecilkan foto…'));
+      pratinjau.replaceChildren(h('p.redup.sibuk', h('span.putar', { 'aria-hidden': 'true' }), 'Mengecilkan foto…'));
       proses = Foto.kompres(f, Foto.JENIS[jenis]).then(function (r) {
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(r.blob);
@@ -268,7 +278,7 @@
   };
 
   A.lihatFoto = function (id, judul) {
-    var isi = h('div.foto-besar', h('p.redup', 'Memuat foto…'));
+    var isi = h('div.foto-besar', A.memuat(0));
     var d = A.dialog(judul || 'Foto', isi), url = '';
     d.classList.add('lebar');
     d.addEventListener('close', function () { if (url) URL.revokeObjectURL(url); });

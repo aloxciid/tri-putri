@@ -79,6 +79,14 @@ cek('setiap aksi ditolak untuk role yang tidak terdaftar dan tanpa login', () =>
   Object.keys(rute).filter((a) => rute[a].role).forEach((a) => tolak(api(a, {}, 'f'.repeat(64)), 'SESI'));
   assert.deepStrictEqual(Object.keys(rute).filter((a) => !rute[a].role), ['masuk', 'aktivasi']);
 });
+cek('ganti nama sendiri: semua role, username tetap, tercatat', () => {
+  const r = ok(api('ubahNama', { nama: 'Pak Gym' }, akun.staffgym.token)); assert.strictEqual(r.user.nama, 'Pak Gym');
+  assert.strictEqual(ok(api('profil', {}, akun.staffgym.token)).user.nama, 'Pak Gym');
+  assert.strictEqual(tabel('Users').find((u) => u.id === akun.staffgym.id).username, 'uji.staffgym');
+  tolak(api('ubahNama', { nama: '<b>x</b>' }, akun.staffgym.token)); tolak(api('ubahNama', { nama: 'x' }, akun.staffgym.token));
+  ok(api('ubahNama', { nama: 'Pemilik Tri Putri' }, tokBos));
+  assert.ok(tabel('Log').some((l) => l.aksi === 'GANTI_NAMA' && l.rincian === 'Superadmin > Pemilik Tri Putri'));
+});
 cek('unit sesuai role', () => {
   assert.deepStrictEqual(ok(api('profil', {}, akun.staffgym.token)).user.unit, ['gym']);
   assert.strictEqual(ok(api('profil', {}, akun.admin.token)).user.unit.length, 3);

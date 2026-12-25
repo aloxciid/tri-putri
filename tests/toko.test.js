@@ -108,6 +108,19 @@ cek('galon: harga dikunci, stok berkurang, tidak bisa melebihi stok, hapus menge
   ok(api('tokoHapus', { id: g }, staf)); assert.strictEqual(hariIni().galon.find((x) => x.id === 'narmada').stok, 3);
   ok(simpan({ jenis: 'galon', item: 'narmada', jumlah: 1 }));
 });
+cek('opname galon: stok disamakan dengan hitungan, selisih wajib dijelaskan dan tercatat', () => {
+  tolak(api('tokoStok', {}, gym), 'AKSES'); tolak(api('tokoOpname', {}, gym), 'AKSES');
+  const s = ok(api('tokoStok', {}, staf)), aqua = s.galon.find((g) => g.id === 'aqua'), nar = s.galon.find((g) => g.id === 'narmada');
+  tolak(api('tokoOpname', { hitung: [] }, staf));
+  tolak(api('tokoOpname', { hitung: [{ id: 'aqua', sistem: aqua.stok + 1, fisik: 5 }] }, staf), 'BERUBAH');
+  tolak(api('tokoOpname', { hitung: [{ id: 'aqua', sistem: aqua.stok, fisik: 5 }] }, staf), '', /Penjelasan selisih/);
+  tolak(api('tokoOpname', { hitung: [{ id: 'aqua', sistem: aqua.stok, fisik: -1 }], catatan: 'x' }, staf));
+  ok(api('tokoOpname', { hitung: [{ id: 'aqua', sistem: aqua.stok, fisik: 5 }, { id: 'narmada', sistem: nar.stok, fisik: nar.stok }], catatan: 'Ada 5 galon di gudang belakang' }, staf));
+  const b = ok(api('tokoStok', {}, adm)); assert.strictEqual(b.galon.find((g) => g.id === 'aqua').stok, 5);
+  assert.strictEqual(b.opname.length, 2); assert.strictEqual(b.opname.find((o) => o.nama === 'Galon Aqua').selisih, 5);
+  ok(api('tokoOpname', { hitung: [{ id: 'narmada', sistem: nar.stok, fisik: nar.stok }] }, staf)); // cocok: catatan tidak wajib
+  assert.ok(tabel('Log').some((l) => l.aksi === 'TOKO_OPNAME' && /Galon Aqua 0>5/.test(l.rincian)));
+});
 cek('isian aneh ditolak; rumus tidak pernah masuk ke Sheets', () => {
   tolak(simpan({ jenis: 'transfer', nominal: -5, bank: 'BRI', admin: 1 })); tolak(simpan({ jenis: 'transfer', nominal: 1.5, bank: 'BRI', admin: 1 }));
   tolak(simpan({ jenis: 'transfer', nominal: 1000, bank: 'Bank Hantu', admin: 1 })); tolak(simpan({ jenis: 'transfer', nominal: 1000, bank: 'BRI' }), '', /Gratis/);

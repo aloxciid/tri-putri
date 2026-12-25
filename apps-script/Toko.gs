@@ -388,6 +388,42 @@ function aksiTokoBonAwal_(d, sesi) {
   return {};
 }
 
+// ---------- Stok dan opname galon / gas ----------
+
+function aksiTokoStok_(d, sesi) {
+  sesiToko_(sesi);
+  return {
+    galon: aturToko_('galon'),
+    opname: bacaTabel_('Toko_Opname').slice(-60).reverse().map(function (o) {
+      return { tanggal: o.tanggal, nama: o.nama, sistem: Number(o.sistem), fisik: Number(o.fisik), selisih: Number(o.selisih), catatan: o.catatan, olehNama: o.olehNama, dibuat: o.dibuat };
+    })
+  };
+}
+
+/** Hitung fisik stok. Stok di aplikasi disamakan dengan hasil hitung, dan selisihnya tercatat. */
+function aksiTokoOpname_(d, sesi) {
+  sesiToko_(sesi);
+  if (!Array.isArray(d.hitung) || !d.hitung.length || d.hitung.length > 20) throw tolak_('Isi hasil hitung minimal satu jenis.');
+  var daftar = aturToko_('galon'), baris = [], beda = false, kini = sekarangIso_();
+  d.hitung.forEach(function (x) {
+    var g = daftar.filter(function (y) { return y.id === String(x.id); })[0];
+    if (!g) throw tolak_('Jenis galon/gas tidak ada.');
+    if (Number(x.sistem) !== Number(g.stok)) throw tolak_('Stok ' + g.nama + ' berubah sejak layar dibuka (ada penjualan baru). Muat ulang lalu hitung lagi.', 'BERUBAH');
+    var fisik = cekUang_(x.fisik, 'Hasil hitung ' + g.nama, true);
+    if (fisik > 99999) throw tolak_('Hasil hitung ' + g.nama + ' terlalu besar.');
+    if (fisik !== Number(g.stok)) beda = true;
+    baris.push({ id: 'O' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: hariIni_(), item: g.id, nama: g.nama, sistem: String(g.stok),
+      fisik: String(fisik), selisih: String(fisik - Number(g.stok)), catatan: '', oleh: sesi.u, olehNama: sesi.n, dibuat: kini });
+    g.stok = fisik;
+  });
+  var catatan = cekTeks_(d.catatan, 'Penjelasan selisih', 200, beda);
+  baris.forEach(function (b) { b.catatan = catatan; });
+  setAtur_('toko.galon', daftar);
+  tambahBaris_('Toko_Opname', baris);
+  catat_(sesi, 'TOKO_OPNAME', baris.map(function (b) { return b.nama + ' ' + b.sistem + '>' + b.fisik; }).join(', ').slice(0, 280));
+  return { beda: baris.filter(function (b) { return b.selisih !== '0'; }).length };
+}
+
 // ---------- Pengaturan toko (admin) ----------
 
 function aksiTokoAtur_() {

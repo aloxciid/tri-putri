@@ -4,12 +4,18 @@
   var h = A.h, akar = document.getElementById('akar');
 
   A.keluar = function () {
+    document.body.classList.remove('menu');
+    A.yakin('Keluar dari aplikasi?', 'Untuk masuk lagi, Anda perlu memasukkan username dan password' +
+      (A.user && A.user.role === 'superadmin' ? ', juga kode dari Google Authenticator' : '') + '.', 'Keluar', true).then(function (ya) { if (ya) keluarSekarang(); });
+  };
+
+  function keluarSekarang() {
     var selesai = function () { A.simpanToken(''); A.user = null; A.layarMasuk(); };
     A.api('keluar').then(selesai, function (e) {
       selesai();
       if (e.kode !== 'SESI') A.pesan('Anda keluar di perangkat ini, tapi server belum menerima kabarnya. Sesi akan berakhir sendiri.', true);
     });
-  };
+  }
 
   var boleh = function (p) { return p && (!p.role || p.role.indexOf(A.user.role) !== -1); };
 
@@ -22,7 +28,7 @@
       if (b.getAttribute('data-ke') === nama) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     document.body.classList.remove('menu');
-    isi.replaceChildren(h('p.redup', 'Memuat…'));
+    isi.replaceChildren(A.memuat());
     Promise.resolve().then(p.isi).then(function (el) { if (A.kini === nama && isi.isConnected) isi.replaceChildren(el); }, function (e) {
       if (isi.isConnected) isi.replaceChildren(h('p.galat', e.message), h('button', { type: 'button', onclick: function () { A.buka(nama); } }, 'Coba lagi'));
     });
@@ -52,7 +58,7 @@
     akar.replaceChildren(h('div.rangka',
       h('nav', { 'aria-label': 'Menu utama' }, h('div.logo', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), 'Tri Putri'),
         menu(),
-        h('div.siapa', h('b', A.user.nama), h('span', A.user.roleNama), h('button', { type: 'button', onclick: A.keluar }, 'Keluar'))),
+        h('div.siapa', h('b', { id: 'nama-saya' }, A.user.nama), h('span', A.user.roleNama), h('button', { type: 'button', onclick: A.keluar }, 'Keluar'))),
       h('div.tirai', { onclick: tutup }),
       h('div.badan', h('header', h('button.menu', { type: 'button', onclick: function () { document.body.classList.toggle('menu'); } }, h('span.garis', { 'aria-hidden': 'true' }), 'Menu'), h('h1', { id: 'judul' }), h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 })),
         h('main', { id: 'isi' }))));
@@ -62,7 +68,7 @@
   A.mulai = function () {
     document.querySelectorAll('dialog').forEach(function (d) { d.close(); });
     if (!A.token()) { A.layarMasuk(); return; }
-    akar.replaceChildren(h('p.tunggu', 'Memuat…'));
+    akar.replaceChildren(h('div.layar-muat', A.memuat(0), h('p', 'Tri Putri')));
     A.api('profil').then(function (r) {
       A.user = r.user;
       A.tampil();

@@ -249,8 +249,50 @@
     });
   } };
 
+  // ---------- Stok dan opname galon ----------
+  P.tokoStok = { nama: 'Stok Galon', grup: 'Toko Tri Putri', urut: 12, role: TOKO, isi: function () {
+    return A.api('tokoStok').then(function (d) {
+      var catatan = h('textarea', { maxlength: 200, rows: 2 }), labelCatatan = A.kolom('Catatan (boleh kosong)', catatan);
+      var isian = d.galon.map(function (g) {
+        var i = h('input', { type: 'number', min: 0, max: 99999, inputmode: 'numeric', placeholder: '-', 'aria-label': 'Hasil hitung ' + g.nama });
+        var beda = h('span.beda');
+        i.addEventListener('input', function () {
+          var s = i.value === '' ? null : Number(i.value) - g.stok;
+          beda.className = 'beda ' + (s === null ? '' : s === 0 ? 'plus' : 'minus');
+          beda.textContent = s === null ? '' : s === 0 ? 'Cocok' : (s > 0 ? 'Lebih ' : 'Kurang ') + Math.abs(s);
+          cekCatatan();
+        });
+        return { g: g, i: i, beda: beda };
+      });
+      function cekCatatan() {
+        var ada = isian.some(function (x) { return x.i.value !== '' && Number(x.i.value) !== x.g.stok; });
+        catatan.required = ada;
+        labelCatatan.firstChild.textContent = ada ? 'Penjelasan selisih (wajib)' : 'Catatan (boleh kosong)';
+      }
+      return h('div.sempit',
+        h('ul.daftar.stok-daftar', d.galon.map(function (g) {
+          return h('li', h('div', h('b', g.nama), h('span.redup', A.rp(g.harga))), h('b.stok' + (g.stok <= 2 ? '.minus' : ''), 'Stok ' + g.stok));
+        })),
+        h('section.kartu', h('h2', 'Opname stok'), h('p.redup', 'Hitung galon dan tabung yang ada, lalu isi hasilnya. Yang tidak dihitung biarkan kosong. Stok di aplikasi disamakan dengan hasil hitung, dan selisihnya tercatat.'),
+          A.form([h('div.opname', isian.map(function (x) {
+            return h('label.opname-baris', h('span', h('b', x.g.nama), h('small', 'Di aplikasi: ' + x.g.stok)), x.i, x.beda);
+          })), labelCatatan], 'Simpan hasil opname', function () {
+            var hitung = isian.filter(function (x) { return x.i.value !== ''; }).map(function (x) { return { id: x.g.id, sistem: x.g.stok, fisik: Number(x.i.value) }; });
+            if (!hitung.length) throw new Error('Isi hasil hitung minimal satu jenis.');
+            return A.api('tokoOpname', { hitung: hitung, catatan: catatan.value }).then(function (r) {
+              A.pesan(r.beda ? 'Opname disimpan. ' + r.beda + ' jenis berbeda dan stoknya sudah disesuaikan.' : 'Opname disimpan. Semua cocok.');
+              segarkan();
+            }, function (e) { if (e.kode === 'BERUBAH') { A.pesan(e.message, true); segarkan(); } throw e; });
+          })),
+        d.opname.length > 0 && h('section', h('h2.subjudul', 'Riwayat opname'), h('ul.daftar', d.opname.map(function (o) {
+          return h('li', h('div', h('b', o.nama), h('span.redup', A.tglPanjang(o.tanggal) + ' · ' + o.olehNama), o.catatan && h('span.redup', o.catatan)),
+            h('span.tanda.' + (o.selisih === 0 ? 'baik' : 'awas'), o.selisih === 0 ? 'Cocok, ' + o.fisik : o.sistem + ' → ' + o.fisik + ' (' + (o.selisih > 0 ? '+' : '') + o.selisih + ')'));
+        }))));
+    });
+  } };
+
   // ---------- Bon pelanggan ----------
-  P.tokoBon = { nama: 'Bon Pelanggan', grup: 'Toko Tri Putri', urut: 12, role: TOKO, isi: function () {
+  P.tokoBon = { nama: 'Bon Pelanggan', grup: 'Toko Tri Putri', urut: 13, role: TOKO, isi: function () {
     return A.api('tokoBon').then(function (d) {
       var ada = d.pelanggan.filter(function (p) { return p.saldo > 0; }), lunas = d.pelanggan.filter(function (p) { return p.saldo <= 0; });
       var total = ada.reduce(function (a, p) { return a + p.saldo; }, 0);
@@ -277,7 +319,7 @@
 
   // ---------- Riwayat (admin) ----------
   function detail(k) {
-    var isi = h('div', h('p.redup', 'Memuat…')), d = A.dialog('Tutup kasir ' + A.tglPanjang(k.tanggal), isi);
+    var isi = h('div', A.memuat(2)), d = A.dialog('Tutup kasir ' + A.tglPanjang(k.tanggal), isi);
     d.classList.add('lebar');
     A.api('tokoDetail', { id: k.id, tanggal: k.tanggal }).then(function (r) {
       isi.replaceChildren(hasilSelisih(r.selisih),
@@ -293,10 +335,10 @@
     }, function (e) { isi.replaceChildren(h('p.galat', e.message)); });
   }
 
-  P.tokoRiwayat = { nama: 'Riwayat Toko', grup: 'Toko Tri Putri', urut: 13, role: ADMIN, isi: function () {
+  P.tokoRiwayat = { nama: 'Riwayat Toko', grup: 'Toko Tri Putri', urut: 14, role: ADMIN, isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
     function muat(b) {
-      wadah.replaceChildren(h('p.redup', 'Memuat…'));
+      wadah.replaceChildren(A.memuat());
       A.api('tokoRiwayat', b ? { bulan: b } : {}).then(function (r) {
         bulan.value = r.bulan;
         var x = r.rekap, angka = function (k, n, kelas) { return h('div.angka-kartu' + (kelas ? '.' + kelas : ''), h('span', k), h('b', A.rp(n || 0))); };
@@ -318,7 +360,7 @@
   } };
 
   // ---------- Pengaturan toko (admin) ----------
-  P.tokoAtur = { nama: 'Pengaturan Toko', grup: 'Toko Tri Putri', urut: 14, role: ADMIN, isi: function () {
+  P.tokoAtur = { nama: 'Pengaturan Toko', grup: 'Toko Tri Putri', urut: 15, role: ADMIN, isi: function () {
     return A.api('tokoAtur').then(function (d) {
       var baris = d.galon.map(function (g) {
         return { id: g.id, nama: h('input', { value: g.nama, maxlength: 40, required: true, 'aria-label': 'Nama' }), harga: A.uang({ required: true, 'aria-label': 'Harga ' + g.nama }, g.harga),
@@ -329,8 +371,7 @@
       var gambar = function () {
         tbody.replaceChildren.apply(tbody, baris.map(function (b) {
           return h('div.galon-baris', A.kolom('Nama', b.nama), A.kolom('Harga galon / tabung', b.harga),
-            h('div.kolom', h('span', 'Stok sekarang'), h('b.stok', b.id ? String(b.stok) : 'baru')), A.kolom('Tambah stok', b.tambah),
-            b.id && A.kolom('Koreksi stok (bila hitungan beda)', b.koreksi));
+            h('div.kolom', h('span', 'Stok sekarang'), h('b.stok', b.id ? String(b.stok) : 'baru')), A.kolom('Tambah stok (barang datang)', b.tambah));
         }));
       };
       gambar();
@@ -339,12 +380,12 @@
       var simpan = function (data) { return A.api('tokoSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
       var pecah = function (t) { return t.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
       return h('div.unit',
-        h('section.kartu', h('h2', 'Galon dan gas'), h('p.redup', 'Harga di sini dipakai otomatis saat staff mencatat. Stok berkurang sendiri setiap penjualan.'),
+        h('section.kartu', h('h2', 'Galon dan gas'), h('p.redup', 'Harga di sini dipakai otomatis saat staff mencatat. Stok berkurang sendiri setiap penjualan. Kalau hitungan stok beda, pakai menu Stok Galon, bagian Opname.'),
           A.form([tbody, h('button', { type: 'button', onclick: function () {
             baris.push({ id: '', nama: h('input', { maxlength: 40, required: true }), harga: A.uang({ required: true }), stok: 0, tambah: h('input', { type: 'number', min: 0, inputmode: 'numeric' }) });
             gambar();
           } }, 'Tambah jenis')], 'Simpan galon dan gas', function () {
-            return simpan({ galon: baris.map(function (b) { return { id: b.id, nama: b.nama.value, harga: b.harga.nilai(), tambah: Number(b.tambah.value) || 0, stokBaru: b.koreksi ? b.koreksi.value : '' }; }) });
+            return simpan({ galon: baris.map(function (b) { return { id: b.id, nama: b.nama.value, harga: b.harga.nilai(), tambah: Number(b.tambah.value) || 0}; }) });
           })),
         h('section.kartu', h('h2', 'Daftar bank'), A.form([A.kolom('Satu bank per baris', bank)], 'Simpan daftar bank', function () { return simpan({ bank: pecah(bank) }); })),
         h('section.kartu', h('h2', 'Penjualan TF / QRIS'), A.form([A.kolom('Satu nama per baris', nontunai, 'Contoh: Komputer, Rokok Dane.')], 'Simpan daftar', function () { return simpan({ nontunai: pecah(nontunai) }); })),
