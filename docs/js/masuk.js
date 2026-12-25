@@ -61,9 +61,15 @@
         var kode = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, required: true });
         var tautan = 'otpauth://totp/Tri%20Putri:' + encodeURIComponent(A.user.username) + '?secret=' + r.rahasia + '&issuer=Tri%20Putri';
         wadah.replaceChildren(h('ol.langkah',
-          h('li', 'Di HP yang sama, ', h('a', { href: tautan }, 'buka di aplikasi autentikator'), '. Atau masukkan kunci ini secara manual (berbasis waktu):',
-            h('code.kunci', r.rahasia.replace(/(.{4})(?=.)/g, '$1 '))),
+          h('li', 'Di Google Authenticator, tekan tanda + lalu pilih pindai kode QR.', QR.kanvas(tautan)),
           h('li', 'Ketik 6 angka yang muncul di sana.')),
+        h('details', h('summary', 'Memakai HP ini juga, atau QR tidak bisa dipindai?'),
+          h('p', h('a', { href: tautan }, 'Buka langsung di aplikasi autentikator'), ', atau salin kunci ini dan pilih jenis "berbasis waktu". Kunci ini berbeda dengan kode aktivasi.'),
+          h('code.kunci', r.rahasia),
+          h('button', { type: 'button', onclick: function () {
+            navigator.clipboard.writeText(r.rahasia).then(function () { A.pesan('Kunci disalin.'); }, function () { A.pesan('Tidak bisa menyalin. Tekan lama kuncinya, lalu salin.', true); });
+          } }, 'Salin kunci'),
+          h('p.redup', 'Kalau terpaksa mengetik: hanya ada huruf dan angka 2 sampai 7. Jadi yang mirip nol adalah huruf O, dan yang mirip satu adalah huruf I atau L.')),
         A.form([A.kolom('Kode 6 angka', kode)], 'Aktifkan', function () {
           return A.api('aktifkan2fa', { kode: kode.value }).then(function (x) {
             A.user = x.user; A.pesan('Verifikasi 2 langkah aktif.'); selesai();

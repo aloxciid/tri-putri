@@ -32,6 +32,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const SB = 'Melati7Gunung'; await aktivasi(hp, a.user, a.kode, SB); await masuk(hp, a.user, SB);
   await hp.waitForSelector('text=Superadmin wajib'); await hp.click('button:text-is("Mulai")');
   await hp.locator('dialog .sandi input').fill(SB); await hp.click('button:text-is("Lanjutkan")');
+  await hp.locator('canvas.qr').screenshot({ path: path.join(OUT, 'qr.png') }); await hp.click('summary');
   const rahasia = (await hp.locator('code.kunci').innerText()).replace(/\s/g, ''); await foto(hp, '3-2langkah-hp');
   await hp.getByLabel('Kode 6 angka').fill(m.totp(rahasia)); await hp.click('button:text-is("Aktifkan")');
   await hp.waitForSelector('text=Halo, Superadmin'); await foto(hp, '4-beranda-hp');
