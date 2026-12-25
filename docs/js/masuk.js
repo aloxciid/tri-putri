@@ -11,7 +11,7 @@
   function layar(judul, ket, isi, ringkas, sapa) {
     A.ganti(akar, h('main.gerbang' + (ringkas ? '.ringkas' : ''),
       h('section.merek', h('img', { src: 'img/logo-512.png', alt: '', width: 150, height: 150 }), h('h1', 'Tri Putri'),
-        h('p.slogan', 'Satu aplikasi untuk tiga usaha'),
+        h('p.slogan', 'Bersama melayani, bersama bertumbuh'),
         h('ul.unit-chip', [['toko', 'toko', 'Toko Tri Putri'], ['gym', 'gym', 'The Central Gym'], ['homestay', 'rumah', 'Tri Putri Homestay']].map(function (u) {
           return h('li.' + u[0], A.ikon(u[1]), u[2]);
         }))),
