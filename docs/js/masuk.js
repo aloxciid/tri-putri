@@ -17,7 +17,7 @@
         }))),
       h('section.lembar', h('div.kartu-masuk',
         sapa && h('p.sapa', sapaan()), h('h2', judul), ket && h('p.redup', ket), isi,
-        h('p.aman', A.ikon('gembok'), 'Koneksi terenkripsi. Data tersimpan di Google Drive milik Tri Putri.')))));
+        h('div.kaki-masuk', h('p.aman', A.ikon('gembok'), 'Koneksi terenkripsi'), h('p.hak-cipta', A.hakCipta()))))));
   }
   var isianUser = function () {
     return h('input', { name: 'username', required: true, maxlength: 24, autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' });

@@ -248,6 +248,11 @@
   };
 
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  /** Tahun sekarang (WITA), untuk tulisan hak cipta yang berganti sendiri setiap tahun. */
+  A.hakCipta = function () {
+    return '© ' + new Date().toLocaleString('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric' }) + ' Tri Putri. Hak cipta dilindungi.';
+  };
+
   A.tglPanjang = function (t) {
     var d = new Date(t + 'T00:00:00Z');
     return HARI[d.getUTCDay()] + ', ' + Number(t.slice(8, 10)) + ' ' + A.namaBulan(t.slice(0, 7));

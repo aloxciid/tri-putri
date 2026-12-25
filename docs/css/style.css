@@ -58,8 +58,11 @@ input[type=checkbox] { width: 22px; min-height: 22px; accent-color: var(--hitam)
 .pemisah::before, .pemisah::after { content: ''; flex: 1; height: 1px; background: var(--garis); }
 .garis-tepi { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; border: 1.5px solid #d8cba0; border-radius: 12px; background: #fffdf6; color: #6b4d07; font-weight: 600; }
 .garis-tepi:hover { border-color: #b8860b; background: #fbf3d9; }
-.aman { display: flex; gap: 8px; align-items: flex-start; padding-top: 14px; border-top: 1px dashed var(--garis); color: var(--redup); font-size: 13px; }
-.aman .ikon { width: 16px; height: 16px; margin-top: 2px; color: #a8965c; }
+.kaki-masuk { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding-top: 14px; border-top: 1px dashed var(--garis); color: var(--redup); font-size: 13px; }
+.aman { display: flex; gap: 8px; align-items: center; }
+.hak-cipta { color: var(--redup); font-size: 12px; }
+.siapa .hak-cipta { margin-top: 12px; color: #8a826f; font-size: 11px; text-align: center; }
+.aman .ikon { width: 16px; height: 16px; color: #a8965c; }
 .slogan { color: #c9bd9b; }
 .unit-chip { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; justify-content: center; }
 .unit-chip li { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid #3d3622; border-radius: 999px; background: rgba(255, 255, 255, .04); color: #eee6cf; font-size: 14px; }

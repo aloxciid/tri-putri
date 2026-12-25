@@ -81,7 +81,7 @@
     A.ganti(akar, h('div.rangka',
       h('nav', { 'aria-label': 'Menu utama' }, h('div.logo', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), 'Tri Putri'),
         menu(),
-        h('div.siapa', h('b', { id: 'nama-saya' }, A.user.nama), h('span', A.user.roleNama), h('button', { type: 'button', onclick: A.keluar }, 'Keluar'))),
+        h('div.siapa', h('b', { id: 'nama-saya' }, A.user.nama), h('span', A.user.roleNama), h('button', { type: 'button', onclick: A.keluar }, 'Keluar'), h('small.hak-cipta', A.hakCipta()))),
       h('div.tirai', { onclick: tutup }),
       h('div.badan', h('header', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), h('h1', { id: 'judul' }),
         h('button.menu', { type: 'button', 'aria-label': 'Buka menu', onclick: function () { document.body.classList.toggle('menu'); } }, 'Menu', h('span.garis', { 'aria-hidden': 'true' }))),
