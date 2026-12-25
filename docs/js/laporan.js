@@ -1,0 +1,106 @@
+/* LAPORAN GABUNGAN: ringkasan bulanan dan tahunan ketiga unit (admin dan superadmin). */
+(function () {
+  'use strict';
+  var h = A.h, ADMIN = ['superadmin', 'admin'];
+  var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  var blnPendek = function (b) { return BLN[Number(b.slice(5, 7)) - 1]; };
+
+  /** Rupiah ringkas untuk sumbu dan label grafik: Rp15 rb, Rp1,2 jt, Rp1,5 M. */
+  A.rpRingkas = function (n) {
+    var a = Math.abs(n), t = function (x, s) { return (n < 0 ? '−' : '') + 'Rp' + (Math.round(x * 10) / 10).toString().replace('.', ',') + ' ' + s; };
+    return a >= 1e9 ? t(a / 1e9, 'M') : a >= 1e6 ? t(a / 1e6, 'jt') : a >= 1e3 ? t(a / 1e3, 'rb') : A.rp(n);
+  };
+
+  /** Grafik batang satu seri (satu unit). Tinggi diatur lewat CSSOM, tanpa atribut style. */
+  function grafik(judul, unit, data, aktif, pilih) {
+    // Skala dibulatkan ke angka rapi (1, 2, 2,5, 5 x 10^n) supaya garis bantu mudah dibaca
+    var tertinggi = Math.max.apply(null, data.map(function (x) { return x.nilai; }).concat([1]));
+    var p10 = Math.pow(10, Math.floor(Math.log10(tertinggi))), maks = [1, 2, 2.5, 5, 10].map(function (f) { return f * p10; }).filter(function (v) { return v >= tertinggi; })[0];
+    var total = data.reduce(function (a, x) { return a + x.nilai; }, 0), puncak = data.reduce(function (a, x) { return x.nilai > a.nilai ? x : a; }, data[0]);
+    var batang = h('div.batang-wadah', data.map(function (x) {
+      var b = h('span.batang'), kolom = h('button.kolom-batang' + (x.bulan === aktif ? '.aktif' : '') + (x.nilai > 0 ? '' : '.nol'), { type: 'button', 'aria-label': judul + ' ' + A.namaBulan(x.bulan) + ': ' + A.rp(x.nilai),
+        onclick: function () { pilih(x.bulan); } },
+        b, h('span.tip', A.namaBulan(x.bulan), h('b', A.rp(x.nilai))), h('span.bln', blnPendek(x.bulan)));
+      if (x === puncak && x.nilai > 0) b.append(h('span.label-puncak', A.rpRingkas(x.nilai)));
+      b.style.height = Math.max(0, x.nilai) / maks * 100 + '%';
+      if (x.nilai > 0) b.style.minHeight = '3px';
+      return kolom;
+    }));
+    return h('figure.grafik.' + unit, h('figcaption', h('span', judul), h('b', A.rp(total))),
+      h('div.plot', h('span.garis-bantu.atas', h('span.label-sumbu', A.rpRingkas(maks))), h('span.garis-bantu.tengah', h('span.label-sumbu', A.rpRingkas(maks / 2))), h('span.garis-bantu.dasar', h('span.label-sumbu', 'Rp0')), batang));
+  }
+
+  function baris(k, v, kelas) { return h('div.baris-hasil' + (kelas ? '.' + kelas : ''), h('span', k), h('b', v)); }
+
+  function unduhCsv(L) {
+    var r = L.bulan.ringkas, t = L.bulan.toko, g = L.bulan.gym, hs = L.bulan.homestay;
+    var sel = function (v) { var s = String(v === undefined ? '' : v); return /[",;\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"' : s; };
+    var b = [['Laporan gabungan Tri Putri', A.namaBulan(L.bulan.bulan)], [],
+      ['Bagian', 'Angka', 'Rupiah'],
+      ['Toko', 'Penjualan iPos', r.omzetToko], ['Toko', 'Laba iPos', t.laba || 0], ['Toko', 'Biaya admin transfer', t.admin || 0], ['Toko', 'Bayar supplier', t.supplier || 0],
+      ['Toko', 'Bon baru', t.bon || 0], ['Toko', 'Rumah (diambil bos)', r.rumah], ['Toko', 'Breakfast (biaya homestay)', r.breakfast], ['Toko', 'Total kurang kas', t.kurang || 0], ['Toko', 'Total lebih kas', t.lebih || 0],
+      ['Gym', 'Pendapatan', r.gym], ['Gym', 'Paket tunai', g.pendapatanTunai || 0], ['Gym', 'Paket transfer/QRIS', g.pendapatanTf || 0], ['Gym', 'Minuman', (g.minumanTunai || 0) + (g.minumanTf || 0)], ['Gym', 'Belum bayar', g.belum || 0],
+      ['Homestay', 'Uang diterima', r.homestay], ['Homestay', 'Layanan tambahan', hs.layanan || 0], ['Homestay', 'Okupansi (%)', hs.okupansi || 0], ['Homestay', 'Malam terjual', hs.malam || 0],
+      ['Gabungan', 'Perkiraan laba kotor', r.laba], [],
+      ['Bulan', 'Laba toko', 'Gym', 'Homestay bersih', 'Laba gabungan']].concat(L.tahun.map(function (x) {
+        return [A.namaBulan(x.bulan), x.ringkas.labaToko, x.ringkas.gym, x.ringkas.homestayBersih, x.ringkas.laba];
+      }));
+    var isi = '\ufeff' + b.map(function (r) { return r.map(sel).join(';'); }).join('\r\n');
+    var url = URL.createObjectURL(new Blob([isi], { type: 'text/csv;charset=utf-8' })), a = h('a', { href: url, download: 'Laporan-Tri-Putri-' + L.bulan.bulan + '.csv' });
+    document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  A.halaman.laporan = { nama: 'Laporan Gabungan', grup: 'Laporan', urut: 40, role: ADMIN, isi: function () {
+    var wadah = h('div'), bulan = h('input', { type: 'month', 'aria-label': 'Bulan laporan', onchange: function () { muat(bulan.value); } }), data = null;
+    function muat(b) {
+      A.ganti(wadah, A.memuat());
+      A.api('laporan', b ? { bulan: b } : {}).then(function (L) {
+        data = L; bulan.value = L.bulan.bulan;
+        var r = L.bulan.ringkas, t = L.bulan.toko, g = L.bulan.gym, hs = L.bulan.homestay, H = L.hariIni;
+        A.ganti(wadah,
+          H && h('section', h('h2.subjudul', 'Hari ini'), h('div.unit.hari-ini',
+            h('section.kartu.toko', h('h2', 'Toko Tri Putri'), baris('Uang kasir di luar iPos', A.rp(H.toko.kas)), baris('Catatan belum ditutup', String(H.toko.catatan)),
+              baris('Tutup kasir terakhir', H.toko.terakhir ? A.tglPanjang(H.toko.terakhir) : 'belum ada')),
+            h('section.kartu.gym', h('h2', 'The Central Gym'), baris('Pendapatan hari ini', A.rp(H.gym.pendapatan)), baris('Tamu harian · paket', H.gym.tamu + ' · ' + H.gym.paket),
+              baris('Belum bayar (semua)', A.rp(H.gym.belum), H.gym.belum ? 'minus' : '')),
+            h('section.kartu.homestay', h('h2', 'Tri Putri Homestay'), baris('Kamar terisi', H.homestay.terisi + ' / ' + H.homestay.kamar), baris('Uang diterima hari ini', A.rp(H.homestay.uang)),
+              baris('Sisa tagihan tamu', A.rp(H.homestay.sisa), H.homestay.sisa ? 'minus' : '')))),
+          h('section.pahlawan', h('p', 'Perkiraan laba kotor gabungan · ' + A.namaBulan(L.bulan.bulan)), h('p.besar', A.rp(r.laba)),
+            h('p.redup', 'Uang masuk ketiga unit ' + A.rp(r.uangMasuk) + (L.bulan.arsip ? ' · dibuka dari arsip' : '')),
+            h('p.redup.kecil', 'Toko: laba iPos + biaya admin. Gym: pendapatan. Homestay: uang diterima dikurangi breakfast dari toko. Belum termasuk gaji, listrik, sewa, dan biaya operasional lain.')),
+          h('div.unit.tiga',
+            h('section.kartu.toko', h('h2', 'Toko Tri Putri'), h('p.angka-unit', A.rp(r.labaToko)), h('p.redup', 'laba iPos + biaya admin'),
+              baris('Penjualan iPos', A.rp(r.omzetToko)), baris('Laba iPos', A.rp(t.laba || 0)), baris('Biaya admin transfer', A.rp(t.admin || 0)),
+              baris('Bayar supplier', A.rp(t.supplier || 0)), baris('Bon baru', A.rp(t.bon || 0)), baris('Hari tutup kasir', String(t.hari || 0)),
+              baris('Kurang kas', A.rp(t.kurang || 0), t.kurang ? 'minus' : ''), baris('Lebih kas', A.rp(t.lebih || 0))),
+            h('section.kartu.gym', h('h2', 'The Central Gym'), h('p.angka-unit', A.rp(r.gym)), h('p.redup', 'pendapatan paket + minuman'),
+              baris('Paket tunai', A.rp(g.pendapatanTunai || 0)), baris('Paket transfer/QRIS', A.rp(g.pendapatanTf || 0)),
+              baris('Minuman', A.rp((g.minumanTunai || 0) + (g.minumanTf || 0))), baris('Tamu harian', String(g.tamu || 0)), baris('Paket member', String(g.paket || 0)),
+              baris('Belum bayar', A.rp(g.belum || 0), g.belum ? 'minus' : '')),
+            h('section.kartu.homestay', h('h2', 'Tri Putri Homestay'), h('p.angka-unit', A.rp(r.homestayBersih)), h('p.redup', 'uang diterima − breakfast'),
+              baris('Uang diterima', A.rp(r.homestay)), baris('Breakfast dari toko', '−' + A.rp(r.breakfast)), baris('Layanan tambahan', A.rp(hs.layanan || 0)),
+              baris('Okupansi', (hs.okupansi || 0) + '%'), baris('Malam terjual', String(hs.malam || 0)), baris('Tamu check-in', String(hs.tamu || 0)))),
+          h('section.kartu.antar', h('h2', 'Antar unit'),
+            baris('Breakfast: barang toko untuk homestay', A.rp(r.breakfast)), baris('Rumah: barang toko yang diambil bos', A.rp(r.rumah)),
+            h('p.redup', 'Breakfast dihitung sebagai biaya homestay. Barang untuk rumah dicatat sebagai pengambilan bos, bukan biaya usaha.')),
+          h('h2.subjudul', 'Tahun ' + L.bulan.bulan.slice(0, 4)),
+          h('p.redup', 'Ketuk batang untuk membuka bulan itu.'),
+          h('div.grafik-grid',
+            grafik('Laba toko', 'toko', L.tahun.map(function (x) { return { bulan: x.bulan, nilai: x.ringkas.labaToko }; }), L.bulan.bulan, muat),
+            grafik('Pendapatan gym', 'gym', L.tahun.map(function (x) { return { bulan: x.bulan, nilai: x.ringkas.gym }; }), L.bulan.bulan, muat),
+            grafik('Homestay bersih', 'homestay', L.tahun.map(function (x) { return { bulan: x.bulan, nilai: x.ringkas.homestayBersih }; }), L.bulan.bulan, muat)),
+          h('div.gulir', h('table.tabel-tahun', h('thead', h('tr', ['Bulan', 'Laba toko', 'Gym', 'Homestay bersih', 'Laba gabungan'].map(function (x) { return h('th', x); }))),
+            h('tbody', L.tahun.map(function (x) {
+              return h('tr' + (x.bulan === L.bulan.bulan ? '.aktif' : ''), h('td', A.namaBulan(x.bulan)), h('td.angka', A.rp(x.ringkas.labaToko)), h('td.angka', A.rp(x.ringkas.gym)),
+                h('td.angka', A.rp(x.ringkas.homestayBersih)), h('td.angka', h('b', A.rp(x.ringkas.laba))));
+            }), h('tr.total', h('td', 'Total'), ['labaToko', 'gym', 'homestayBersih', 'laba'].map(function (k) {
+              return h('td.angka', h('b', A.rp(L.tahun.reduce(function (a, x) { return a + x.ringkas[k]; }, 0))));
+            }))))));
+      }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
+    }
+    muat();
+    return h('div.laporan', h('div.alat-laporan', A.kolom('Bulan', bulan),
+      h('button', { type: 'button', onclick: function () { if (data) unduhCsv(data); } }, 'Unduh CSV (Excel)'),
+      h('button', { type: 'button', onclick: function () { window.print(); } }, 'Cetak / simpan PDF')), wadah);
+  } };
+})();

@@ -9,7 +9,7 @@ Tampilan di GitHub Pages (`docs/`), server di Google Apps Script (`apps-script/`
 | 2 | Toko: catatan harian, bayar supplier dengan foto nota, bon, galon/gas, tutup kasir, riwayat | Selesai |
 | 3 | Gym: tamu harian, member dan perpanjangan, bonus hari, belum bayar, kasir minuman, stok dan opname, riwayat | Selesai |
 | 4 | Homestay: papan kamar, kalender, reservasi tanpa bentrok, extend/pindah kamar, sewa motor, laundry, pembayaran, foto kamar, riwayat | Selesai |
-| 5 | Laporan gabungan | Belum |
+| 5 | Laporan gabungan: ringkasan bulanan dan tahunan ketiga unit, keadaan hari ini, grafik, unduh CSV, cetak/PDF | Selesai |
 
 ## Cara pasang
 
@@ -71,6 +71,18 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - **Tagihan:** kamar + layanan tambahan, dikurangi pembayaran (bisa beberapa kali: DP, pelunasan).
 - **Foto kamar:** maksimal 5 per kamar, dikecilkan otomatis (target 40 KB), hanya admin yang bisa menambah atau menghapus.
 - Tamu baru diarsip setelah semua kamarnya check-out atau batal dan tagihannya lunas.
+
+## Laporan gabungan (admin dan superadmin)
+
+- **Hari ini:** uang kasir toko di luar iPos, pendapatan gym, kamar terisi, sisa tagihan tamu, dan tamu gym yang belum bayar.
+- **Bulanan:** perkiraan laba kotor gabungan dan rincian per unit.
+  - Toko: laba iPos + biaya admin transfer.
+  - Gym: pendapatan paket + minuman.
+  - Homestay: uang diterima dikurangi breakfast yang diambil dari toko.
+  - Barang toko untuk rumah dicatat sebagai pengambilan bos, bukan biaya.
+- **Tahunan:** grafik per unit dan tabel per bulan. Ketuk batang untuk membuka bulan itu.
+- **Unduh CSV** (bisa dibuka di Excel) dan **Cetak / simpan PDF**.
+- Angkanya perkiraan: belum termasuk gaji, listrik, sewa, dan biaya operasional lain.
 
 ## Keamanan
 

@@ -284,15 +284,20 @@ SETELAH_ARSIP.push(function (bulan, ss) {
   simpanRekap_(bulan, 'gym', rekapGym_(k, bacaTabel_('Gym_Penjualan', ss)));
 });
 
-function aksiGymRiwayat_(d, sesi) {
-  var bulan = String(d.bulan || bulanIni_());
-  if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
+/** Kunjungan dan penjualan satu bulan: arsip bulan itu (kalau ada) + database utama. */
+function dataGymBulan_(bulan) {
   var idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0], ss = idx ? bukaSS_(idx.fileId) : null;
   var ambil = function (t) {
     var dariArsip = ss && ss.getSheetByName(t) ? bacaTabel_(t, ss) : [];
     return dariArsip.concat(bacaTabel_(t)).filter(function (r) { return r.tanggal.slice(0, 7) === bulan; });
   };
-  var k = ambil('Gym_Kunjungan'), j = ambil('Gym_Penjualan'), hari = {}, kini = hariIni_();
+  return { k: ambil('Gym_Kunjungan'), j: ambil('Gym_Penjualan'), arsip: !!idx };
+}
+
+function aksiGymRiwayat_(d, sesi) {
+  var bulan = String(d.bulan || bulanIni_());
+  if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
+  var data = dataGymBulan_(bulan), k = data.k, j = data.j, idx = data.arsip, hari = {}, kini = hariIni_();
   var hariKe = function (t) { return hari[t] = hari[t] || { tanggal: t, tamu: 0, paket: 0, total: 0, belum: 0, kunjungan: [], penjualan: [] }; };
   k.forEach(function (x) {
     var h = hariKe(x.tanggal);

@@ -80,7 +80,9 @@ function rute_() {
     hsRiwayat:     { f: aksiHsRiwayat_, role: A },
     hsAtur:        { f: aksiHsAtur_, role: A },
     hsSimpanAtur:  { f: aksiHsSimpanAtur_, role: A, tulis: true },
-    hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true }
+    hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true },
+
+    laporan:       { f: aksiLaporan_, role: A }
   };
 }
 

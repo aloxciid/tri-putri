@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 mkdir -p apps-script-gabungan
 {
   echo "// TRI PUTRI: dibuat otomatis oleh gabung.sh dari folder apps-script/. Jangan diedit di sini."
-  for f in Config Db Keamanan Auth Akun Arsip Foto Stok Toko Gym Homestay Setup Code; do
+  for f in Config Db Keamanan Auth Akun Arsip Foto Stok Toko Gym Homestay Laporan Setup Code; do
     printf '\n// ================= %s.gs =================\n' "$f"
     cat "apps-script/$f.gs"
   done
