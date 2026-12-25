@@ -65,7 +65,10 @@ function publikMember_(m, hariIni) {
 
 function aksiGymHariIni_(d, sesi) {
   sesiGym_(sesi);
-  var hari = hariIni_(), semua = bacaTabel_('Gym_Kunjungan'), jual = bacaTabel_('Gym_Penjualan').filter(function (j) { return j.tanggal === hari; });
+  var hari = hariIni_(), sebelumHari = function (r) { return r.tanggal < hari; };
+  var hariIniK = bacaEkor_('Gym_Kunjungan', sebelumHari).filter(function (k) { return k.tanggal === hari; });
+  var belum = barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum'; });
+  var jual = bacaEkor_('Gym_Penjualan', sebelumHari).filter(function (j) { return j.tanggal === hari; });
   var nota = {};
   jual.forEach(function (j) {
     var n = nota[j.nota] = nota[j.nota] || { nota: j.nota, metode: j.metode, total: 0, isi: [], olehNama: j.olehNama, dibuat: j.dibuat,
@@ -74,8 +77,8 @@ function aksiGymHariIni_(d, sesi) {
   });
   return {
     hariIni: hari, admin: adminRole_(sesi), kategori: GYM_KATEGORI, paket: aturGym_('paket'), barang: aturGym_('barang'),
-    kunjungan: semua.filter(function (k) { return k.tanggal === hari; }).map(function (k) { return publikKunjungan_(k, sesi, hari); }).reverse(),
-    belum: semua.filter(function (k) { return k.status === 'belum'; }).map(function (k) { return publikKunjungan_(k, sesi, hari); }),
+    kunjungan: hariIniK.map(function (k) { return publikKunjungan_(k, sesi, hari); }).reverse(),
+    belum: belum.map(function (k) { return publikKunjungan_(k, sesi, hari); }),
     penjualan: Object.keys(nota).map(function (k) { return nota[k]; }).reverse(),
     member: bacaTabel_('Gym_Member').map(function (m) { return publikMember_(m, hari); }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; })
   };
@@ -84,7 +87,7 @@ function aksiGymHariIni_(d, sesi) {
 // ---------- Simpan tamu / member ----------
 
 function cariKunjungan_(id) {
-  var k = bacaTabel_('Gym_Kunjungan').filter(function (x) { return x.id === String(id); })[0];
+  var k = cariId_('Gym_Kunjungan', id);
   if (!k) throw tolak_('Catatan tidak ditemukan.');
   return k;
 }
@@ -98,7 +101,8 @@ function bolehUbahGym_(k, sesi) {
 /** Perpanjangan member hanya bisa diubah/dihapus kalau itu yang terakhir, supaya tanggal berakhir tetap benar. */
 function pastikanTerakhir_(k) {
   if (!k.memberId) return;
-  var lebihBaru = bacaTabel_('Gym_Kunjungan').some(function (x) { return x.memberId === k.memberId && x.id !== k.id && x._row > k._row; }); // baris selalu ditambah di bawah
+  // Baris selalu ditambah di bawah: cukup baca kolom memberId
+  var lebihBaru = barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v === k.memberId; }).some(function (x) { return x.id !== k.id && x._row > k._row; });
   if (lebihBaru) throw tolak_('Member ini sudah diperpanjang lagi setelah catatan ini. Ubah atau hapus dulu perpanjangan yang terbaru.');
 }
 
@@ -186,7 +190,7 @@ function aksiGymLunas_(d, sesi) {
 
 function aksiGymMember_(d, sesi) {
   sesiGym_(sesi);
-  var hari = hariIni_(), semua = bacaTabel_('Gym_Kunjungan');
+  var hari = hariIni_(), semua = barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== ''; });
   return {
     hariIni: hari,
     member: bacaTabel_('Gym_Member').map(function (m) {
@@ -240,7 +244,7 @@ function aksiGymJual_(d, sesi) {
 
 function aksiGymHapusJual_(d, sesi) {
   sesiGym_(sesi);
-  var rows = bacaTabel_('Gym_Penjualan').filter(function (j) { return j.nota === String(d.nota); });
+  var rows = barisCocok_('Gym_Penjualan', 'nota', function (v) { return v === String(d.nota); });
   if (!rows.length) throw tolak_('Penjualan tidak ditemukan.');
   if (!adminRole_(sesi) && (rows[0].oleh !== sesi.u || rows[0].tanggal !== hariIni_())) throw tolak_('Penjualan ini hanya bisa dihapus admin.', 'AKSES');
   var daftar = aturGym_('barang');

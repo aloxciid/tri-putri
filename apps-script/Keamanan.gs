@@ -226,11 +226,11 @@ function catat_(user, aksi, rincian) {
   var r = {
     id: 'L' + Date.now().toString(36) + acakHex_().slice(0, 8), waktu: sekarangIso_(),
     userId: user.id || user.u || '', username: user.username || user.k || '', aksi: aksi,
-    rincian: String(rincian || '').slice(0, 300), sebelum: props_().getProperty('LOG_AKHIR') || ''
+    rincian: String(rincian || '').slice(0, 300), sebelum: _dbUji ? _ujiLogAkhir : props_().getProperty('LOG_AKHIR') || ''
   };
   r.hash = hashLog_(r);
   tambahBaris_('Log', [r]);
-  props_().setProperty('LOG_AKHIR', r.hash);
+  if (_dbUji) _ujiLogAkhir = r.hash; else props_().setProperty('LOG_AKHIR', r.hash); // uji beban tidak menyentuh rantai log asli
 }
 
 /** Periksa rantai log di database utama. Kembalikan pesan masalah, atau '' bila utuh. */

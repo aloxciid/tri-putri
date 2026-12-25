@@ -29,7 +29,8 @@ function laporanBulan_(bulan, ringan, arsipSet) {
 /** Keadaan hari ini di ketiga unit. */
 function laporanHariIni_() {
   var hari = hariIni_(), akhir = terakhirToko_(), buka = transaksiTerbuka_();
-  var k = bacaTabel_('Gym_Kunjungan').filter(function (x) { return x.tanggal === hari; }), j = bacaTabel_('Gym_Penjualan').filter(function (x) { return x.tanggal === hari; });
+  var lewat = function (x) { return x.tanggal < hari; };
+  var k = bacaEkor_('Gym_Kunjungan', lewat).filter(function (x) { return x.tanggal === hari; }), j = bacaEkor_('Gym_Penjualan', lewat).filter(function (x) { return x.tanggal === hari; });
   var g = rekapGym_(k, j), res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar');
   var kamar = aturHs_('kamar').filter(function (x) { return x.aktif !== false; }), terisi = {}, sisa = 0, grup = {};
   res.forEach(function (r) {
@@ -39,7 +40,7 @@ function laporanHariIni_() {
   return {
     tanggal: hari,
     toko: { terakhir: akhir.tanggal, catatan: buka.length, kas: (Number(akhir.sisa) || 0) + buka.reduce(function (a, t) { return a + efekKas_(t); }, 0) },
-    gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: bacaTabel_('Gym_Kunjungan').filter(function (x) { return x.status === 'belum'; }).reduce(function (a, x) { return a + Number(x.harga); }, 0) },
+    gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum'; }).reduce(function (a, x) { return a + Number(x.harga); }, 0) },
     homestay: { terisi: Object.keys(terisi).length, kamar: kamar.length, sisa: sisa,
       uang: bayar.filter(function (b) { return b.tanggal === hari; }).reduce(function (a, b) { return a + Number(b.jumlah); }, 0) }
   };

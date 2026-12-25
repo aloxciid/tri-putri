@@ -83,7 +83,8 @@ var adminRole_ = function (sesi) { return sesi.r === 'superadmin' || sesi.r === 
 
 function terakhirToko_() { return ambilAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' }); }
 
-function transaksiTerbuka_() { return bacaTabel_('Toko_Transaksi').filter(function (t) { return t.tutupId === ''; }); }
+/** Catatan yang belum ditutup selalu ada di ekor tabel (tutup kasir mengunci semua yang di atasnya). */
+function transaksiTerbuka_() { return bacaEkor_('Toko_Transaksi', function (t) { return t.tutupId !== ''; }); }
 
 function publikTransaksi_(t, sesi) {
   return {
@@ -169,7 +170,7 @@ function aksiTokoSimpan_(d, sesi) {
   sesiToko_(sesi);
   var jenis = cekPilihan_(d.jenis, Object.keys(TOKO_JENIS), 'Jenis catatan'), lama = null;
   if (d.id) {
-    lama = bacaTabel_('Toko_Transaksi').filter(function (t) { return t.id === String(d.id); })[0];
+    lama = cariId_('Toko_Transaksi', d.id);
     if (!lama) throw tolak_('Catatan tidak ditemukan.');
     if (lama.tutupId) throw tolak_('Catatan ini sudah ditutup kasir. Minta admin membuka ulang tutup kasirnya.');
     if (!adminRole_(sesi) && lama.oleh !== sesi.u) throw tolak_('Anda hanya bisa mengubah catatan Anda sendiri.', 'AKSES');
@@ -249,7 +250,7 @@ function aksiTokoSimpan_(d, sesi) {
 
 function aksiTokoHapus_(d, sesi) {
   sesiToko_(sesi);
-  var t = bacaTabel_('Toko_Transaksi').filter(function (x) { return x.id === String(d.id); })[0];
+  var t = cariId_('Toko_Transaksi', d.id);
   if (!t) throw tolak_('Catatan tidak ditemukan.');
   if (t.tutupId) throw tolak_('Catatan ini sudah ditutup kasir.');
   if (!adminRole_(sesi) && t.oleh !== sesi.u) throw tolak_('Anda hanya bisa menghapus catatan Anda sendiri.', 'AKSES');
@@ -289,10 +290,11 @@ function aksiTokoTutup_(d, sesi) {
     rincian: JSON.stringify(ringkasToko_(rows)), catatan: catatan, sebelum: JSON.stringify(akhir),
     oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_()
   };
-  rows.forEach(function (t) { t.tutupId = tutup.id; t.tanggal = tanggal; ubahBaris_('Toko_Transaksi', t); });
+  rows.forEach(function (t) { t.tutupId = tutup.id; t.tanggal = tanggal; });
+  ubahBanyak_('Toko_Transaksi', rows);
   tambahBaris_('Toko_Tutup', [tutup]);
   setAtur_('toko.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: tutup.id });
-  hitungRekapToko_(tanggal.slice(0, 7));
+  tambahRekap_(tanggal.slice(0, 7), 'toko', deltaRekapToko_(tutup, rows), 1);
   catat_(sesi, 'TOKO_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(h.seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
   return { selisih: selisih, sisa: fisik - setor };
 }
@@ -303,30 +305,26 @@ function aksiTokoBukaUlang_(d, sesi) {
   var k = bacaTabel_('Toko_Tutup').filter(function (x) { return x.id === akhir.id; })[0];
   if (!k || k.id !== String(d.id)) throw tolak_('Hanya tutup kasir terakhir yang bisa dibuka ulang.');
   if (transaksiTerbuka_().length) throw tolak_('Masih ada catatan hari berjalan. Tutup kasir dulu, atau hapus catatan itu, sebelum membuka ulang.');
-  bacaTabel_('Toko_Transaksi').forEach(function (t) { if (t.tutupId === k.id) { t.tutupId = ''; ubahBaris_('Toko_Transaksi', t); } });
+  var rows = bacaEkor_('Toko_Transaksi', function (t) { return t.tutupId !== k.id; });
+  tambahRekap_(k.tanggal.slice(0, 7), 'toko', deltaRekapToko_(k, rows), -1);
+  rows.forEach(function (t) { t.tutupId = ''; });
+  ubahBanyak_('Toko_Transaksi', rows);
   hapusBaris_('Toko_Tutup', [k._row]);
   setAtur_('toko.terakhir', JSON.parse(k.sebelum || '{}'));
-  hitungRekapToko_(k.tanggal.slice(0, 7));
   catat_(sesi, 'TOKO_BUKA_ULANG', k.tanggal + ', dulu ditutup ' + k.olehNama + '. Alasan: ' + alasan);
   return {};
 }
 
-function hitungRekapToko_(bulan) {
-  var a = { hari: 0, penjualan: 0, laba: 0, admin: 0, transfer: 0, tarik: 0, supplier: 0, rumah: 0, breakfast: 0, bon: 0, galon: 0, setor: 0, selisih: 0, kurang: 0, lebih: 0 };
-  var tutup = {};
-  bacaTabel_('Toko_Tutup').forEach(function (k) {
-    if (k.tanggal.slice(0, 7) !== bulan) return;
-    tutup[k.id] = true;
-    a.hari++; a.penjualan += Number(k.penjualan); a.laba += Number(k.laba); a.setor += Number(k.setor);
-    var s = Number(k.selisih); a.selisih += s; if (s < 0) a.kurang += -s; if (s > 0) a.lebih += s;
-  });
-  bacaTabel_('Toko_Transaksi').forEach(function (t) {
-    if (!tutup[t.tutupId]) return;
+/** Angka rekap dari satu tutup kasir dan catatannya. Rekap bulanan ditambah/dikurangi, tidak dihitung ulang. */
+function deltaRekapToko_(k, rows) {
+  var s = Number(k.selisih), a = { hari: 1, penjualan: Number(k.penjualan), laba: Number(k.laba), setor: Number(k.setor), selisih: s,
+    kurang: s < 0 ? -s : 0, lebih: s > 0 ? s : 0, admin: 0, transfer: 0, tarik: 0, supplier: 0, rumah: 0, breakfast: 0, bon: 0, galon: 0 };
+  rows.forEach(function (t) {
     var n = Number(t.nominal);
     if (t.jenis === 'transfer' || t.jenis === 'tarik') { a[t.jenis] += n; a.admin += Number(t.admin) || 0; }
-    if (a[t.jenis] !== undefined && t.jenis !== 'transfer' && t.jenis !== 'tarik') a[t.jenis] += n;
+    else if (a[t.jenis] !== undefined && ['hari', 'penjualan', 'laba', 'setor', 'selisih', 'kurang', 'lebih', 'admin'].indexOf(t.jenis) === -1) a[t.jenis] += n;
   });
-  simpanRekap_(bulan, 'toko', a);
+  return a;
 }
 
 function aksiTokoRiwayat_(d, sesi) {
@@ -352,7 +350,8 @@ function aksiTokoDetail_(d, sesi) {
   var ada = function (n) { return !ss || ss.getSheetByName(n); };
   var k = ada('Toko_Tutup') && bacaTabel_('Toko_Tutup', ss).filter(function (x) { return x.id === String(d.id); })[0];
   if (!k) throw tolak_('Tutup kasir tidak ditemukan.');
-  var rows = ada('Toko_Transaksi') ? bacaTabel_('Toko_Transaksi', ss).filter(function (t) { return t.tutupId === k.id; }) : [];
+  var rows = !ss ? barisCocok_('Toko_Transaksi', 'tutupId', function (v) { return v === k.id; })
+    : ada('Toko_Transaksi') ? bacaTabel_('Toko_Transaksi', ss).filter(function (t) { return t.tutupId === k.id; }) : [];
   var o = {};
   ['tanggal', 'catatan', 'olehNama', 'dibuat'].forEach(function (x) { o[x] = k[x]; });
   ['uangKemarin', 'penjualan', 'laba', 'masuk', 'keluar', 'seharusnya', 'fisik', 'selisih', 'setor', 'sisa'].forEach(function (x) { o[x] = Number(k[x]); });
@@ -367,7 +366,7 @@ function aksiTokoDetail_(d, sesi) {
 
 function aksiTokoBon_(d, sesi) {
   sesiToko_(sesi);
-  var semua = bacaTabel_('Toko_Transaksi');
+  var semua = bacaEkor_('Toko_Transaksi', function () { return false; }, null, 4000); // riwayat terbaru saja
   return {
     admin: adminRole_(sesi),
     pelanggan: bacaTabel_('Toko_Pelanggan').map(function (p) {

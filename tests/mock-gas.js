@@ -11,7 +11,19 @@ function buatGas(opsi) {
   // ---------- Spreadsheet ----------
   class Range {
     constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr, nc }); }
+    getRow() { return this.r; }
+    createTextFinder(teks) {
+      const rg = this, f = { matchEntireCell: () => f, matchCase: () => f, findNext: () => {
+        for (let i = 0; i < rg.nr; i++) for (let j = 0; j < rg.nc; j++) {
+          const v = (rg.sh.data[rg.r - 1 + i] || [])[rg.c - 1 + j];
+          if (String(v === undefined ? '' : v) === teks) return new Range(rg.sh, rg.r + i, rg.c + j, 1, 1);
+        }
+        return null;
+      } };
+      return f;
+    }
     getValues() {
+      opsi.dibaca = (opsi.dibaca || 0) + this.nr * this.nc;
       const out = [];
       for (let i = 0; i < this.nr; i++) {
         const row = [];

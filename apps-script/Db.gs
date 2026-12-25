@@ -9,8 +9,10 @@ function bukaSS_(id) {
   return _ssCache[id];
 }
 
+var _dbUji = null; // diisi hanya saat ujiBeban berjalan: semua baca/tulis diarahkan ke file uji
+
 function dbUtama_() {
-  var id = props_().getProperty('DB_ID');
+  var id = _dbUji || props_().getProperty('DB_ID');
   if (!id) throw new Error('Database belum dibuat. Jalankan fungsi setup.');
   return bukaSS_(id);
 }
@@ -168,3 +170,83 @@ function cekTanggal_(v, label) {
 }
 
 function hariIni_() { return sekarangIso_().slice(0, 10); }
+
+// ---------- Baca hemat (supaya tetap cepat walau tabel berisi puluhan ribu baris) ----------
+
+function keObjek_(nama, r, baris) {
+  var o = { _row: baris }, isi = false;
+  SKEMA[nama].forEach(function (k, j) {
+    var v = r[j];
+    if (v instanceof Date) v = Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm:ss");
+    o[k] = v === null || v === undefined ? '' : String(v).replace(/^'/, '');
+    if (o[k] !== '') isi = true;
+  });
+  return isi ? o : null;
+}
+
+/**
+ * Baca dari baris paling bawah ke atas, per potongan, sampai lewat(baris) bernilai true.
+ * Baris selalu ditambah di bawah, jadi data hari ini dan catatan yang belum ditutup ada di ekor tabel.
+ * maks: batas jumlah baris yang dibaca (opsional). Hasil urut dari atas ke bawah.
+ */
+function bacaEkor_(nama, lewat, ss, maks) {
+  var sh = sheet_(nama, ss), n = sh.getLastRow(), kolom = SKEMA[nama].length, hasil = [], potong = 400, selesai = false;
+  for (var akhir = n; akhir >= 2 && !selesai; akhir -= potong) {
+    var awal = Math.max(2, akhir - potong + 1), nilai = sh.getRange(awal, 1, akhir - awal + 1, kolom).getValues();
+    for (var i = nilai.length - 1; i >= 0; i--) {
+      var o = keObjek_(nama, nilai[i], awal + i);
+      if (!o) continue;
+      if (lewat(o) || (maks && hasil.length >= maks)) { selesai = true; break; }
+      hasil.push(o);
+    }
+    potong = Math.min(potong * 2, 4000);
+  }
+  return hasil.reverse();
+}
+
+/** Cari satu baris lewat id (kolom pertama) dengan pencarian bawaan Sheets, tanpa membaca seluruh tabel. */
+function cariId_(nama, id, ss) {
+  id = String(id || '');
+  if (!/^[A-Za-z0-9]{4,40}$/.test(id)) return null;
+  var sh = sheet_(nama, ss), n = sh.getLastRow();
+  if (n < 2) return null;
+  var sel = sh.getRange(2, 1, n - 1, 1).createTextFinder(id).matchEntireCell(true).matchCase(true).findNext();
+  if (!sel) return null;
+  var baris = sel.getRow(), o = keObjek_(nama, sh.getRange(baris, 1, 1, SKEMA[nama].length).getValues()[0], baris);
+  return o && o.id === id ? o : null;
+}
+
+/** Baris yang kolom tertentunya cocok. Hanya satu kolom yang dibaca penuh, lalu baris yang cocok saja. */
+function barisCocok_(nama, kolom, cocok, ss) {
+  var sh = sheet_(nama, ss), n = sh.getLastRow(), k = SKEMA[nama].indexOf(kolom) + 1, lebar = SKEMA[nama].length;
+  if (n < 2 || !k) return [];
+  var nomor = [];
+  sh.getRange(2, k, n - 1, 1).getValues().forEach(function (r, i) { if (cocok(String(r[0]).replace(/^'/, ''))) nomor.push(i + 2); });
+  if (nomor.length > 300) return bacaTabel_(nama, ss).filter(function (o) { return cocok(o[kolom]); }); // banyak: satu kali baca lebih cepat
+  var hasil = [];
+  for (var i = 0; i < nomor.length;) {
+    var awal = nomor[i], j = i;
+    while (j + 1 < nomor.length && nomor[j + 1] === nomor[j] + 1) j++;
+    sh.getRange(awal, 1, nomor[j] - awal + 1, lebar).getValues().forEach(function (r, x) { var o = keObjek_(nama, r, awal + x); if (o) hasil.push(o); });
+    i = j + 1;
+  }
+  return hasil;
+}
+
+/** Tulis banyak baris yang sudah ada sekaligus (baris berurutan digabung jadi satu penulisan). */
+function ubahBanyak_(nama, objs, ss) {
+  var sh = sheet_(nama, ss), urut = objs.slice().sort(function (a, b) { return a._row - b._row; });
+  for (var i = 0; i < urut.length;) {
+    var j = i;
+    while (j + 1 < urut.length && urut[j + 1]._row === urut[j]._row + 1) j++;
+    tulisBaris_(sh, urut[i]._row, nama, urut.slice(i, j + 1));
+    i = j + 1;
+  }
+}
+
+/** Tambahkan (arah 1) atau kurangi (arah -1) angka rekap bulanan, tanpa menghitung ulang seluruh bulan. */
+function tambahRekap_(bulan, unit, delta, arah) {
+  var lama = bacaRekap_(bulan, unit);
+  Object.keys(delta).forEach(function (k) { lama[k] = (Number(lama[k]) || 0) + arah * (Number(delta[k]) || 0); });
+  simpanRekap_(bulan, unit, lama);
+}

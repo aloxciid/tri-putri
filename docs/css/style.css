@@ -43,7 +43,8 @@ input[type=checkbox] { width: 22px; min-height: 22px; accent-color: var(--hitam)
 .kartu-masuk { position: relative; display: grid; gap: 16px; width: 100%; max-width: 440px; justify-self: center; padding: 30px 26px 22px; overflow: hidden;
   background: var(--kertas); border: 1px solid #ebe6d8; border-radius: 20px; box-shadow: 0 24px 60px rgba(40, 30, 5, .10), 0 2px 6px rgba(40, 30, 5, .05); }
 .kartu-masuk::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, #8a6410, var(--emas), #f4dc8c, var(--emas), #8a6410); }
-.sapa { justify-self: start; padding: 4px 12px; border-radius: 999px; background: #f8efd3; color: #7d5a08; font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+.kartu-masuk > h2, .kartu-masuk > .redup { text-align: center; }
+.sapa { justify-self: center; padding: 4px 12px; border-radius: 999px; background: #f8efd3; color: #7d5a08; font-size: 14px; font-weight: 700; letter-spacing: .02em; }
 .kartu-masuk > .redup { margin-top: -8px; }
 .dengan-ikon { position: relative; }
 .dengan-ikon > .ikon { position: absolute; left: 14px; top: 50%; z-index: 1; width: 20px; height: 20px; margin-top: -10px; color: #a8965c; pointer-events: none; }
@@ -58,7 +59,7 @@ input[type=checkbox] { width: 22px; min-height: 22px; accent-color: var(--hitam)
 .pemisah::before, .pemisah::after { content: ''; flex: 1; height: 1px; background: var(--garis); }
 .garis-tepi { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; border: 1.5px solid #d8cba0; border-radius: 12px; background: #fffdf6; color: #6b4d07; font-weight: 600; }
 .garis-tepi:hover { border-color: #b8860b; background: #fbf3d9; }
-.kaki-masuk { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding-top: 14px; border-top: 1px dashed var(--garis); color: var(--redup); font-size: 13px; }
+.kaki-masuk { display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center; gap: 6px 12px; padding-top: 14px; border-top: 1px dashed var(--garis); color: var(--redup); font-size: 13px; }
 .aman { display: flex; gap: 8px; align-items: center; }
 .hak-cipta { color: var(--redup); font-size: 12px; }
 .siapa .hak-cipta { margin-top: 12px; color: #8a826f; font-size: 11px; text-align: center; }

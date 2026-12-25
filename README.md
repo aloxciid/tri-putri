@@ -84,6 +84,17 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - **Unduh CSV** (bisa dibuka di Excel) dan **Cetak / simpan PDF**.
 - Angkanya perkiraan: belum termasuk gaji, listrik, sewa, dan biaya operasional lain.
 
+## Kapasitas dan uji beban
+
+Dirancang untuk sampai sekitar 45.000 baris per bulan. Database utama hanya menyimpan bulan berjalan (dan sampai tanggal 5 bulan berikutnya); sisanya pindah ke file arsip bulanan.
+
+- Layar harian (Catatan Toko, Tutup Kasir, Kasir Gym) hanya membaca **bagian bawah tabel**, karena catatan baru selalu ditambah di bawah. Kecepatannya sama di tanggal 1 maupun tanggal 31.
+- Mengubah atau menghapus satu catatan mencarinya langsung lewat ID, tanpa membaca seluruh tabel.
+- Rekap toko ditambah saat tutup kasir, tidak dihitung ulang sebulan penuh.
+- Halaman bulanan untuk admin (riwayat, laporan) tetap membaca data sebulan, jadi wajar kalau lebih lama.
+
+**Mengukur di Google asli:** di editor Apps Script, pilih fungsi `ujiBeban` lalu Run. Fungsi ini membuat file terpisah berisi 45.000 baris data palsu, mengukur lama setiap aksi, lalu membuang file itu ke sampah Drive. Database asli, log, dan sesi tidak disentuh. Hasilnya ada di Execution log (sekitar 2 sampai 5 menit).
+
 ## Keamanan
 
 - Tidak ada password bawaan. Akun baru memakai kode sekali pakai (48 jam), dan pemiliknya membuat password sendiri.
