@@ -25,7 +25,10 @@
     var p = A.halaman[nama], isi = document.getElementById('isi');
     document.getElementById('judul').textContent = p.nama;
     document.querySelectorAll('nav [data-ke]').forEach(function (b) {
-      if (b.getAttribute('data-ke') === nama) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (b.getAttribute('data-ke') !== nama) { b.removeAttribute('aria-current'); return; }
+      b.setAttribute('aria-current', 'page');
+      var g = b.closest('.grup');
+      if (g) setGrup(g, true); // kelompok halaman yang dibuka selalu terlihat
     });
     document.body.classList.remove('menu');
     isi.replaceChildren(A.memuat());
@@ -34,16 +37,36 @@
     });
   };
 
-  /** Menu dikelompokkan per unit, diurutkan menurut "urut". */
+  // Kelompok menu yang sedang terbuka disimpan selama tab browser masih terbuka
+  var KUNCI_GRUP = 'triputri_grup';
+  var grupTerbuka = function () { try { return JSON.parse(sessionStorage.getItem(KUNCI_GRUP) || '{}'); } catch (e) { return {}; } };
+  function setGrup(el, buka, simpan) {
+    el.querySelector('.grup-kepala').setAttribute('aria-expanded', buka ? 'true' : 'false');
+    el.querySelector('.grup-isi').hidden = !buka;
+    if (simpan) { var g = grupTerbuka(); g[el.getAttribute('data-grup')] = buka; sessionStorage.setItem(KUNCI_GRUP, JSON.stringify(g)); }
+  }
+
+  /** Menu dikelompokkan per unit (bisa dibuka-tutup), diurutkan menurut "urut". */
   function menu() {
-    var grup = '', isi = [];
+    var kelompok = [], simpan = grupTerbuka();
     Object.keys(A.halaman).filter(function (k) { return boleh(A.halaman[k]); })
       .sort(function (a, b) { return (A.halaman[a].urut || 0) - (A.halaman[b].urut || 0); }).forEach(function (k) {
-        var p = A.halaman[k];
-        if ((p.grup || '') !== grup) { grup = p.grup || ''; if (grup) isi.push(h('p.grup-menu', grup)); }
-        isi.push(h('button', { type: 'button', 'data-ke': k, onclick: function () { A.buka(k); } }, p.nama));
+        var g = A.halaman[k].grup || '', akhir = kelompok[kelompok.length - 1];
+        if (!akhir || akhir.nama !== g) kelompok.push(akhir = { nama: g, isi: [] });
+        akhir.isi.push(k);
       });
-    return isi;
+    var tombol = function (k) { return h('button', { type: 'button', 'data-ke': k, onclick: function () { A.buka(k); } }, A.halaman[k].nama); };
+    return kelompok.map(function (g, i) {
+      // Halaman tanpa kelompok, atau kelompok berisi satu halaman, tampil biasa
+      if (!g.nama || g.isi.length < 2) return g.isi.map(tombol);
+      var id = 'grup-' + i, el = h('div.grup', { 'data-grup': g.nama },
+        h('button.grup-kepala', { type: 'button', 'aria-controls': id, onclick: function () {
+          setGrup(el, el.querySelector('.grup-isi').hidden, true);
+        } }, h('span', g.nama), h('span.panah', { 'aria-hidden': 'true' })),
+        h('div.grup-isi', { id: id }, g.isi.map(tombol)));
+      setGrup(el, simpan[g.nama] !== false && (simpan[g.nama] === true || kelompok.filter(function (x) { return x.nama && x.isi.length > 1; }).length <= 2));
+      return el;
+    });
   }
 
   /** Staff yang hanya memegang satu unit langsung masuk ke halaman unitnya. */
@@ -60,7 +83,8 @@
         menu(),
         h('div.siapa', h('b', { id: 'nama-saya' }, A.user.nama), h('span', A.user.roleNama), h('button', { type: 'button', onclick: A.keluar }, 'Keluar'))),
       h('div.tirai', { onclick: tutup }),
-      h('div.badan', h('header', h('button.menu', { type: 'button', onclick: function () { document.body.classList.toggle('menu'); } }, h('span.garis', { 'aria-hidden': 'true' }), 'Menu'), h('h1', { id: 'judul' }), h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 })),
+      h('div.badan', h('header', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), h('h1', { id: 'judul' }),
+        h('button.menu', { type: 'button', 'aria-label': 'Buka menu', onclick: function () { document.body.classList.toggle('menu'); } }, 'Menu', h('span.garis', { 'aria-hidden': 'true' }))),
         h('main', { id: 'isi' }))));
     A.buka(awal());
   };

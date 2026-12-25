@@ -108,11 +108,20 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.evaluate(() => { A.halaman.uji = { nama: 'Uji', isi: () => new Promise(() => {}) }; A.buka('uji'); });
   await hp.waitForSelector('.memuat .cincin'); await foto(hp, 't18-memuat');
   await hp.evaluate(() => { delete A.halaman.uji; A.buka('toko'); }); await siap(hp);
-  await hp.click('header .menu'); await foto(hp, 't9-menu-staff'); await hp.click('nav >> text=Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
+  await foto(hp, 't20-kepala-hp');
+  const kotak = await hp.locator('header .menu').boundingBox(), logo = await hp.locator('header img').boundingBox();
+  assert.ok(kotak.x > 250 && logo.x < 30, 'tombol menu di kanan, logo di kiri');
+  await hp.click('header .menu'); await foto(hp, 't9-menu-staff');
+  assert.ok((await hp.locator('nav').boundingBox()).x <= 0, 'sidebar keluar dari kiri'); await hp.click('nav >> text=Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
 
   // ---------- Admin di laptop ----------
   const pc = await buat({ viewport: { width: 1366, height: 860 } });
   await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('text=Halo, Budi'); await foto(pc, 't11-admin-beranda');
+  // Kelompok menu bisa ditutup dan dibuka, dan diingat
+  await pc.click('nav .grup-kepala:has-text("Toko Tri Putri")'); assert.ok(await pc.locator('nav >> text=Riwayat Toko').isHidden());
+  await foto(pc, 't19-menu-tertutup'); await pc.reload(); await pc.waitForSelector('nav .grup-kepala');
+  assert.ok(await pc.locator('nav >> text=Riwayat Toko').isHidden());
+  await pc.click('nav .grup-kepala:has-text("Toko Tri Putri")');
   await pc.click('nav >> text=Riwayat Toko'); await siap(pc); await pc.waitForSelector('.angka-grid'); await foto(pc, 't12-riwayat');
   await pc.click('li.klik'); await pc.waitForSelector('dialog .hasil-kas'); await foto(pc, 't13-detail');
   await pc.locator('dialog [name=alasan]').fill('Harga breakfast salah'); await pc.click('dialog >> button:text-is("Buka ulang tutup kasir")');

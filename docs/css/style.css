@@ -179,7 +179,12 @@ li.klik:hover b { text-decoration: underline; }
 .galon-baris { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; border: 1px solid var(--garis); border-radius: 10px; }
 .galon-baris .kolom:first-child { grid-column: 1 / -1; }
 .stok { font-size: 20px; }
-.grup-menu { margin: 14px 6px 4px; color: #9c8c5c; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.grup { display: grid; gap: 2px; margin-top: 6px; }
+nav .grup-kepala { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; color: #b8a66a; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+nav .grup-kepala:hover { background: #1d1a12; color: var(--emas); }
+.panah { width: 9px; height: 9px; margin-right: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform .18s; }
+.grup-kepala[aria-expanded="false"] .panah { transform: rotate(-45deg); }
+.grup-isi { display: grid; gap: 2px; padding-left: 10px; border-left: 1px solid #3a331f; margin-left: 10px; }
 .bon summary { display: flex; justify-content: space-between; gap: 12px; color: inherit; }
 .bon summary b { font-variant-numeric: tabular-nums; }
 .bon details { width: 100%; }
@@ -200,12 +205,13 @@ li.klik:hover b { text-decoration: underline; }
   .lembar .utama { min-height: 54px; border-radius: 10px; font-size: 17px; }
   .qr { margin: 12px auto 0; }
 
-  .badan header { background: var(--hitam); border: 0; padding: 8px 12px; min-height: 62px; }
+  .badan header { background: var(--hitam); border: 0; padding: 8px 12px; min-height: 62px; gap: 12px; }
+  .badan header img { flex: none; }
   .badan h1 { flex: 1; color: var(--emas); }
   header .menu { display: flex; gap: 10px; align-items: center; border-color: #4a4128; background: none; color: #f1ead8; }
   .garis { width: 18px; height: 12px; border: solid var(--emas); border-width: 2px 0; background: linear-gradient(var(--emas), var(--emas)) center / 100% 2px no-repeat; }
   .rangka nav { width: min(300px, 84vw); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
-  .rangka nav > button { min-height: 50px; }
+  .rangka nav button { min-height: 48px; }
   .kartu { padding: 20px; border-radius: 16px; }
   .kartu h2 { font-size: 20px; }
   .daftar li { padding: 16px 0; }
