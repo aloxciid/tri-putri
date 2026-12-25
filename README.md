@@ -7,7 +7,7 @@ Tampilan di GitHub Pages (`docs/`), server di Google Apps Script (`apps-script/`
 |---|---|---|
 | 1 | Login, 5 role, kelola akun, keamanan, arsip dan backup, mesin kompres foto | Selesai |
 | 2 | Toko: catatan harian, bayar supplier dengan foto nota, bon, galon/gas, tutup kasir, riwayat | Selesai |
-| 3 | Gym | Belum |
+| 3 | Gym: tamu harian, member dan perpanjangan, bonus hari, belum bayar, kasir minuman, stok dan opname, riwayat | Selesai |
 | 4 | Homestay | Belum |
 | 5 | Laporan gabungan | Belum |
 
@@ -49,6 +49,16 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - Harga galon/gas dikunci dari Pengaturan Toko, dan stoknya berkurang sendiri.
 - Stok galon/gas bisa diopname di menu Stok Galon. Stok disamakan dengan hasil hitung, selisihnya wajib dijelaskan dan tercatat.
 - Riwayat dan rekap bulanan hanya untuk admin dan superadmin.
+
+## Gym
+
+- **Tamu harian:** satu tombol per kategori (Foreigner, Local, KITAS/KITAB), harga otomatis dari paket 1 hari.
+- **Member:** daftar baru atau perpanjang. Paket bulan berlaku sebulan kalender dikurangi satu hari (5 Juni s.d. 4 Juli), paket minggu 7/14/21 hari. Perpanjangan otomatis menyambung setelah tanggal berakhir.
+- **Bonus hari:** staff paling banyak 2 hari, admin sampai 31 hari. Alasannya wajib dan tercatat di log.
+- **Belum bayar:** tetap tercatat dan muncul di Kasir Gym sampai ditandai lunas. Tidak ikut diarsip sebelum lunas.
+- **Kasir minuman:** ketuk barang, keranjang, bayar tunai atau transfer/QRIS. Harga dikunci, stok berkurang otomatis. Opname sama dengan toko.
+- Staff bisa mengubah atau menghapus catatannya sendiri pada hari yang sama. Setelah itu hanya admin.
+- Riwayat, rekap bulanan, dan pengaturan paket/harga hanya untuk admin dan superadmin.
 
 ## Keamanan
 

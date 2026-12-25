@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '1.2.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '1.3.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -52,16 +52,30 @@ var SKEMA = {
   Toko_Supplier: ['nama', 'dibuat'],
   Toko_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
 
+  // Gym. status: lunas / belum. metode: tunai / tf. Paket satu hari tidak membuat member.
+  Gym_Kunjungan: ['id', 'tanggal', 'nama', 'kategori', 'paket', 'paketNama', 'harga', 'metode', 'status', 'dibayar', 'mulai', 'sampai',
+                  'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah'],
+  Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah'],
+  Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat'],
+  Gym_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
+
   Rekap_Bulanan: ['bulan', 'unit', 'kunci', 'nilai', 'diubah'],
   Arsip_Index: ['bulan', 'fileId', 'jumlah', 'sidik', 'dibuat']
 };
 
 // Tabel yang dipindah ke arsip tiap bulan -> kolom tanggalnya.
-// Tabel gym dan homestay ditambahkan di tahap berikutnya.
+// Tabel homestay ditambahkan di tahap berikutnya.
 var TABEL_BULANAN = {
   Log: { kolom: 'waktu' },
   // Transaksi toko yang belum ditutup kasir tidak ikut diarsip
   Toko_Transaksi: { kolom: 'tanggal', syarat: function (r) { return r.tutupId !== ''; } },
   Toko_Tutup: { kolom: 'tanggal' },
-  Toko_Opname: { kolom: 'tanggal' }
+  Toko_Opname: { kolom: 'tanggal' },
+  // Tamu yang belum bayar tetap di database utama sampai lunas
+  Gym_Kunjungan: { kolom: 'tanggal', syarat: function (r) { return r.status === 'lunas'; } },
+  Gym_Penjualan: { kolom: 'tanggal' },
+  Gym_Opname: { kolom: 'tanggal' }
 };
+
+// Dijalankan setelah satu bulan selesai diarsip: fn(bulan, ssArsip). Dipakai untuk menyimpan rekap.
+var SETELAH_ARSIP = [];

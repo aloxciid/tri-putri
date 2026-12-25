@@ -31,9 +31,9 @@
       if (g) setGrup(g, true); // kelompok halaman yang dibuka selalu terlihat
     });
     document.body.classList.remove('menu');
-    isi.replaceChildren(A.memuat());
-    Promise.resolve().then(p.isi).then(function (el) { if (A.kini === nama && isi.isConnected) isi.replaceChildren(el); }, function (e) {
-      if (isi.isConnected) isi.replaceChildren(h('p.galat', e.message), h('button', { type: 'button', onclick: function () { A.buka(nama); } }, 'Coba lagi'));
+    A.ganti(isi, A.memuat());
+    Promise.resolve().then(p.isi).then(function (el) { if (A.kini === nama && isi.isConnected) A.ganti(isi, el); }, function (e) {
+      if (isi.isConnected) A.ganti(isi, h('p.galat', e.message), h('button', { type: 'button', onclick: function () { A.buka(nama); } }, 'Coba lagi'));
     });
   };
 
@@ -64,21 +64,21 @@
           setGrup(el, el.querySelector('.grup-isi').hidden, true);
         } }, h('span', g.nama), h('span.panah', { 'aria-hidden': 'true' })),
         h('div.grup-isi', { id: id }, g.isi.map(tombol)));
-      setGrup(el, simpan[g.nama] !== false && (simpan[g.nama] === true || kelompok.filter(function (x) { return x.nama && x.isi.length > 1; }).length <= 2));
+      setGrup(el, simpan[g.nama] === true); // selain itu tertutup; kelompok halaman yang dibuka selalu terbuka (lihat A.buka)
       return el;
     });
   }
 
   /** Staff yang hanya memegang satu unit langsung masuk ke halaman unitnya. */
   function awal() {
-    var u = A.user.unit, ke = { toko: 'toko' };
+    var u = A.user.unit, ke = { toko: 'toko', gym: 'gym' };
     return u.length === 1 && ke[u[0]] && boleh(A.halaman[ke[u[0]]]) ? ke[u[0]] : 'beranda';
   }
 
   A.tampil = function () {
     if (A.user.wajib2fa) { A.layarWajib2fa(); return; }
     var tutup = function () { document.body.classList.remove('menu'); };
-    akar.replaceChildren(h('div.rangka',
+    A.ganti(akar, h('div.rangka',
       h('nav', { 'aria-label': 'Menu utama' }, h('div.logo', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), 'Tri Putri'),
         menu(),
         h('div.siapa', h('b', { id: 'nama-saya' }, A.user.nama), h('span', A.user.roleNama), h('button', { type: 'button', onclick: A.keluar }, 'Keluar'))),
@@ -92,18 +92,18 @@
   A.mulai = function () {
     document.querySelectorAll('dialog').forEach(function (d) { d.close(); });
     if (!A.token()) { A.layarMasuk(); return; }
-    akar.replaceChildren(h('div.layar-muat', A.memuat(0), h('p', 'Tri Putri')));
+    A.ganti(akar, h('div.layar-muat', A.memuat(0), h('p', 'Tri Putri')));
     A.api('profil').then(function (r) {
       A.user = r.user;
       A.tampil();
       if (r.versi !== A.VERSI) A.pesan('Versi server (' + r.versi + ') berbeda dengan aplikasi (' + A.VERSI + '). Muat ulang halaman, atau perbarui Apps Script.', true);
     }, function (e) {
       if (e.kode === 'SESI') { A.simpanToken(''); A.layarMasuk(); return; }
-      akar.replaceChildren(h('div.tunggu', h('p.galat', e.message), h('button', { type: 'button', onclick: A.mulai }, 'Coba lagi')));
+      A.ganti(akar, h('div.tunggu', h('p.galat', e.message), h('button', { type: 'button', onclick: A.mulai }, 'Coba lagi')));
     });
   };
 
   // Tolak ditampilkan di dalam bingkai situs lain (clickjacking)
-  if (window.top !== window.self) { akar.replaceChildren(h('p.tunggu', 'Buka aplikasi ini langsung di browser.')); return; }
+  if (window.top !== window.self) { A.ganti(akar, h('p.tunggu', 'Buka aplikasi ini langsung di browser.')); return; }
   A.mulai();
 })();

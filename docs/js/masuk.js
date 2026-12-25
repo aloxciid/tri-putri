@@ -4,7 +4,7 @@
   var h = A.h, akar = document.getElementById('akar');
 
   function layar(judul, ket, isi, ringkas) {
-    akar.replaceChildren(h('main.gerbang' + (ringkas ? '.ringkas' : ''),
+    A.ganti(akar, h('main.gerbang' + (ringkas ? '.ringkas' : ''),
       h('section.merek', h('img', { src: 'img/logo-512.png', alt: '', width: 150, height: 150 }), h('h1', 'Tri Putri'),
         h('p', 'Toko Tri Putri'), h('p', 'The Central Gym'), h('p', 'Tri Putri Homestay')),
       h('section.lembar', h('h2', judul), ket && h('p.redup', ket), isi)));
@@ -60,7 +60,7 @@
       return A.api('mulai2fa').then(function (r) {
         var kode = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, required: true });
         var tautan = 'otpauth://totp/Tri%20Putri:' + encodeURIComponent(A.user.username) + '?secret=' + r.rahasia + '&issuer=Tri%20Putri';
-        wadah.replaceChildren(h('ol.langkah',
+        A.ganti(wadah, h('ol.langkah',
           h('li', 'Di Google Authenticator, tekan tanda + lalu pilih pindai kode QR.', QR.kanvas(tautan)),
           h('li', 'Ketik 6 angka yang muncul di sana.')),
         h('details', h('summary', 'Memakai HP ini juga, atau QR tidak bisa dipindai?'),

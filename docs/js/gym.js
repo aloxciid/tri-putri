@@ -1,0 +1,334 @@
+/* THE CENTRAL GYM: tamu harian, member, kasir minuman, stok, riwayat, dan pengaturan. */
+(function () {
+  'use strict';
+  var h = A.h, P = A.halaman, GYM = ['superadmin', 'admin', 'staffgym'], ADMIN = ['superadmin', 'admin'], GRUP = 'The Central Gym';
+  var segarkan = function () { A.buka(A.kini); };
+  var BAYAR = [['tunai', 'Tunai'], ['tf', 'Transfer / QRIS'], ['belum', 'Belum bayar']];
+  var ADMIN_ROLE = function () { return ADMIN.indexOf(A.user.role) !== -1; };
+
+  // ---------- Tanggal (sama dengan server) ----------
+  var geser = function (t, n) { return new Date(Date.parse(t + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); };
+  function akhirPaket(mulai, p) {
+    if (p.jenis === 'hari') return geser(mulai, p.n - 1);
+    var y = +mulai.slice(0, 4), m = +mulai.slice(5, 7) - 1 + p.n, d = +mulai.slice(8, 10);
+    var y2 = y + Math.floor(m / 12), m2 = ((m % 12) + 12) % 12, akhirBulan = new Date(Date.UTC(y2, m2 + 1, 0)).getUTCDate();
+    if (d > akhirBulan) return new Date(Date.UTC(y2, m2, akhirBulan)).toISOString().slice(0, 10);
+    return geser(new Date(Date.UTC(y2, m2, d)).toISOString().slice(0, 10), -1);
+  }
+  var lamaHari = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1; };
+  var tglPendek = function (t) { return Number(t.slice(8, 10)) + ' ' + A.namaBulan(t.slice(0, 7)); };
+  var satuHari = function (p) { return p.jenis === 'hari' && p.n === 1; };
+  var lamaPaket = function (p) { return p.n + (p.jenis === 'bulan' ? ' bulan' : ' hari'); };
+
+  function bayarDari(t) { return t.status === 'belum' ? 'belum' : t.metode; }
+  function kirimBayar(v) { return v === 'belum' ? { status: 'belum' } : { status: 'lunas', metode: v }; }
+  function labelBayar(t) { return t.status === 'belum' ? 'Belum bayar' : t.metode === 'tf' ? 'Transfer / QRIS' : 'Tunai'; }
+
+  // ---------- Tamu harian ----------
+  function formTamu(d, kategori, t) {
+    t = t || {};
+    var p = d.paket.filter(satuHari)[0];
+    var kat = A.pilihTombol('kategori', Object.keys(d.kategori).map(function (k) { return [k, d.kategori[k]]; }), t.kategori || kategori, hitung);
+    var bayar = A.pilihTombol('bayar', BAYAR, t.id ? bayarDari(t) : 'tunai');
+    var nama = h('input', { maxlength: 40, value: t.nama && t.nama !== 'Tamu' ? t.nama : '', autocomplete: 'off' });
+    var catatan = h('input', { maxlength: 200, value: t.catatan || '' });
+    var harga = h('p.total');
+    function hitung() { harga.textContent = p.nama + ' · ' + A.rp(p.harga[kat ? kat.nilai() : kategori]); }
+    hitung();
+    var dlg = A.dialog(t.id ? 'Ubah tamu harian' : 'Tamu harian', A.form([harga, A.kolom('Kategori', kat), A.kolom('Pembayaran', bayar),
+      A.kolom('Nama (boleh kosong)', nama), A.kolom('Catatan (boleh kosong)', catatan)], 'Simpan', function () {
+      return A.api('gymSimpan', Object.assign({ id: t.id, paket: p.id, kategori: kat.nilai(), nama: nama.value, catatan: catatan.value }, kirimBayar(bayar.nilai())))
+        .then(function () { dlg.close(); A.pesan('Tersimpan.'); segarkan(); });
+    }));
+  }
+
+  // ---------- Member: daftar atau perpanjang ----------
+  function formMember(d, opsi) {
+    opsi = opsi || {};
+    var t = opsi.ubah || {}, hari = d.hariIni;
+    var member = opsi.member || (t.memberId ? d.member.filter(function (m) { return m.id === t.memberId; })[0] : null);
+    var paketMember = d.paket.filter(function (p) { return !satuHari(p); });
+    var label = function (m) { return m.nama + (m.hp ? ' · ' + m.hp : '') + (m.aktif ? ' (aktif s.d. ' + tglPendek(m.sampai) + ')' : ''); };
+    var cari = h('input', { list: 'daftar-member', autocomplete: 'off', maxlength: 80, placeholder: 'Ketik nama member lama, atau nama baru' });
+    var hp = h('input', { type: 'tel', maxlength: 20, autocomplete: 'off', value: member ? member.hp : '' });
+    var kat = A.pilihTombol('kategori', Object.keys(d.kategori).map(function (k) { return [k, d.kategori[k]]; }), t.kategori || (member && member.kategori) || 'local', hitung);
+    var paket = A.pilihan({ required: true }, paketMember.map(function (p) { return [p.id, p.nama + ' (' + lamaPaket(p) + ')']; }), t.paket || (paketMember[paketMember.length - 1] || {}).id);
+    var mulai = h('input', { type: 'date', required: true });
+    var bonus = h('input', { type: 'number', min: 0, max: ADMIN_ROLE() ? 31 : 2, inputmode: 'numeric', value: t.bonus || 0 });
+    var alasan = h('input', { maxlength: 100, value: t.bonusAlasan || '' }), kolomAlasan = A.kolom('Alasan bonus', alasan);
+    var bayar = A.pilihTombol('bayar', BAYAR, t.id ? bayarDari(t) : 'tunai');
+    var catatan = h('input', { maxlength: 200, value: t.catatan || '' });
+    var ringkas = h('div.kotak-hasil', { 'aria-live': 'polite' }), infoMember = h('p.redup');
+    var kolomBaru = h('div.kolom-grup', A.kolom('Nomor HP (boleh kosong)', hp));
+
+    function pilihMember() {
+      member = d.member.filter(function (m) { return label(m) === cari.value || m.nama.toLowerCase() === cari.value.trim().toLowerCase(); })[0] || null;
+      if (member) {
+        infoMember.textContent = member.aktif ? 'Member lama, masih aktif ' + member.sisa + ' hari lagi. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.' : 'Member lama, paketnya sudah habis.';
+        hp.value = member.hp || ''; kat.querySelector('input[value="' + member.kategori + '"]').checked = true;
+      } else infoMember.textContent = cari.value.trim() ? 'Member baru.' : '';
+      mulai.value = member && member.aktif ? geser(member.sampai, 1) : hari;
+      hitung();
+    }
+    function hitung() {
+      var p = paketMember.filter(function (x) { return x.id === paket.value; })[0];
+      if (!p || !mulai.value) return;
+      var b = Math.max(0, Number(bonus.value) || 0), akhir = geser(akhirPaket(mulai.value, p), b);
+      kolomAlasan.hidden = !b; alasan.required = b > 0;
+      A.ganti(ringkas, h('div.baris-hasil', h('span', 'Harga'), h('b', A.rp(p.harga[kat.nilai()]))),
+        h('div.baris-hasil', h('span', 'Berlaku'), h('b', tglPendek(mulai.value) + ' – ' + tglPendek(akhir))),
+        h('div.baris-hasil', h('span', 'Lama'), h('b', lamaHari(mulai.value, akhir) + ' hari' + (b ? ' (termasuk bonus ' + b + ')' : ''))));
+    }
+    cari.addEventListener('change', pilihMember); cari.addEventListener('input', pilihMember);
+    [paket, mulai].forEach(function (x) { x.addEventListener('change', hitung); }); bonus.addEventListener('input', hitung);
+
+    var isian = [];
+    if (member || t.id) {
+      isian.push(h('div.member-pilih', h('b', member ? member.nama : t.nama), member && member.hp && h('span.redup', member.hp)));
+      mulai.value = t.mulai || (member && member.aktif ? geser(member.sampai, 1) : hari);
+    } else {
+      isian.push(A.kolom('Nama member', cari), h('datalist', { id: 'daftar-member' }, d.member.map(function (m) { return h('option', { value: label(m) }); })), infoMember, kolomBaru);
+      mulai.value = hari;
+    }
+    if (member && !t.id && member.aktif) isian.push(h('p.redup', 'Masih aktif ' + member.sisa + ' hari lagi. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.'));
+    isian.push(A.kolom('Kategori', kat), A.kolom('Paket', paket), A.kolom('Tanggal mulai', mulai),
+      A.kolom('Bonus hari', bonus, ADMIN_ROLE() ? 'Admin bisa memberi sampai 31 hari.' : 'Staff paling banyak 2 hari. Lebih dari itu minta admin.'), kolomAlasan,
+      ringkas, A.kolom('Pembayaran', bayar), A.kolom('Catatan (boleh kosong)', catatan));
+    hitung();
+
+    var dlg = A.dialog(t.id ? 'Ubah paket member' : member ? 'Perpanjang: ' + member.nama : 'Daftar member', A.form(isian, 'Simpan', function () {
+      if (!member && !t.id && !cari.value.trim()) throw new Error('Isi nama member.');
+      var kirim = Object.assign({ id: t.id, memberId: member ? member.id : '', nama: member ? '' : cari.value.trim(), hp: hp.value, kategori: kat.nilai(), paket: paket.value,
+        mulai: mulai.value, bonus: Number(bonus.value) || 0, bonusAlasan: alasan.value, catatan: catatan.value }, kirimBayar(bayar.nilai()));
+      return A.api('gymSimpan', kirim).then(function (r) {
+        dlg.close(); A.pesan('Tersimpan. Berlaku sampai ' + tglPendek(r.sampai) + '.'); segarkan();
+      });
+    }));
+    dlg.classList.add('lebar');
+  }
+
+  function lunaskan(t) {
+    var bayar = A.pilihTombol('lunas', BAYAR.slice(0, 2), 'tunai');
+    var dlg = A.dialog('Tandai lunas', A.form([h('p', t.paketNama + ' · ' + t.nama + ' · ' + A.rp(t.harga)), h('p.redup', 'Dicatat ' + A.tglPanjang(t.tanggal) + ' oleh ' + t.olehNama),
+      A.kolom('Dibayar dengan', bayar)], 'Tandai lunas', function () {
+      return A.api('gymLunas', { id: t.id, metode: bayar.nilai() }).then(function () { dlg.close(); A.pesan('Sudah lunas.'); segarkan(); });
+    }));
+  }
+
+  function hapusKunjungan(t) {
+    A.yakin('Hapus catatan?', t.paketNama + ' · ' + t.nama + ' · ' + A.rp(t.harga) + ' akan dihapus.', 'Hapus', true).then(function (ya) {
+      if (ya) A.api('gymHapus', { id: t.id }).then(function () { A.pesan('Dihapus.'); segarkan(); }, function (e) { A.pesan(e.message, true); });
+    });
+  }
+
+  function barisKunjungan(t, d, opsi) {
+    opsi = opsi || {};
+    return h('li.catatan',
+      h('div', h('b', t.nama + (t.memberId ? '' : '')), h('span', t.paketNama + ' · ' + t.kategoriNama),
+        t.memberId && h('span', tglPendek(t.mulai) + ' – ' + tglPendek(t.sampai) + (t.bonus ? ' · bonus ' + t.bonus + ' hari (' + t.bonusAlasan + ')' : '')),
+        t.catatan && h('span.redup', t.catatan),
+        h('span.redup', (opsi.tanggal ? A.tglPanjang(t.tanggal) + ' · ' : A.jam(t.dibuat) + ' · ') + t.olehNama)),
+      h('div.kanan', h('b.nominal.' + (t.status === 'belum' ? 'minus' : 'plus'), A.rp(t.harga)), h('span.redup', labelBayar(t)),
+        h('div.aksi',
+          t.status === 'belum' && h('button.utama', { type: 'button', onclick: function () { lunaskan(t); } }, 'Lunas'),
+          d && t.bolehUbah && h('button', { type: 'button', onclick: function () { if (t.memberId) formMember(d, { ubah: t }); else formTamu(d, t.kategori, t); } }, 'Ubah'),
+          d && t.bolehUbah && h('button', { type: 'button', onclick: function () { hapusKunjungan(t); } }, 'Hapus'))));
+  }
+
+  // ---------- Kasir gym ----------
+  P.gym = { nama: 'Kasir Gym', grup: GRUP, urut: 20, role: GYM, isi: function () {
+    return A.api('gymHariIni').then(function (d) {
+      var p1 = d.paket.filter(satuHari)[0], lunas = d.kunjungan.filter(function (k) { return k.status === 'lunas'; });
+      var tunai = lunas.filter(function (k) { return k.metode === 'tunai'; }).reduce(function (a, k) { return a + k.harga; }, 0)
+        + d.penjualan.filter(function (n) { return n.metode === 'tunai'; }).reduce(function (a, n) { return a + n.total; }, 0);
+      var tf = lunas.filter(function (k) { return k.metode === 'tf'; }).reduce(function (a, k) { return a + k.harga; }, 0)
+        + d.penjualan.filter(function (n) { return n.metode === 'tf'; }).reduce(function (a, n) { return a + n.total; }, 0);
+      var tamu = d.kunjungan.filter(function (k) { return !k.memberId; }).length;
+      return h('div.gym',
+        h('section.ringkas-kas', h('p', 'Pendapatan hari ini'), h('p.besar', A.rp(tunai + tf)),
+          h('p.redup', 'Tunai ' + A.rp(tunai) + ' · Transfer/QRIS ' + A.rp(tf)),
+          h('p.redup', tamu + ' tamu harian · ' + (d.kunjungan.length - tamu) + ' paket member' + (d.belum.length ? ' · ' + d.belum.length + ' belum bayar' : ''))),
+        h('h2.subjudul', p1 ? p1.nama : 'Tamu harian'),
+        p1 ? h('div.tombol-tamu', Object.keys(d.kategori).map(function (k) {
+          return h('button', { type: 'button', onclick: function () { formTamu(d, k); } }, h('span', d.kategori[k]), h('b', A.rp(p1.harga[k])));
+        })) : h('p.galat', 'Paket 1 hari belum diatur.'),
+        h('button.utama.lebar', { type: 'button', onclick: function () { formMember(d); } }, 'Daftar / perpanjang member'),
+        d.belum.length > 0 && h('section', h('h2.subjudul', 'Belum bayar'), h('ul.daftar.catatan-daftar', d.belum.map(function (t) { return barisKunjungan(t, d, { tanggal: true }); }))),
+        h('h2.subjudul', 'Catatan hari ini'),
+        h('ul.daftar.catatan-daftar', d.kunjungan.length ? d.kunjungan.map(function (t) { return barisKunjungan(t, d); }) : h('li', h('p.redup', 'Belum ada tamu hari ini.'))));
+    });
+  } };
+
+  // ---------- Member ----------
+  function detailMember(m, d) {
+    var nama = h('input', { required: true, maxlength: 40, value: m.nama }), hp = h('input', { type: 'tel', maxlength: 20, value: m.hp || '' });
+    var catatan = h('input', { maxlength: 200, value: m.catatan || '' });
+    var dlg = A.dialog(m.nama, h('div',
+      h('p.hasil-kas.' + (m.aktif ? (m.sisa <= 3 ? 'lebih' : 'pas') : 'kurang'), m.aktif ? 'Aktif, sisa ' + m.sisa + ' hari' : 'Sudah habis'),
+      m.sampai && h('div.baris-hasil', h('span', 'Berlaku sampai'), h('b', A.tglPanjang(m.sampai))),
+      h('div.baris-hasil', h('span', 'Kategori'), h('b', m.kategoriNama)),
+      h('button.utama.lebar', { type: 'button', onclick: function () { dlg.close(); A.api('gymHariIni').then(function (x) { formMember(x, { member: x.member.filter(function (y) { return y.id === m.id; })[0] }); }); } }, 'Perpanjang'),
+      h('h3', 'Riwayat paket'),
+      h('ul.daftar.catatan-daftar', m.riwayat.length ? m.riwayat.map(function (t) { return barisKunjungan(t, null, { tanggal: true }); }) : h('li', h('p.redup', 'Riwayat lama sudah diarsip.'))),
+      h('details', h('summary', 'Ubah data member'), A.form([A.kolom('Nama', nama), A.kolom('Nomor HP', hp), A.kolom('Catatan', catatan)], 'Simpan', function () {
+        return A.api('gymUbahMember', { id: m.id, nama: nama.value, hp: hp.value, catatan: catatan.value }).then(function () { dlg.close(); A.pesan('Tersimpan.'); segarkan(); });
+      }))));
+    dlg.classList.add('lebar');
+  }
+
+  P.gymMember = { nama: 'Member', grup: GRUP, urut: 21, role: GYM, isi: function () {
+    return A.api('gymMember').then(function (d) {
+      var cari = h('input', { type: 'search', placeholder: 'Cari nama atau HP', 'aria-label': 'Cari member' }), daftar = h('div');
+      var item = function (m) {
+        return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { detailMember(m, d); }, onkeydown: function (e) { if (e.key === 'Enter') detailMember(m, d); } },
+          h('div', h('b', m.nama), h('span.redup', m.kategoriNama + (m.hp ? ' · ' + m.hp : '') + (m.sampai ? ' · s.d. ' + tglPendek(m.sampai) : ''))),
+          h('span.tanda.' + (!m.aktif ? '' : m.sisa <= 3 ? 'awas' : 'baik'), m.aktif ? m.sisa + ' hari' : 'Habis'));
+      };
+      function tampil() {
+        var q = cari.value.trim().toLowerCase();
+        var cocok = d.member.filter(function (m) { return !q || m.nama.toLowerCase().indexOf(q) !== -1 || (m.hp || '').replace(/\D/g, '').indexOf(q.replace(/\D/g, '') || '-') !== -1; });
+        var aktif = cocok.filter(function (m) { return m.aktif; }), habis = cocok.filter(function (m) { return !m.aktif; });
+        var segera = aktif.filter(function (m) { return m.sisa <= 3; }).length;
+        A.ganti(daftar, h('p.redup', aktif.length + ' member aktif' + (segera ? ' · ' + segera + ' habis dalam 3 hari' : '')),
+          h('ul.daftar', aktif.length ? aktif.map(item) : h('li', h('p.redup', 'Tidak ada member aktif.'))),
+          habis.length > 0 && h('details.lunas', q ? { open: true } : {}, h('summary', 'Sudah habis (' + habis.length + ')'), h('ul.daftar', habis.map(item))));
+      }
+      cari.addEventListener('input', tampil);
+      tampil();
+      return h('div.sempit', cari, daftar);
+    });
+  } };
+
+  // ---------- Kasir minuman ----------
+  P.gymMinuman = { nama: 'Kasir Minuman', grup: GRUP, urut: 22, role: GYM, isi: function () {
+    return A.api('gymHariIni').then(function (d) {
+      var keranjang = {}, isiKeranjang = h('div.keranjang'), tombol = {};
+      var bayar = A.pilihTombol('bayar-minuman', BAYAR.slice(0, 2), 'tunai');
+      var stokSisa = function (b) { return b.pakaiStok === false ? Infinity : b.stok - (keranjang[b.id] || 0); };
+      function gambar() {
+        var ids = Object.keys(keranjang).filter(function (k) { return keranjang[k] > 0; }), total = 0;
+        d.barang.forEach(function (b) {
+          var el = tombol[b.id], n = keranjang[b.id] || 0;
+          el.querySelector('.jumlah').textContent = n ? n : '';
+          el.querySelector('.sisa').textContent = b.pakaiStok === false ? '' : 'stok ' + stokSisa(b);
+          el.disabled = stokSisa(b) <= 0;
+          el.classList.toggle('dipilih', n > 0);
+        });
+        isiKeranjang.replaceChildren.apply(isiKeranjang, ids.length ? ids.map(function (k) {
+          var b = d.barang.filter(function (x) { return x.id === k; })[0], sub = b.harga * keranjang[k]; total += sub;
+          return h('div.keranjang-baris', h('span', b.nama), h('div.jumlah-atur',
+            h('button', { type: 'button', 'aria-label': 'Kurangi ' + b.nama, onclick: function () { keranjang[k]--; gambar(); } }, '−'),
+            h('b', String(keranjang[k])),
+            h('button', { type: 'button', 'aria-label': 'Tambah ' + b.nama, disabled: stokSisa(b) <= 0, onclick: function () { keranjang[k]++; gambar(); } }, '+')),
+            h('b.angka', A.rp(sub)));
+        }).concat([h('div.keranjang-total', h('span', 'Total'), h('b', A.rp(total)))]) : [h('p.redup', 'Ketuk barang untuk menambah ke keranjang.')]);
+      }
+      var grid = h('div.tombol-barang', d.barang.map(function (b) {
+        return tombol[b.id] = h('button', { type: 'button', onclick: function () { if (stokSisa(b) > 0) { keranjang[b.id] = (keranjang[b.id] || 0) + 1; gambar(); } } },
+          h('span.jumlah'), h('b', b.nama), h('span', A.rp(b.harga)), h('small.sisa'));
+      }));
+      gambar();
+      return h('div.minuman', grid,
+        h('section.kartu.kasir-kartu', h('h2', 'Keranjang'), isiKeranjang, A.form([A.kolom('Dibayar dengan', bayar)], 'Bayar', function () {
+          var isi = Object.keys(keranjang).filter(function (k) { return keranjang[k] > 0; }).map(function (k) { return { id: k, jumlah: keranjang[k] }; });
+          if (!isi.length) throw new Error('Keranjang masih kosong.');
+          return A.api('gymJual', { isi: isi, metode: bayar.nilai() }).then(function (r) { A.pesan('Terjual ' + A.rp(r.total) + '.'); segarkan(); });
+        })),
+        h('h2.subjudul', 'Penjualan hari ini'),
+        h('ul.daftar.catatan-daftar', d.penjualan.length ? d.penjualan.map(function (n) {
+          return h('li.catatan', h('div', h('b', n.isi.join(', ')), h('span.redup', A.jam(n.dibuat) + ' · ' + n.olehNama)),
+            h('div.kanan', h('b.nominal.plus', A.rp(n.total)), h('span.redup', n.metode === 'tf' ? 'Transfer / QRIS' : 'Tunai'),
+              n.bolehUbah && h('div.aksi', h('button', { type: 'button', onclick: function () {
+                A.yakin('Hapus penjualan?', n.isi.join(', ') + ' · ' + A.rp(n.total) + ' akan dihapus dan stoknya dikembalikan.', 'Hapus', true).then(function (ya) {
+                  if (ya) A.api('gymHapusJual', { nota: n.nota }).then(function () { A.pesan('Dihapus.'); segarkan(); }, function (e) { A.pesan(e.message, true); });
+                });
+              } }, 'Hapus'))));
+        }) : h('li', h('p.redup', 'Belum ada penjualan hari ini.'))));
+    });
+  } };
+
+  P.gymStok = { nama: 'Stok Minuman', grup: GRUP, urut: 23, role: GYM, isi: function () { return A.layarStok('gymStok', 'gymOpname'); } };
+
+  // ---------- Riwayat (admin) ----------
+  P.gymRiwayat = { nama: 'Riwayat Gym', grup: GRUP, urut: 24, role: ADMIN, isi: function () {
+    var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
+    function detail(x, kat) {
+      var dlg = A.dialog(A.tglPanjang(x.tanggal), h('div',
+        h('div.baris-hasil', h('span', 'Pendapatan'), h('b', A.rp(x.total))),
+        x.belum > 0 && h('div.baris-hasil', h('span', 'Belum bayar'), h('b.minus', A.rp(x.belum))),
+        h('h3', x.kunjungan.length + ' tamu dan member'), h('ul.daftar.catatan-daftar', x.kunjungan.map(function (t) { return barisKunjungan(t, null); })),
+        x.penjualan.length > 0 && h('h3', 'Minuman'),
+        x.penjualan.length > 0 && h('ul.daftar.catatan-daftar', x.penjualan.map(function (j) {
+          return h('li.catatan', h('div', h('b', j.jumlah + ' ' + j.nama), h('span.redup', A.jam(j.dibuat) + ' · ' + j.olehNama)),
+            h('div.kanan', h('b.nominal.plus', A.rp(j.total)), h('span.redup', j.metode === 'tf' ? 'Transfer / QRIS' : 'Tunai')));
+        }))));
+      dlg.classList.add('lebar');
+    }
+    function muat(b) {
+      A.ganti(wadah, A.memuat());
+      A.api('gymRiwayat', b ? { bulan: b } : {}).then(function (r) {
+        bulan.value = r.bulan;
+        var x = r.rekap, angka = function (k, n, uang, kelas) { return h('div.angka-kartu' + (kelas ? '.' + kelas : ''), h('span', k), h('b', uang === false ? String(n || 0) : A.rp(n || 0))); };
+        A.ganti(wadah, 
+          h('div.angka-grid', angka('Total pendapatan', x.total), angka('Paket tunai', x.pendapatanTunai), angka('Paket transfer/QRIS', x.pendapatanTf),
+            angka('Minuman tunai', x.minumanTunai), angka('Minuman transfer/QRIS', x.minumanTf),
+            angka('Belum bayar', x.belum, true, x.belum ? 'minus' : ''), angka('Tamu harian', x.tamu, false), angka('Paket member', x.paket, false),
+            Object.keys(r.kategori).map(function (k) { return angka('Tamu ' + r.kategori[k], x['tamu_' + k], false); }), angka('Bonus hari diberikan', x.bonusHari, false)),
+          h('p.redup', r.hari.length + ' hari' + (r.arsip ? ', dibuka dari arsip' : '')),
+          h('ul.daftar', r.hari.map(function (x) {
+            return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { detail(x); }, onkeydown: function (e) { if (e.key === 'Enter') detail(x); } },
+              h('div', h('b', A.tglPanjang(x.tanggal)), h('span.redup', x.tamu + ' tamu · ' + x.paket + ' member' + (x.penjualan.length ? ' · ' + x.penjualan.length + ' minuman' : ''))),
+              h('div.kanan', h('b', A.rp(x.total)), x.belum > 0 && h('span.minus', 'belum ' + A.rp(x.belum))));
+          })));
+      }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
+    }
+    muat();
+    return h('div', A.kolom('Bulan', bulan), wadah);
+  } };
+
+  // ---------- Pengaturan (admin) ----------
+  P.gymAtur = { nama: 'Pengaturan Gym', grup: GRUP, urut: 25, role: ADMIN, isi: function () {
+    return A.api('gymAtur').then(function (d) {
+      var kat = Object.keys(d.kategori);
+      var barisPaket = function (p) {
+        p = p || { id: '', nama: '', jenis: 'hari', n: 1, harga: {} };
+        var o = { id: p.id, nama: h('input', { required: true, maxlength: 40, value: p.nama, 'aria-label': 'Nama paket' }),
+          n: h('input', { type: 'number', required: true, min: 1, max: 366, inputmode: 'numeric', value: p.n, 'aria-label': 'Lama' }),
+          jenis: A.pilihan({ 'aria-label': 'Satuan' }, [['hari', 'hari'], ['bulan', 'bulan']], p.jenis), harga: {} };
+        kat.forEach(function (k) { o.harga[k] = A.uang({ required: true, 'aria-label': 'Harga ' + d.kategori[k] }, p.harga[k]); });
+        o.el = h('div.galon-baris.paket-baris', A.kolom('Nama paket', o.nama), h('div.kolom', h('span', 'Lama'), h('div.lama', o.n, o.jenis)),
+          kat.map(function (k) { return A.kolom(d.kategori[k], o.harga[k]); }));
+        return o;
+      };
+      var paket = d.paket.map(barisPaket), wadahPaket = h('div.galon-atur', paket.map(function (o) { return o.el; }));
+      var barisBarang = function (b) {
+        b = b || { id: '', nama: '', harga: '', stok: 0 };
+        var o = { id: b.id, pakaiStok: b.pakaiStok, nama: h('input', { required: true, maxlength: 40, value: b.nama, 'aria-label': 'Nama barang' }),
+          harga: A.uang({ required: true, 'aria-label': 'Harga ' + b.nama }, b.harga),
+          tambah: h('input', { type: 'number', min: 0, max: 9999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok ' + b.nama }),
+          stokCek: h('input', { type: 'checkbox' }) };
+        o.stokCek.checked = b.pakaiStok !== false;
+        o.el = h('div.galon-baris', A.kolom('Nama', o.nama), A.kolom('Harga', o.harga),
+          b.id ? h('div.kolom', h('span', 'Stok sekarang'), h('b.stok', b.pakaiStok === false ? '-' : String(b.stok))) : h('label.centang', o.stokCek, 'Pakai stok'),
+          (b.pakaiStok !== false || !b.id) ? A.kolom('Tambah stok', o.tambah) : h('span'));
+        return o;
+      };
+      var barang = d.barang.map(barisBarang), wadahBarang = h('div.galon-atur', barang.map(function (o) { return o.el; }));
+      var simpan = function (data) { return A.api('gymSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
+      return h('div.unit',
+        h('section.kartu', h('h2', 'Paket dan harga'), h('p.redup', 'Lama "bulan" dihitung sebulan kalender dikurangi satu hari, misalnya 5 Juni sampai 4 Juli. Paket 1 hari dipakai untuk tombol tamu harian.'),
+          A.form([wadahPaket, h('button', { type: 'button', onclick: function () { var o = barisPaket(); paket.push(o); wadahPaket.append(o.el); } }, 'Tambah paket')], 'Simpan paket', function () {
+            return simpan({ paket: paket.map(function (o) {
+              var hg = {}; kat.forEach(function (k) { hg[k] = o.harga[k].nilai(); });
+              return { id: o.id, nama: o.nama.value, jenis: o.jenis.value, n: Number(o.n.value), harga: hg };
+            }) });
+          })),
+        h('section.kartu', h('h2', 'Minuman dan barang'), h('p.redup', 'Harga dipakai otomatis di kasir minuman. Barang tanpa stok (misalnya takaran protein) tidak ikut opname.'),
+          A.form([wadahBarang, h('button', { type: 'button', onclick: function () { var o = barisBarang(); barang.push(o); wadahBarang.append(o.el); } }, 'Tambah barang')], 'Simpan barang', function () {
+            return simpan({ barang: barang.map(function (o) {
+              return { id: o.id, nama: o.nama.value, harga: o.harga.nilai(), tambah: Number(o.tambah.value) || 0, pakaiStok: o.id ? o.pakaiStok !== false : o.stokCek.checked };
+            }) });
+          })));
+    });
+  } };
+})();

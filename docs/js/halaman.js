@@ -5,7 +5,7 @@
   var ROLE = [['stafftoko', 'Staff Toko'], ['staffgym', 'Staff Gym'], ['staffhomestay', 'Staff Homestay'], ['admin', 'Admin'], ['superadmin', 'Superadmin']];
   var UNIT = {
     toko: ['Toko Tri Putri', 'Transfer dan tarik tunai, bayar supplier, bon, galon dan gas, tutup kasir.', ''],
-    gym: ['The Central Gym', 'Tamu harian, member, kasir minuman, dan stok.', 'Dibangun di tahap 3'],
+    gym: ['The Central Gym', 'Tamu harian, member, kasir minuman, dan stok.', ''],
     homestay: ['Tri Putri Homestay', 'Papan kamar, reservasi, extend, dan pembayaran.', 'Dibangun di tahap 4']
   };
   var tabel = function (kepala, baris) {
@@ -15,7 +15,7 @@
 
   P.beranda = { nama: 'Beranda', urut: 0, isi: function () {
     return h('div', h('p.sapaan', 'Halo, ' + A.user.nama), h('div.unit', A.user.unit.map(function (u) {
-      var halaman = { toko: 'toko' }[u];
+      var halaman = { toko: 'toko', gym: 'gym' }[u];
       return h('section.kartu.' + u, h('h2', UNIT[u][0]), h('p', UNIT[u][1]),
         halaman ? h('button.utama', { type: 'button', onclick: function () { A.buka(halaman); } }, 'Buka') : h('p.redup', UNIT[u][2]));
     })));
@@ -70,14 +70,14 @@
   P.log = { nama: 'Log Aktivitas', grup: 'Sistem', urut: 51, role: ['superadmin'], isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
     function muat(b) {
-      wadah.replaceChildren(A.memuat(4));
+      A.ganti(wadah, A.memuat(4));
       return A.api('lihatLog', b ? { bulan: b } : {}).then(function (r) {
         bulan.value = r.bulan;
-        wadah.replaceChildren(h('p.redup', r.total + ' catatan' + (r.arsip ? ', dibuka dari arsip' : '') + (r.total > 300 ? '. Yang tampil 300 terbaru.' : '')),
+        A.ganti(wadah, h('p.redup', r.total + ' catatan' + (r.arsip ? ', dibuka dari arsip' : '') + (r.total > 300 ? '. Yang tampil 300 terbaru.' : '')),
           r.log.length ? h('div.log', tabel(['Waktu', 'Akun', 'Kejadian', 'Rincian'], r.log.map(function (x) {
             return h('tr', h('td', A.waktu(x.waktu)), h('td', x.username), h('td.kejadian', x.aksi.replace(/_/g, ' ').toLowerCase()), h('td', x.rincian));
           }))) : h('p', 'Tidak ada catatan di bulan ini.'));
-      }).catch(function (e) { wadah.replaceChildren(h('p.galat', e.message)); });
+      }).catch(function (e) { A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
     return h('div', A.kolom('Bulan', bulan), wadah);

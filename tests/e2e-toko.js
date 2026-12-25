@@ -25,6 +25,13 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     p.on('console', (x) => { if (x.type() === 'error') galat.push(x.text()); }); p.on('pageerror', (e) => galat.push(e.message));
     p.setDefaultTimeout(10000); await p.goto(URL_); return p;
   };
+  // Klik menu di sidebar; buka dulu kelompoknya kalau tertutup
+  const nav = async (p, nama) => {
+    const b = p.locator(`nav button[data-ke]:text-is("${nama}")`);
+    await p.waitForTimeout(250); // tunggu sidebar selesai bergeser
+    if (!(await b.isVisible())) await p.locator('nav .grup').filter({ has: p.locator(`button[data-ke]:text-is("${nama}")`) }).locator('.grup-kepala').click();
+    await b.click();
+  };
   const foto = async (p, n) => {
     await p.waitForTimeout(250);
     const lebar = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(lebar <= 0, n + ' melebar ' + lebar);
@@ -97,7 +104,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.click('dialog .dialog-kepala button'); await siap(hp);
   assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp2\.306\.000/);
   // Opname stok galon
-  await hp.click('header .menu'); await hp.click('nav >> text=Stok Galon'); await siap(hp);
+  await hp.click('header .menu'); await nav(hp, 'Stok Galon'); await siap(hp);
   await hp.getByLabel('Hasil hitung Galon Narmada').fill('7'); assert.strictEqual(await hp.locator('.beda.minus').innerText(), 'Kurang 1');
   await hp.getByLabel('Hasil hitung Galon Aqua').fill('10');
   await hp.click('button:text-is("Simpan hasil opname")'); await hp.waitForSelector('text=Penjelasan selisih (wajib)');
@@ -112,24 +119,23 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const kotak = await hp.locator('header .menu').boundingBox(), logo = await hp.locator('header img').boundingBox();
   assert.ok(kotak.x > 250 && logo.x < 30, 'tombol menu di kanan, logo di kiri');
   await hp.click('header .menu'); await foto(hp, 't9-menu-staff');
-  assert.ok((await hp.locator('nav').boundingBox()).x <= 0, 'sidebar keluar dari kiri'); await hp.click('nav >> text=Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
+  assert.ok((await hp.locator('nav').boundingBox()).x <= 0, 'sidebar keluar dari kiri'); await nav(hp, 'Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
 
   // ---------- Admin di laptop ----------
   const pc = await buat({ viewport: { width: 1366, height: 860 } });
   await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('text=Halo, Budi'); await foto(pc, 't11-admin-beranda');
   // Kelompok menu bisa ditutup dan dibuka, dan diingat
-  await pc.click('nav .grup-kepala:has-text("Toko Tri Putri")'); assert.ok(await pc.locator('nav >> text=Riwayat Toko').isHidden());
-  await foto(pc, 't19-menu-tertutup'); await pc.reload(); await pc.waitForSelector('nav .grup-kepala');
-  assert.ok(await pc.locator('nav >> text=Riwayat Toko').isHidden());
-  await pc.click('nav .grup-kepala:has-text("Toko Tri Putri")');
-  await pc.click('nav >> text=Riwayat Toko'); await siap(pc); await pc.waitForSelector('.angka-grid'); await foto(pc, 't12-riwayat');
+  assert.ok(await pc.locator('nav >> text=Riwayat Toko').isHidden()); await foto(pc, 't19-menu-tertutup');
+  await pc.click('nav .grup-kepala:has-text("Toko Tri Putri")'); assert.ok(await pc.locator('nav >> text=Riwayat Toko').isVisible());
+  await pc.reload(); await pc.waitForSelector('nav .grup-kepala'); assert.ok(await pc.locator('nav >> text=Riwayat Toko').isVisible()); // diingat
+  await nav(pc, 'Riwayat Toko'); await siap(pc); await pc.waitForSelector('.angka-grid'); await foto(pc, 't12-riwayat');
   await pc.click('li.klik'); await pc.waitForSelector('dialog .hasil-kas'); await foto(pc, 't13-detail');
   await pc.locator('dialog [name=alasan]').fill('Harga breakfast salah'); await pc.click('dialog >> button:text-is("Buka ulang tutup kasir")');
   await pc.locator('dialog .sandi input').fill('Pohon9Kelapa'); await pc.click('button:text-is("Lanjutkan")');
   await pc.waitForSelector('text=Tutup kasir dibuka ulang');
-  await pc.click('nav >> text=Catatan Toko'); await siap(pc); assert.strictEqual(await pc.locator('.catatan-daftar li.catatan').count(), 6);
-  await pc.click('nav >> text=Pengaturan Toko'); await siap(pc); await foto(pc, 't14-pengaturan');
-  await pc.click('nav >> text=Tutup Kasir'); await siap(pc); await pc.getByLabel('Total penjualan di iPos').fill('12500000'); await foto(pc, 't15-tutup-pc');
+  await nav(pc, 'Catatan Toko'); await siap(pc); assert.strictEqual(await pc.locator('.catatan-daftar li.catatan').count(), 6);
+  await nav(pc, 'Pengaturan Toko'); await siap(pc); await foto(pc, 't14-pengaturan');
+  await nav(pc, 'Tutup Kasir'); await siap(pc); await pc.getByLabel('Total penjualan di iPos').fill('12500000'); await foto(pc, 't15-tutup-pc');
 
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e toko lulus');

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '1.2.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '1.3.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -28,6 +28,13 @@
     return el;
   };
   var h = A.h;
+
+  /** Ganti isi elemen. Berbeda dengan replaceChildren, nilai kosong (false/null) dilewati, bukan ditulis sebagai teks. */
+  A.ganti = function (el) {
+    var isi = [];
+    (function rata(a) { a.forEach(function (x) { if (Array.isArray(x)) rata(x); else if (x !== false && x !== null && x !== undefined) isi.push(x); }); })(Array.prototype.slice.call(arguments, 1));
+    el.replaceChildren.apply(el, isi);
+  };
 
   /** Tampilan memuat: logo berdenyut dan kerangka isi yang berkilau. */
   A.memuat = function (baris) {
@@ -80,10 +87,10 @@
     var f = h('form', { onsubmit: function (e) {
       e.preventDefault();
       if (b.disabled) return;
-      b.disabled = true; b.replaceChildren(h('span.putar', { 'aria-hidden': 'true' }), 'Memproses…'); salah.textContent = '';
+      b.disabled = true; A.ganti(b, h('span.putar', { 'aria-hidden': 'true' }), 'Memproses…'); salah.textContent = '';
       Promise.resolve().then(function () { return kirim(f); }).catch(function (err) {
         if (err.kode !== 'BATAL') salah.textContent = err.message;
-      }).then(function () { b.disabled = false; b.replaceChildren(tombol); });
+      }).then(function () { b.disabled = false; A.ganti(b, tombol); });
     } }, isi, salah, b);
     return f;
   };
@@ -248,23 +255,23 @@
     var pratinjau = h('div.pratinjau');
     var tombol = h('button', { type: 'button', onclick: function () { file.click(); } }, idLama ? 'Ganti foto' : 'Ambil / pilih foto');
     var tampilLama = function () {
-      pratinjau.replaceChildren(h('p.redup', 'Foto tersimpan. ', h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(idLama, label); } }, 'Lihat')));
+      A.ganti(pratinjau, h('p.redup', 'Foto tersimpan. ', h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(idLama, label); } }, 'Lihat')));
     };
     if (idLama) tampilLama();
     file.addEventListener('change', function () {
       var f = file.files[0];
       if (!f) return;
-      pratinjau.replaceChildren(h('p.redup.sibuk', h('span.putar', { 'aria-hidden': 'true' }), 'Mengecilkan foto…'));
+      A.ganti(pratinjau, h('p.redup.sibuk', h('span.putar', { 'aria-hidden': 'true' }), 'Mengecilkan foto…'));
       proses = Foto.kompres(f, Foto.JENIS[jenis]).then(function (r) {
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(r.blob);
         hasil = r.blob;
-        pratinjau.replaceChildren(h('img', { src: url, alt: 'Pratinjau ' + label.toLowerCase() }),
+        A.ganti(pratinjau, h('img', { src: url, alt: 'Pratinjau ' + label.toLowerCase() }),
           h('p.redup', 'Diperkecil dari ' + kb(r.asal) + ' menjadi ' + kb(r.blob.size) + '. Pastikan tulisannya masih terbaca.'));
         tombol.textContent = 'Ganti foto';
       }, function (e) {
         hasil = null;
-        pratinjau.replaceChildren(h('p.galat', e.message));
+        A.ganti(pratinjau, h('p.galat', e.message));
         if (idLama) pratinjau.append(h('p.redup', 'Foto lama tetap dipakai.'));
       });
       file.value = '';
@@ -286,7 +293,7 @@
       var b = atob(r.isi), a = new Uint8Array(b.length);
       for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
       url = URL.createObjectURL(new Blob([a], { type: r.tipe }));
-      isi.replaceChildren(h('img', { src: url, alt: judul || 'Foto' }));
-    }, function (e) { isi.replaceChildren(h('p.galat', e.message)); });
+      A.ganti(isi, h('img', { src: url, alt: judul || 'Foto' }));
+    }, function (e) { A.ganti(isi, h('p.galat', e.message)); });
   };
 })();

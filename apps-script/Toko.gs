@@ -390,39 +390,15 @@ function aksiTokoBonAwal_(d, sesi) {
 
 // ---------- Stok dan opname galon / gas ----------
 
+var OPNAME_TOKO = { kunci: 'toko.galon', tabel: 'Toko_Opname', log: 'TOKO_OPNAME' };
+
 function aksiTokoStok_(d, sesi) {
   sesiToko_(sesi);
-  return {
-    galon: aturToko_('galon'),
-    opname: bacaTabel_('Toko_Opname').slice(-60).reverse().map(function (o) {
-      return { tanggal: o.tanggal, nama: o.nama, sistem: Number(o.sistem), fisik: Number(o.fisik), selisih: Number(o.selisih), catatan: o.catatan, olehNama: o.olehNama, dibuat: o.dibuat };
-    })
-  };
+  var h = lihatStok_(OPNAME_TOKO, TOKO_BAWAAN.galon);
+  return { galon: h.barang, barang: h.barang, opname: h.opname };
 }
 
-/** Hitung fisik stok. Stok di aplikasi disamakan dengan hasil hitung, dan selisihnya tercatat. */
-function aksiTokoOpname_(d, sesi) {
-  sesiToko_(sesi);
-  if (!Array.isArray(d.hitung) || !d.hitung.length || d.hitung.length > 20) throw tolak_('Isi hasil hitung minimal satu jenis.');
-  var daftar = aturToko_('galon'), baris = [], beda = false, kini = sekarangIso_();
-  d.hitung.forEach(function (x) {
-    var g = daftar.filter(function (y) { return y.id === String(x.id); })[0];
-    if (!g) throw tolak_('Jenis galon/gas tidak ada.');
-    if (Number(x.sistem) !== Number(g.stok)) throw tolak_('Stok ' + g.nama + ' berubah sejak layar dibuka (ada penjualan baru). Muat ulang lalu hitung lagi.', 'BERUBAH');
-    var fisik = cekUang_(x.fisik, 'Hasil hitung ' + g.nama, true);
-    if (fisik > 99999) throw tolak_('Hasil hitung ' + g.nama + ' terlalu besar.');
-    if (fisik !== Number(g.stok)) beda = true;
-    baris.push({ id: 'O' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: hariIni_(), item: g.id, nama: g.nama, sistem: String(g.stok),
-      fisik: String(fisik), selisih: String(fisik - Number(g.stok)), catatan: '', oleh: sesi.u, olehNama: sesi.n, dibuat: kini });
-    g.stok = fisik;
-  });
-  var catatan = cekTeks_(d.catatan, 'Penjelasan selisih', 200, beda);
-  baris.forEach(function (b) { b.catatan = catatan; });
-  setAtur_('toko.galon', daftar);
-  tambahBaris_('Toko_Opname', baris);
-  catat_(sesi, 'TOKO_OPNAME', baris.map(function (b) { return b.nama + ' ' + b.sistem + '>' + b.fisik; }).join(', ').slice(0, 280));
-  return { beda: baris.filter(function (b) { return b.selisih !== '0'; }).length };
-}
+function aksiTokoOpname_(d, sesi) { sesiToko_(sesi); return opnameStok_(OPNAME_TOKO, TOKO_BAWAAN.galon, d, sesi); }
 
 // ---------- Pengaturan toko (admin) ----------
 
@@ -445,24 +421,7 @@ function aksiTokoSimpanAtur_(d, sesi) {
   var ubah = [];
   if (d.bank) { setAtur_('toko.bank', cekDaftar_(d.bank, 'bank')); ubah.push('daftar bank'); }
   if (d.nontunai) { setAtur_('toko.nontunai', cekDaftar_(d.nontunai, 'penjualan TF')); ubah.push('daftar penjualan TF'); }
-  if (d.galon) {
-    var lama = aturToko_('galon'), baru = [];
-    if (!Array.isArray(d.galon) || d.galon.length > 20) throw tolak_('Daftar galon/gas tidak valid.');
-    d.galon.forEach(function (g) {
-      var nama = cekTeks_(g.nama, 'Nama galon/gas', 40, true), harga = cekUang_(g.harga, 'Harga ' + nama);
-      var ada = lama.filter(function (x) { return x.id === g.id; })[0];
-      var stok = ada ? Number(ada.stok) : 0, tambah = cekUang_(g.tambah || 0, 'Tambah stok ' + nama, true);
-      if (g.stokBaru !== undefined && g.stokBaru !== '' && g.stokBaru !== null) {
-        var sb = cekUang_(g.stokBaru, 'Stok ' + nama, true);
-        if (sb !== stok) ubah.push('stok ' + nama + ' ' + stok + ' > ' + sb);
-        stok = sb;
-      }
-      if (tambah) { ubah.push('stok ' + nama + ' +' + tambah); stok += tambah; }
-      if (ada && Number(ada.harga) !== harga) ubah.push('harga ' + nama + ' ' + rp_(Number(ada.harga)) + ' > ' + rp_(harga));
-      baru.push({ id: ada ? ada.id : 'g' + acakHex_().slice(0, 8), nama: nama, harga: harga, stok: stok });
-    });
-    setAtur_('toko.galon', baru);
-  }
+  if (d.galon) setAtur_('toko.galon', aturBarang_(aturToko_('galon'), d.galon, 'galon/gas', ubah));
   if (d.uangAwal !== undefined && d.uangAwal !== '' && d.uangAwal !== null) {
     var akhir = terakhirToko_();
     if (akhir.id) throw tolak_('Uang kemarin awal hanya bisa diisi sebelum tutup kasir pertama.');

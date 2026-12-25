@@ -83,6 +83,7 @@ function arsipkanBulan_(bulan) {
   });
 
   idx.jumlah = String(total);
+  SETELAH_ARSIP.forEach(function (fn) { fn(bulan, ss); });
   idx.sidik = sidikArsip_(ss);
   ubahBaris_('Arsip_Index', idx);
   if (hapus.Log && hapus.Log.length) props_().setProperty('LOG_ARSIP', hapus.Log[hapus.Log.length - 1].hash);

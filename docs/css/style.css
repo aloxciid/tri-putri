@@ -122,6 +122,33 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
 .beda { grid-column: 1 / -1; justify-self: end; font-size: 14px; font-weight: 700; }
 .beda:empty { display: none; }
 
+/* ---------- Gym ---------- */
+.tombol-tamu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.tombol-tamu button { display: grid; gap: 2px; justify-items: center; min-height: 76px; padding: 10px 6px; border-width: 2px; border-color: var(--hitam); text-align: center; }
+.tombol-tamu button span { font-weight: 600; font-size: 15px; }
+.tombol-tamu button b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.tombol-tamu button:active { background: var(--hitam); color: var(--emas); }
+.member-pilih { display: grid; padding: 12px 14px; border-radius: 10px; background: var(--latar); }
+.kolom-grup { display: grid; gap: 14px; }
+.tombol-barang { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.tombol-barang button { position: relative; display: grid; gap: 2px; align-content: start; min-height: 84px; padding: 10px; text-align: left; }
+.tombol-barang button b { font-size: 15px; line-height: 1.25; }
+.tombol-barang button > span:not(.jumlah) { font-variant-numeric: tabular-nums; }
+.tombol-barang small { color: var(--redup); }
+.tombol-barang .dipilih { border: 2px solid var(--hitam); background: #fbf7ea; }
+.tombol-barang .jumlah { position: absolute; top: -8px; right: -6px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--hitam); color: var(--emas); font-size: 14px; font-weight: 700; }
+.tombol-barang .jumlah:empty { display: none; }
+.minuman { display: grid; gap: 16px; align-items: start; }
+.keranjang { display: grid; gap: 8px; }
+.keranjang-baris { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; }
+.jumlah-atur { display: flex; align-items: center; gap: 8px; }
+.jumlah-atur button { min-width: 40px; min-height: 40px; padding: 0; font-size: 20px; font-weight: 700; }
+.jumlah-atur b { min-width: 22px; text-align: center; }
+.keranjang-total { display: flex; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--garis); font-size: 20px; font-weight: 700; }
+.paket-baris .lama { display: grid; grid-template-columns: 80px 1fr; gap: 8px; }
+.gym .aksi .utama { min-height: 40px; }
+input[type=search] { margin-bottom: 12px; }
+
 /* ---------- Transaksi ---------- */
 textarea { width: 100%; padding: 10px 12px; border: 1px solid #a39d90; border-radius: 8px; font: inherit; font-weight: 400; resize: vertical; }
 h3 { margin: 18px 0 4px; font-size: 17px; }
@@ -244,5 +271,8 @@ nav .grup-kepala:hover { background: #1d1a12; color: var(--emas); }
   .badan header { min-height: 64px; }
   .unit { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
   .tutup { grid-template-columns: 1fr 1fr; }
+  .minuman { grid-template-columns: 1fr 360px; }
+  .minuman > .subjudul, .minuman > .daftar { grid-column: 1 / -1; }
+  .kasir-kartu { position: sticky; top: 80px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

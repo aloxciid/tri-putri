@@ -10,7 +10,7 @@
  *   besar  : boleh membawa foto
  */
 function rute_() {
-  var S = ['superadmin'], A = ['superadmin', 'admin'], T = ['superadmin', 'admin', 'stafftoko'];
+  var S = ['superadmin'], A = ['superadmin', 'admin'], T = ['superadmin', 'admin', 'stafftoko'], G = ['superadmin', 'admin', 'staffgym'];
   return {
     masuk:         { f: aksiMasuk_, tulis: true, saring: saringMasuk_ },
     aktivasi:      { f: aksiAktivasi_, tulis: true, saring: saringMasuk_ },
@@ -51,7 +51,21 @@ function rute_() {
     tokoBukaUlang: { f: aksiTokoBukaUlang_, role: A, tulis: true, ulang: true },
     tokoBonAwal:   { f: aksiTokoBonAwal_, role: A, tulis: true, ulang: true },
     tokoAtur:      { f: aksiTokoAtur_, role: A },
-    tokoSimpanAtur:{ f: aksiTokoSimpanAtur_, role: A, tulis: true }
+    tokoSimpanAtur:{ f: aksiTokoSimpanAtur_, role: A, tulis: true },
+
+    gymHariIni:    { f: aksiGymHariIni_, role: G },
+    gymSimpan:     { f: aksiGymSimpan_, role: G, tulis: true },
+    gymHapus:      { f: aksiGymHapus_, role: G, tulis: true },
+    gymLunas:      { f: aksiGymLunas_, role: G, tulis: true },
+    gymMember:     { f: aksiGymMember_, role: G },
+    gymUbahMember: { f: aksiGymUbahMember_, role: G, tulis: true },
+    gymJual:       { f: aksiGymJual_, role: G, tulis: true },
+    gymHapusJual:  { f: aksiGymHapusJual_, role: G, tulis: true },
+    gymStok:       { f: aksiGymStok_, role: G },
+    gymOpname:     { f: aksiGymOpname_, role: G, tulis: true },
+    gymRiwayat:    { f: aksiGymRiwayat_, role: A },
+    gymAtur:       { f: aksiGymAtur_, role: A },
+    gymSimpanAtur: { f: aksiGymSimpanAtur_, role: A, tulis: true }
   };
 }
 

@@ -1,0 +1,108 @@
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const { mulai } = require('./server');
+const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
+
+(async () => {
+  const { m, tutup } = await mulai(8096), URL_ = 'http://localhost:8096/', { api, kunci, totp } = m;
+  const ok = (r) => { assert.ok(r.ok, JSON.stringify(r)); return r.data; };
+  const b = m.aktivasiLog(), KB = kunci('Melati7Gunung', b.user);
+  ok(api('aktivasi', { username: b.user, kode: b.kode, kunci: KB }));
+  const sa = ok(api('masuk', { username: b.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa));
+  ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
+  for (const [u, nama, role, sandi] of [['dewi.gym', 'Dewi', 'staffgym', 'Kerang8Pantai'], ['budi.admin', 'Budi', 'admin', 'Pohon9Kelapa']]) {
+    const r = ok(api('buatAkun', { username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
+  }
+  const adm = ok(api('masuk', { username: 'budi.admin', kunci: kunci('Pohon9Kelapa', 'budi.admin') })).token;
+  const atur = ok(api('gymAtur', {}, adm));
+  ok(api('gymSimpanAtur', { barang: atur.barang.map((x) => Object.assign({}, x, { tambah: x.pakaiStok === false ? 0 : 12 })) }, adm));
+  // member lama yang masih aktif
+  ok(api('gymSimpan', { kategori: 'foreigner', paket: '1m', metode: 'tf', mulai: ok(api('gymHariIni', {}, adm)).hariIni, nama: 'Anna Schmidt', hp: '+49 151 2345' }, adm));
+
+  const br = await chromium.launch(), galat = [];
+  const buat = async (o) => {
+    const c = await br.newContext(o), p = await c.newPage();
+    p.on('console', (x) => { if (x.type() === 'error') galat.push(x.text()); }); p.on('pageerror', (e) => galat.push(e.message));
+    p.setDefaultTimeout(10000); await p.goto(URL_); return p;
+  };
+  const nav = async (p, nama) => {
+    if (await p.locator('header .menu').isVisible()) await p.click('header .menu');
+    const x = p.locator(`nav button[data-ke]:text-is("${nama}")`);
+    await p.waitForTimeout(250); // tunggu sidebar selesai bergeser
+    if (!(await x.isVisible())) await p.locator('nav .grup').filter({ has: p.locator(`button[data-ke]:text-is("${nama}")`) }).locator('.grup-kepala').click();
+    try { await x.click({ timeout: 4000 }); } catch (e) { await p.screenshot({ path: path.join(OUT, 'gagal.png') }); throw e; }
+    await siap(p);
+  };
+  const foto = async (p, n) => {
+    await p.waitForTimeout(250);
+    const lebar = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(lebar <= 0, n + ' melebar ' + lebar);
+    await p.screenshot({ path: path.join(OUT, n + '.png') });
+  };
+  const masuk = async (p, u, s) => { await p.fill('[name=username]', u); await p.locator('.sandi input').fill(s); await p.click('button:text-is("Masuk")'); };
+  const siap = (p) => p.waitForFunction(() => !/Memuat…/.test(document.getElementById('isi').textContent));
+  const simpanDialog = async (p) => { const d = p.locator('dialog'); await d.locator('button:text-is("Simpan")').click(); await d.waitFor({ state: 'detached' }); await siap(p); };
+
+  // ---------- Staff gym di HP ----------
+  const hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await masuk(hp, 'dewi.gym', 'Kerang8Pantai'); await hp.waitForSelector('h1:text-is("Kasir Gym")'); await siap(hp);
+  await foto(hp, 'g1-kasir');
+  // Tamu harian: 2 local tunai, 1 foreigner transfer, 1 kitas belum bayar
+  for (const [kat, bayar] of [['Local', 'Tunai'], ['Local', 'Tunai'], ['Foreigner', 'Transfer / QRIS'], ['KITAS/KITAB', 'Belum bayar']]) {
+    await hp.click(`.tombol-tamu button:has-text("${kat}")`);
+    const d = hp.locator('dialog'); await d.waitFor();
+    if (bayar !== 'Tunai') await d.locator(`.segmen label:has-text("${bayar}")`).click();
+    if (kat === 'Foreigner') { await d.getByLabel('Nama (boleh kosong)').fill('Tom'); await foto(hp, 'g2-tamu'); }
+    await simpanDialog(hp);
+  }
+  assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp580\.000/); // Anna 500 + 15+15+50 (KITAS belum bayar)
+  // Perpanjang member lama dengan bonus
+  await hp.click('button:text-is("Daftar / perpanjang member")');
+  const d = hp.locator('dialog'); await d.getByLabel('Nama member').fill('Anna Schmidt');
+  await d.locator('text=masih aktif').first().waitFor();
+  await d.getByLabel('Paket').selectOption({ label: '1 Week Pass (7 hari)' });
+  await d.getByLabel('Bonus hari').fill('3'); await d.locator('button:text-is("Simpan")').click(); await d.locator('text=paling banyak 2').waitFor();
+  await d.getByLabel('Bonus hari').fill('2'); await d.getByLabel('Alasan bonus').fill('Teman pemilik');
+  await d.locator('.kotak-hasil').scrollIntoViewIfNeeded(); await foto(hp, 'g3-member');
+  assert.match(await d.locator('.kotak-hasil').innerText(), /9 hari \(termasuk bonus 2\)/);
+  await simpanDialog(hp);
+  // Member baru
+  await hp.click('button:text-is("Daftar / perpanjang member")');
+  await d.getByLabel('Nama member').fill('Lilik Maulidia'); await d.locator('text=Member baru.').waitFor();
+  await d.locator('.segmen label:has-text("Local")').first().click();
+  assert.match(await d.locator('.kotak-hasil').innerText(), /Rp200\.000/);
+  await simpanDialog(hp);
+  // Belum bayar -> lunas
+  await hp.locator('button:text-is("Lunas")').first().click(); await hp.locator('dialog button:text-is("Tandai lunas")').click();
+  await hp.waitForSelector('text=Sudah lunas.'); await siap(hp);
+  assert.strictEqual(await hp.locator('button:text-is("Lunas")').count(), 0);
+  await hp.evaluate(() => scrollTo(0, 0)); await foto(hp, 'g4-kasir-isi');
+
+  // Kasir minuman
+  await nav(hp, 'Kasir Minuman');
+  for (const x of ['Pocari Sweat', 'Pocari Sweat', 'Aqua', 'Protein 1 takar']) await hp.click(`.tombol-barang button:has-text("${x}")`);
+  assert.match(await hp.locator('.keranjang-total').innerText(), /Rp50\.000/);
+  await hp.locator('.kasir-kartu').scrollIntoViewIfNeeded(); await foto(hp, 'g5-minuman');
+  await hp.click('button:text-is("Bayar")'); await hp.waitForSelector('text=Terjual Rp50.000.'); await siap(hp);
+  assert.match(await hp.locator('.tombol-barang button:has-text("Pocari Sweat") .sisa').innerText(), /stok 10/);
+
+  // Member & stok
+  await nav(hp, 'Member'); await foto(hp, 'g6-member');
+  await hp.click('li.klik:has-text("Anna Schmidt")'); await hp.locator('dialog .hasil-kas').waitFor(); await foto(hp, 'g7-detail-member');
+  await hp.click('dialog .dialog-kepala button');
+  await nav(hp, 'Stok Minuman'); await foto(hp, 'g8-stok');
+  await hp.click('header .menu'); await foto(hp, 'g9-menu');
+
+  // ---------- Admin di laptop ----------
+  const pc = await buat({ viewport: { width: 1366, height: 860 } });
+  await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('text=Halo, Budi');
+  assert.strictEqual(await pc.locator('.kartu.gym button:text-is("Buka")').count(), 1);
+  await nav(pc, 'Riwayat Gym'); await pc.waitForSelector('.angka-grid'); await foto(pc, 'g10-riwayat');
+  assert.match(await pc.locator('.angka-kartu:has-text("Total pendapatan")').innerText(), /Rp1\.070\.000/); // paket 500+200+200, tamu 15+15+50+40, minuman 50
+  await pc.click('li.klik'); await pc.locator('dialog h3').first().waitFor(); await foto(pc, 'g11-detail-hari'); await pc.click('dialog .dialog-kepala button');
+  await nav(pc, 'Kasir Minuman'); await foto(pc, 'g12-minuman-pc');
+  await nav(pc, 'Pengaturan Gym'); await foto(pc, 'g13-pengaturan');
+
+  console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
+  await br.close(); tutup(); console.log('e2e gym lulus');
+})().catch(async (e) => { console.error(e.message.split('\n')[0]); process.exit(1); });
