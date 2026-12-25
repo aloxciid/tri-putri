@@ -8,7 +8,7 @@ Tampilan di GitHub Pages (`docs/`), server di Google Apps Script (`apps-script/`
 | 1 | Login, 5 role, kelola akun, keamanan, arsip dan backup, mesin kompres foto | Selesai |
 | 2 | Toko: catatan harian, bayar supplier dengan foto nota, bon, galon/gas, tutup kasir, riwayat | Selesai |
 | 3 | Gym: tamu harian, member dan perpanjangan, bonus hari, belum bayar, kasir minuman, stok dan opname, riwayat | Selesai |
-| 4 | Homestay | Belum |
+| 4 | Homestay: papan kamar, kalender, reservasi tanpa bentrok, extend/pindah kamar, sewa motor, laundry, pembayaran, foto kamar, riwayat | Selesai |
 | 5 | Laporan gabungan | Belum |
 
 ## Cara pasang
@@ -59,6 +59,17 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - **Kasir minuman:** ketuk barang, keranjang, bayar tunai atau transfer/QRIS. Harga dikunci, stok berkurang otomatis. Opname sama dengan toko.
 - Staff bisa mengubah atau menghapus catatannya sendiri pada hari yang sama. Setelah itu hanya admin.
 - Riwayat, rekap bulanan, dan pengaturan paket/harga hanya untuk admin dan superadmin.
+
+## Homestay
+
+- **Papan kamar:** warna per keadaan: kosong, terisi, check-in hari ini, check-out hari ini/terlambat. Ketuk kamar untuk melihat foto, tamu, dan pesanan berikutnya.
+- **Reservasi:** tanggal bentrok ditolak dan kamar yang kosong langsung ditawarkan. Tanggal check-out boleh sama dengan check-in tamu berikutnya.
+- **Harga:** tamu langsung memakai harga kamar. Pesanan dari aplikasi booking boleh memakai harga lain. Admin boleh mengubah semua harga.
+- **Extend:** kalau kamar sudah dipesan orang lain, aplikasi menawarkan kamar kosong. Tamu bisa pindah kamar untuk malam tambahan, dan tagihannya tetap satu.
+- **Check-out lebih awal** otomatis mengurangi malam yang ditagih.
+- **Tagihan:** kamar + sewa motor + laundry + biaya lain, dikurangi pembayaran (bisa beberapa kali: DP, pelunasan).
+- **Foto kamar:** maksimal 5 per kamar, dikecilkan otomatis (target 40 KB), hanya admin yang bisa menambah atau menghapus.
+- Tamu baru diarsip setelah semua kamarnya check-out atau batal dan tagihannya lunas.
 
 ## Keamanan
 

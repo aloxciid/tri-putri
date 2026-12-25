@@ -3,11 +3,21 @@
   'use strict';
   var h = A.h, akar = document.getElementById('akar');
 
-  function layar(judul, ket, isi, ringkas) {
+  function sapaan() {
+    var j = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', hour12: false }));
+    return j < 11 ? 'Selamat pagi' : j < 15 ? 'Selamat siang' : j < 18 ? 'Selamat sore' : 'Selamat malam';
+  }
+
+  function layar(judul, ket, isi, ringkas, sapa) {
     A.ganti(akar, h('main.gerbang' + (ringkas ? '.ringkas' : ''),
       h('section.merek', h('img', { src: 'img/logo-512.png', alt: '', width: 150, height: 150 }), h('h1', 'Tri Putri'),
-        h('p', 'Toko Tri Putri'), h('p', 'The Central Gym'), h('p', 'Tri Putri Homestay')),
-      h('section.lembar', h('h2', judul), ket && h('p.redup', ket), isi)));
+        h('p.slogan', 'Satu aplikasi untuk tiga usaha'),
+        h('ul.unit-chip', [['toko', 'toko', 'Toko Tri Putri'], ['gym', 'gym', 'The Central Gym'], ['homestay', 'rumah', 'Tri Putri Homestay']].map(function (u) {
+          return h('li.' + u[0], A.ikon(u[1]), u[2]);
+        }))),
+      h('section.lembar', h('div.kartu-masuk',
+        sapa && h('p.sapa', sapaan()), h('h2', judul), ket && h('p.redup', ket), isi,
+        h('p.aman', A.ikon('gembok'), 'Koneksi terenkripsi. Data tersimpan di Google Drive milik Tri Putri.')))));
   }
   var isianUser = function () {
     return h('input', { name: 'username', required: true, maxlength: 24, autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' });
@@ -16,9 +26,9 @@
   A.layarMasuk = function () {
     var user = isianUser(), sandi = A.sandi({ autocomplete: 'current-password' });
     var kode = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7 });
-    var baris = A.kolom('Kode 6 angka dari aplikasi autentikator', kode);
+    var baris = A.kolomIkon('Kode 6 angka dari Google Authenticator', 'perisai', kode);
     baris.hidden = true;
-    layar('Masuk', null, [A.form([A.kolom('Username', user), A.kolom('Password', sandi), baris], 'Masuk', function () {
+    layar('Masuk ke akun Anda', 'Satu akun untuk Toko, Gym, dan Homestay.', [A.form([A.kolomIkon('Username', 'user', user), A.kolomIkon('Password', 'gembok', sandi), baris], 'Masuk', function () {
       return A.kunciSandi(sandi.input.value, user.value).then(function (k) {
         return A.api('masuk', { username: user.value, kunci: k, kode: kode.value, perangkat: A.perangkat() });
       }).then(function (r) {
@@ -27,7 +37,8 @@
         A.user = r.user;
         A.tampil();
       });
-    }), h('button.polos', { type: 'button', onclick: A.layarAktivasi }, 'Aktivasi akun baru')]);
+    }, 'lanjut'), h('p.pemisah', h('span', 'Baru dapat kode dari superadmin?')),
+      h('button.garis-tepi', { type: 'button', onclick: A.layarAktivasi }, A.ikon('tiket'), 'Aktivasi akun baru')], false, true);
   };
 
   A.isianSandiBaru = function () {
@@ -46,7 +57,7 @@
     var user = isianUser(), kode = h('input', { required: true, maxlength: 20, autocomplete: 'off', autocapitalize: 'characters' });
     var baru = A.isianSandiBaru();
     layar('Aktivasi akun', 'Pakai kode dari superadmin, lalu buat password Anda sendiri.', [
-      A.form([A.kolom('Username', user), A.kolom('Kode aktivasi', kode), baru.el], 'Aktifkan', function () {
+      A.form([A.kolomIkon('Username', 'user', user), A.kolomIkon('Kode aktivasi', 'tiket', kode), baru.el], 'Aktifkan', function () {
         return Promise.resolve().then(function () { return baru.ambil(user.value); }).then(function (k) {
           return A.api('aktivasi', { username: user.value, kode: kode.value, kunci: k });
         }).then(function () { A.layarMasuk(); A.pesan('Akun aktif. Silakan masuk.'); });

@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '1.3.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '1.4.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -59,12 +59,19 @@ var SKEMA = {
   Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat'],
   Gym_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
 
+  // Homestay. Satu tamu = satu grup; grup bisa punya beberapa reservasi (misalnya extend di kamar lain).
+  // status: pesan, menginap, selesai, batal. checkout = tanggal keluar (malam = checkout - checkin).
+  // arsip diisi tanggal saat grup selesai dan lunas; sebelum itu kosong sehingga tidak ikut diarsip.
+  Hs_Reservasi: ['id', 'grup', 'kamar', 'kamarNama', 'tamu', 'hp', 'asal', 'orang', 'sumber', 'checkin', 'checkout', 'harga', 'status',
+                 'catatan', 'riwayat', 'arsip', 'oleh', 'olehNama', 'dibuat', 'diubah'],
+  Hs_Tambahan: ['id', 'grup', 'tanggal', 'jenis', 'keterangan', 'jumlah', 'harga', 'total', 'arsip', 'oleh', 'olehNama', 'dibuat'],
+  Hs_Bayar: ['id', 'grup', 'tanggal', 'jumlah', 'metode', 'catatan', 'arsip', 'oleh', 'olehNama', 'dibuat'],
+
   Rekap_Bulanan: ['bulan', 'unit', 'kunci', 'nilai', 'diubah'],
   Arsip_Index: ['bulan', 'fileId', 'jumlah', 'sidik', 'dibuat']
 };
 
 // Tabel yang dipindah ke arsip tiap bulan -> kolom tanggalnya.
-// Tabel homestay ditambahkan di tahap berikutnya.
 var TABEL_BULANAN = {
   Log: { kolom: 'waktu' },
   // Transaksi toko yang belum ditutup kasir tidak ikut diarsip
@@ -74,7 +81,10 @@ var TABEL_BULANAN = {
   // Tamu yang belum bayar tetap di database utama sampai lunas
   Gym_Kunjungan: { kolom: 'tanggal', syarat: function (r) { return r.status === 'lunas'; } },
   Gym_Penjualan: { kolom: 'tanggal' },
-  Gym_Opname: { kolom: 'tanggal' }
+  Gym_Opname: { kolom: 'tanggal' },
+  Hs_Reservasi: { kolom: 'arsip' },
+  Hs_Tambahan: { kolom: 'arsip' },
+  Hs_Bayar: { kolom: 'arsip' }
 };
 
 // Dijalankan setelah satu bulan selesai diarsip: fn(bulan, ssArsip). Dipakai untuk menyimpan rekap.

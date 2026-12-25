@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var JENIS = {
-    kamar: { nama: 'Foto kamar', target: 40 * 1024, sisi: 1280 },
+    kamar: { nama: 'Foto kamar', target: 40 * 1024, sisi: 1280 }, // target 20-40 KB
     nota:  { nama: 'Nota / bukti TF', target: 80 * 1024, sisi: 1600 }
   };
 

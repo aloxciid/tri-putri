@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '1.3.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '1.4.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -42,6 +42,26 @@
     for (var i = 0; i < (baris === undefined ? 3 : baris); i++) k.push(h('div.kerangka-blok', h('span'), h('span'), h('span')));
     return h('div.memuat', { role: 'status' }, h('div.memuat-logo', h('img', { src: 'img/logo-192.png', alt: '' }), h('span.cincin')),
       h('span.sr', 'Memuat…'), k.length > 0 && h('div.kerangka', k));
+  };
+
+  // Ikon garis sederhana (dibuat lewat DOM, tanpa file luar)
+  var IKON = {
+    user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10',
+    gembok: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+    perisai: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+    tiket: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM10 7v10',
+    toko: 'M4 10h16l-1-5H5zM5 10v10h14V10M10 20v-5h4v5',
+    gym: 'M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12',
+    rumah: 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6'
+  };
+  A.ikon = function (nama) {
+    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'ikon');
+    p.setAttribute('d', IKON[nama]); s.appendChild(p);
+    return s;
+  };
+  A.kolomIkon = function (label, ikon, input, bantuan) {
+    return h('label.kolom', h('span', label), h('div.dengan-ikon', A.ikon(ikon), input), bantuan && h('small', bantuan));
   };
 
   A.kolom = function (label, input, bantuan) {
@@ -157,7 +177,7 @@
       if (j.ok) return j.data;
       if (j.kode === 'KONFIRMASI') return A.mintaSandi().then(function () { return A.api(aksi, data, reqId); });
       if (j.kode === 'SESI' && A.user) { A.simpanToken(''); A.user = null; A.mulai(); A.pesan(j.error, true); }
-      throw galat(j.error || 'Terjadi kesalahan.', j.kode);
+      var e = galat(j.error || 'Terjadi kesalahan.', j.kode); e.data = j.data; throw e;
     });
   };
 

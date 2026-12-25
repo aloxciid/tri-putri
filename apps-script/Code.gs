@@ -10,7 +10,7 @@
  *   besar  : boleh membawa foto
  */
 function rute_() {
-  var S = ['superadmin'], A = ['superadmin', 'admin'], T = ['superadmin', 'admin', 'stafftoko'], G = ['superadmin', 'admin', 'staffgym'];
+  var S = ['superadmin'], A = ['superadmin', 'admin'], T = ['superadmin', 'admin', 'stafftoko'], G = ['superadmin', 'admin', 'staffgym'], H = ['superadmin', 'admin', 'staffhomestay'];
   return {
     masuk:         { f: aksiMasuk_, tulis: true, saring: saringMasuk_ },
     aktivasi:      { f: aksiAktivasi_, tulis: true, saring: saringMasuk_ },
@@ -65,7 +65,22 @@ function rute_() {
     gymOpname:     { f: aksiGymOpname_, role: G, tulis: true },
     gymRiwayat:    { f: aksiGymRiwayat_, role: A },
     gymAtur:       { f: aksiGymAtur_, role: A },
-    gymSimpanAtur: { f: aksiGymSimpanAtur_, role: A, tulis: true }
+    gymSimpanAtur: { f: aksiGymSimpanAtur_, role: A, tulis: true },
+
+    hsPapan:       { f: aksiHsPapan_, role: H },
+    hsSimpan:      { f: aksiHsSimpan_, role: H, tulis: true },
+    hsCheckin:     { f: aksiHsCheckin_, role: H, tulis: true },
+    hsCheckout:    { f: aksiHsCheckout_, role: H, tulis: true },
+    hsBatal:       { f: aksiHsBatal_, role: H, tulis: true },
+    hsExtend:      { f: aksiHsExtend_, role: H, tulis: true },
+    hsTambahan:    { f: aksiHsTambahan_, role: H, tulis: true },
+    hsBayar:       { f: aksiHsBayar_, role: H, tulis: true },
+    hsHapusItem:   { f: aksiHsHapusItem_, role: H, tulis: true },
+    hsDetail:      { f: aksiHsDetail_, role: H },
+    hsRiwayat:     { f: aksiHsRiwayat_, role: A },
+    hsAtur:        { f: aksiHsAtur_, role: A },
+    hsSimpanAtur:  { f: aksiHsSimpanAtur_, role: A, tulis: true },
+    hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true }
   };
 }
 
@@ -118,7 +133,7 @@ function jalankan_(req, panjang) {
     }
     return hasil;
   } catch (err) {
-    if (err && err.aman) return { ok: false, error: err.message, kode: err.kode };
+    if (err && err.aman) return { ok: false, error: err.message, kode: err.kode, data: err.data };
     // Rincian kesalahan hanya masuk ke log pemilik script, tidak dikirim ke browser
     console.error(err && err.stack ? err.stack : err);
     return { ok: false, error: 'Terjadi kesalahan di server.', kode: 'SERVER' };

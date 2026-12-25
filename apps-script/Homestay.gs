@@ -1,0 +1,385 @@
+/**
+ * TRI PUTRI HOMESTAY
+ * Papan kamar, reservasi (tanggal bentrok ditolak), check-in/out, extend (bisa pindah kamar),
+ * tambahan (sewa motor, laundry), pembayaran, dan foto kamar.
+ *
+ * Satu tamu = satu "grup". Extend di kamar lain membuat reservasi baru di grup yang sama,
+ * jadi tagihannya tetap satu. Tagihan = jumlah (malam x harga) semua reservasi yang tidak batal + tambahan.
+ */
+
+var HS_BAWAAN = {
+  kamar: [],
+  tambahan: { motor: 0, laundry: 0 },
+  sumber: ['Langsung', 'Booking.com', 'Traveloka', 'Agoda', 'Airbnb', 'Lainnya']
+};
+var HS_TAMBAHAN = { motor: 'Sewa motor', laundry: 'Laundry', lain: 'Lainnya' };
+var HS_STATUS = { pesan: 'Dipesan', menginap: 'Menginap', selesai: 'Selesai', batal: 'Batal' };
+var MAKS_FOTO_KAMAR = 5;
+
+function aturHs_(k) { return ambilAtur_('homestay.' + k, HS_BAWAAN[k]); }
+
+function sesiHs_(sesi) {
+  if (ROLE[sesi.r].unit.indexOf('homestay') === -1) throw tolak_('Anda tidak punya akses ke homestay.', 'AKSES');
+}
+
+function malam_(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); }
+
+/** Kesalahan yang membawa data tambahan untuk layar (misalnya daftar kamar kosong). */
+function tolakData_(pesan, kode, data) { var e = tolak_(pesan, kode); e.data = data; return e; }
+
+// ---------- Ketersediaan kamar ----------
+
+function bentrok_(semua, kamar, checkin, checkout, kecuali) {
+  return semua.filter(function (r) {
+    return r.kamar === kamar && r.status !== 'batal' && r.id !== kecuali && r.checkin < checkout && checkin < r.checkout;
+  });
+}
+
+function kamarKosong_(semua, checkin, checkout, kecuali) {
+  return aturHs_('kamar').filter(function (k) { return k.aktif !== false && !bentrok_(semua, k.id, checkin, checkout, kecuali).length; })
+    .map(function (k) { return { id: k.id, nama: k.nama, tipe: k.tipe, harga: k.harga }; });
+}
+
+function pesanBentrok_(b) {
+  return 'Kamar sudah dipesan ' + b.map(function (r) { return r.tamu + ' (' + r.checkin + ' s.d. ' + r.checkout + ')'; }).join(', ') + '.';
+}
+
+// ---------- Tagihan grup ----------
+
+function infoGrup_(grup, res, tambah, bayar) {
+  var seg = res.filter(function (r) { return r.grup === grup; }), t = tambah.filter(function (x) { return x.grup === grup; });
+  var b = bayar.filter(function (x) { return x.grup === grup; });
+  var kamar = seg.filter(function (r) { return r.status !== 'batal'; }).reduce(function (a, r) { return a + malam_(r.checkin, r.checkout) * Number(r.harga); }, 0);
+  var tambahan = t.reduce(function (a, x) { return a + Number(x.total); }, 0), dibayar = b.reduce(function (a, x) { return a + Number(x.jumlah); }, 0);
+  return { seg: seg, tambah: t, bayar: b, kamar: kamar, tambahan: tambahan, tagihan: kamar + tambahan, dibayar: dibayar, sisa: kamar + tambahan - dibayar,
+    selesai: seg.length > 0 && seg.every(function (r) { return r.status === 'selesai' || r.status === 'batal'; }) };
+}
+
+/** Grup yang sudah selesai dan lunas diberi tanggal arsip; kalau dibuka lagi atau ada sisa, tanggalnya dikosongkan. */
+function perbaruiArsip_(grup) {
+  var res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar'), g = infoGrup_(grup, res, tambah, bayar);
+  var tanggal = g.selesai && g.sisa <= 0 ? (g.seg.filter(function (r) { return r.arsip; })[0] || {}).arsip || hariIni_() : '';
+  [['Hs_Reservasi', g.seg], ['Hs_Tambahan', g.tambah], ['Hs_Bayar', g.bayar]].forEach(function (x) {
+    x[1].forEach(function (r) { if (r.arsip !== tanggal) { r.arsip = tanggal; ubahBaris_(x[0], r); } });
+  });
+}
+
+function publikRes_(r) {
+  return { id: r.id, grup: r.grup, kamar: r.kamar, kamarNama: r.kamarNama, tamu: r.tamu, hp: r.hp, asal: r.asal, orang: Number(r.orang) || 1, sumber: r.sumber,
+    checkin: r.checkin, checkout: r.checkout, malam: malam_(r.checkin, r.checkout), harga: Number(r.harga), status: r.status, statusNama: HS_STATUS[r.status],
+    catatan: r.catatan, olehNama: r.olehNama, dibuat: r.dibuat };
+}
+
+// ---------- Papan kamar ----------
+
+function aksiHsPapan_(d, sesi) {
+  sesiHs_(sesi);
+  var hari = hariIni_(), res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar'), sisa = {};
+  res.forEach(function (r) { if (sisa[r.grup] === undefined) sisa[r.grup] = infoGrup_(r.grup, res, tambah, bayar).sisa; });
+  var akhir = geserHari_(hari, 45), awal = geserHari_(hari, -7);
+  return {
+    hariIni: hari, admin: adminRole_(sesi), sumber: aturHs_('sumber'), tarif: aturHs_('tambahan'), jenisTambahan: HS_TAMBAHAN,
+    kamar: aturHs_('kamar').filter(function (k) { return k.aktif !== false; }).map(function (k) { return { id: k.id, nama: k.nama, tipe: k.tipe, harga: k.harga, foto: k.foto || [] }; }),
+    reservasi: res.filter(function (r) { return r.status !== 'batal' && (r.status === 'menginap' || (r.checkout > awal && r.checkin < akhir)); })
+      .map(function (r) { var o = publikRes_(r); o.sisa = sisa[r.grup]; return o; })
+  };
+}
+
+// ---------- Reservasi ----------
+
+function cariRes_(id) {
+  var r = bacaTabel_('Hs_Reservasi').filter(function (x) { return x.id === String(id); })[0];
+  if (!r) throw tolak_('Reservasi tidak ditemukan.');
+  return r;
+}
+
+function catatRiwayat_(r, aksi, sesi) {
+  var a = []; try { a = JSON.parse(r.riwayat || '[]'); } catch (e) { a = []; }
+  a.push({ w: sekarangIso_(), a: aksi, o: sesi.n });
+  r.riwayat = JSON.stringify(a.slice(-30));
+}
+
+function aksiHsSimpan_(d, sesi) {
+  sesiHs_(sesi);
+  var hari = hariIni_(), lama = d.id ? cariRes_(d.id) : null, semua = bacaTabel_('Hs_Reservasi');
+  if (lama && (lama.status === 'selesai' || lama.status === 'batal')) throw tolak_('Reservasi yang sudah ' + HS_STATUS[lama.status].toLowerCase() + ' tidak bisa diubah.');
+  var kamar = aturHs_('kamar').filter(function (k) { return k.id === String(d.kamar); })[0];
+  if (!kamar || kamar.aktif === false) throw tolak_('Pilih kamar.');
+  var checkin = cekTanggal_(d.checkin, 'Tanggal check-in'), checkout = cekTanggal_(d.checkout, 'Tanggal check-out');
+  if (checkout <= checkin) throw tolak_('Tanggal check-out harus setelah check-in.');
+  if (malam_(checkin, checkout) > 120) throw tolak_('Paling lama 120 malam dalam satu reservasi.');
+  if (lama && lama.status === 'menginap' && (kamar.id !== lama.kamar || checkin !== lama.checkin)) {
+    throw tolak_('Tamu sudah menginap: kamar dan tanggal check-in tidak bisa diubah. Pakai Extend untuk menambah malam atau pindah kamar.');
+  }
+  if (!lama && !adminRole_(sesi) && checkin < geserHari_(hari, -1)) throw tolak_('Tanggal check-in paling lama kemarin. Untuk tanggal lebih lama, minta admin.');
+  var sumber = cekPilihan_(d.sumber || 'Langsung', aturHs_('sumber'), 'Sumber pemesanan');
+  var harga = Number(kamar.harga);
+  if (d.harga !== undefined && d.harga !== '' && Number(d.harga) !== harga) {
+    if (!adminRole_(sesi) && sumber === aturHs_('sumber')[0]) throw tolak_('Harga tamu langsung mengikuti harga kamar. Untuk harga lain, minta admin.');
+    harga = cekUang_(d.harga, 'Harga per malam');
+  } else if (lama && lama.kamar === kamar.id) harga = Number(lama.harga);
+  if (!harga) throw tolak_('Harga kamar ' + kamar.nama + ' belum diatur. Minta admin mengisinya di Pengaturan Homestay.');
+  var b = bentrok_(semua, kamar.id, checkin, checkout, lama ? lama.id : '');
+  if (b.length) throw tolakData_(pesanBentrok_(b), 'BENTROK', { kosong: kamarKosong_(semua, checkin, checkout, lama ? lama.id : '') });
+
+  var r = lama || { id: 'R' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: 'G' + acakHex_().slice(0, 12), status: 'pesan', riwayat: '', arsip: '',
+    oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_(), diubah: '' };
+  var sebelum = lama ? [lama.kamarNama, lama.checkin, lama.checkout, lama.harga].join(' ') : '';
+  r.kamar = kamar.id; r.kamarNama = kamar.nama; r.checkin = checkin; r.checkout = checkout; r.harga = String(harga); r.sumber = sumber;
+  r.tamu = cekTeks_(d.tamu, 'Nama tamu', 60, true); r.hp = cekTeks_(d.hp, 'Nomor HP', 25); r.asal = cekTeks_(d.asal, 'Asal / negara', 40);
+  r.orang = String(Math.min(20, Math.max(1, Math.floor(Number(d.orang) || 1)))); r.catatan = cekTeks_(d.catatan, 'Catatan', 200);
+  if (r.hp && !/^[0-9+ ()-]{6,25}$/.test(r.hp)) throw tolak_('Nomor HP tidak valid.');
+  if (!lama && d.langsungMasuk) {
+    if (checkin > hari) throw tolak_('Tanggal check-in belum tiba, jadi tamu belum bisa langsung masuk.');
+    r.status = 'menginap';
+  }
+  if (lama) { r.diubah = sekarangIso_(); catatRiwayat_(r, 'Diubah dari ' + sebelum, sesi); } else catatRiwayat_(r, r.status === 'menginap' ? 'Dipesan dan langsung check-in' : 'Dipesan', sesi);
+  if (lama) ubahBaris_('Hs_Reservasi', r); else tambahBaris_('Hs_Reservasi', [r]);
+  catat_(sesi, lama ? 'HS_UBAH' : 'HS_PESAN', r.tamu + ', ' + r.kamarNama + ' ' + checkin + ' s.d. ' + checkout + ' @' + rp_(harga) + (lama ? ' (sebelumnya ' + sebelum + ')' : ''));
+  return { id: r.id, grup: r.grup };
+}
+
+function aksiHsCheckin_(d, sesi) {
+  sesiHs_(sesi);
+  var r = cariRes_(d.id), hari = hariIni_();
+  if (r.status !== 'pesan') throw tolak_('Hanya reservasi berstatus dipesan yang bisa check-in.');
+  if (r.checkin > hari) throw tolak_('Tanggal check-in ' + r.checkin + ' belum tiba. Ubah tanggalnya dulu kalau tamu datang lebih awal.');
+  r.status = 'menginap'; r.diubah = sekarangIso_(); catatRiwayat_(r, 'Check-in', sesi);
+  ubahBaris_('Hs_Reservasi', r);
+  catat_(sesi, 'HS_CHECKIN', r.tamu + ', ' + r.kamarNama);
+  return {};
+}
+
+function aksiHsCheckout_(d, sesi) {
+  sesiHs_(sesi);
+  var r = cariRes_(d.id), hari = hariIni_(), ket = 'Check-out';
+  if (r.status !== 'menginap') throw tolak_('Hanya tamu yang sedang menginap yang bisa check-out.');
+  if (hari < r.checkout) {
+    var baru = hari > r.checkin ? hari : geserHari_(r.checkin, 1);
+    ket = 'Check-out lebih awal (rencana ' + r.checkout + ')';
+    r.checkout = baru;
+  }
+  r.status = 'selesai'; r.diubah = sekarangIso_(); catatRiwayat_(r, ket, sesi);
+  ubahBaris_('Hs_Reservasi', r);
+  perbaruiArsip_(r.grup);
+  catat_(sesi, 'HS_CHECKOUT', r.tamu + ', ' + r.kamarNama + '. ' + ket);
+  return {};
+}
+
+function aksiHsBatal_(d, sesi) {
+  sesiHs_(sesi);
+  var r = cariRes_(d.id), alasan = cekTeks_(d.alasan, 'Alasan', 200, true);
+  if (r.status === 'menginap' && !adminRole_(sesi)) throw tolak_('Tamu sudah menginap. Hanya admin yang bisa membatalkan.', 'AKSES');
+  if (r.status !== 'pesan' && r.status !== 'menginap') throw tolak_('Reservasi ini tidak bisa dibatalkan.');
+  r.status = 'batal'; r.diubah = sekarangIso_(); catatRiwayat_(r, 'Dibatalkan: ' + alasan, sesi);
+  ubahBaris_('Hs_Reservasi', r);
+  perbaruiArsip_(r.grup);
+  catat_(sesi, 'HS_BATAL', r.tamu + ', ' + r.kamarNama + ' ' + r.checkin + '. Alasan: ' + alasan);
+  return {};
+}
+
+/** Tambah malam. Kalau kamarnya sudah dipesan orang lain, kirim daftar kamar kosong; tamu bisa pindah untuk malam tambahan. */
+function aksiHsExtend_(d, sesi) {
+  sesiHs_(sesi);
+  var r = cariRes_(d.id), semua = bacaTabel_('Hs_Reservasi'), malam = cekUang_(d.malam, 'Jumlah malam');
+  if (r.status !== 'menginap' && r.status !== 'pesan') throw tolak_('Reservasi ini tidak bisa di-extend.');
+  if (malam > 60) throw tolak_('Paling banyak 60 malam sekali extend.');
+  var lanjut = semua.filter(function (x) { return x.grup === r.grup && x.status !== 'batal' && x.checkin >= r.checkout; });
+  if (lanjut.length) throw tolak_('Tamu ini sudah punya reservasi lanjutan mulai ' + lanjut[0].checkin + '. Extend dari reservasi yang terakhir.');
+  var dari = r.checkout, sampai = geserHari_(r.checkout, malam);
+  if (!d.pindahKe) {
+    var b = bentrok_(semua, r.kamar, dari, sampai, r.id);
+    if (b.length) throw tolakData_(pesanBentrok_(b) + ' Pilih kamar lain untuk malam tambahan.', 'BENTROK', { kosong: kamarKosong_(semua, dari, sampai, ''), dari: dari, sampai: sampai });
+    r.checkout = sampai; r.diubah = sekarangIso_(); catatRiwayat_(r, 'Extend ' + malam + ' malam (' + dari + ' > ' + sampai + ')', sesi);
+    ubahBaris_('Hs_Reservasi', r);
+    perbaruiArsip_(r.grup);
+    catat_(sesi, 'HS_EXTEND', r.tamu + ', ' + r.kamarNama + ' +' + malam + ' malam s.d. ' + sampai);
+    return { checkout: sampai };
+  }
+  var k = aturHs_('kamar').filter(function (x) { return x.id === String(d.pindahKe) && x.aktif !== false; })[0];
+  if (!k) throw tolak_('Kamar tujuan tidak ada.');
+  if (bentrok_(semua, k.id, dari, sampai, '').length) throw tolak_('Kamar ' + k.nama + ' juga sudah terisi. Muat ulang lalu pilih lagi.');
+  var baru = { id: 'R' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: r.grup, kamar: k.id, kamarNama: k.nama, tamu: r.tamu, hp: r.hp, asal: r.asal,
+    orang: r.orang, sumber: r.sumber, checkin: dari, checkout: sampai, harga: r.harga, status: 'pesan', catatan: 'Lanjutan dari ' + r.kamarNama, riwayat: '', arsip: '',
+    oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_(), diubah: '' };
+  catatRiwayat_(baru, 'Extend ' + malam + ' malam, pindah dari ' + r.kamarNama, sesi);
+  catatRiwayat_(r, 'Extend ' + malam + ' malam di ' + k.nama, sesi);
+  ubahBaris_('Hs_Reservasi', r);
+  tambahBaris_('Hs_Reservasi', [baru]);
+  perbaruiArsip_(r.grup);
+  catat_(sesi, 'HS_EXTEND', r.tamu + ' +' + malam + ' malam, pindah ' + r.kamarNama + ' > ' + k.nama + ' (' + dari + ' s.d. ' + sampai + ')');
+  return { checkout: sampai, pindah: k.nama };
+}
+
+// ---------- Tambahan dan pembayaran ----------
+
+function grupAda_(grup) {
+  var seg = bacaTabel_('Hs_Reservasi').filter(function (r) { return r.grup === String(grup); });
+  if (!seg.length) throw tolak_('Tamu tidak ditemukan.');
+  return seg;
+}
+
+function aksiHsTambahan_(d, sesi) {
+  sesiHs_(sesi);
+  var seg = grupAda_(d.grup), jenis = cekPilihan_(d.jenis, Object.keys(HS_TAMBAHAN), 'Jenis tambahan');
+  var jumlah = cekUang_(d.jumlah, 'Jumlah'), harga = cekUang_(d.harga, 'Harga');
+  if (jumlah > 365) throw tolak_('Jumlah terlalu banyak.');
+  var t = { id: 'A' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: seg[0].grup, tanggal: hariIni_(), jenis: jenis,
+    keterangan: cekTeks_(d.keterangan, 'Keterangan', 80, jenis === 'lain'), jumlah: String(jumlah), harga: String(harga), total: String(jumlah * harga), arsip: '',
+    oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() };
+  tambahBaris_('Hs_Tambahan', [t]);
+  perbaruiArsip_(t.grup);
+  catat_(sesi, 'HS_TAMBAHAN', seg[0].tamu + ': ' + HS_TAMBAHAN[jenis] + (t.keterangan ? ' ' + t.keterangan : '') + ' ' + jumlah + ' x ' + rp_(harga));
+  return {};
+}
+
+function aksiHsBayar_(d, sesi) {
+  sesiHs_(sesi);
+  var seg = grupAda_(d.grup), jumlah = cekUang_(d.jumlah, 'Jumlah dibayar');
+  var b = { id: 'B' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: seg[0].grup, tanggal: hariIni_(), jumlah: String(jumlah),
+    metode: cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), catatan: cekTeks_(d.catatan, 'Catatan', 120), arsip: '',
+    oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() };
+  tambahBaris_('Hs_Bayar', [b]);
+  perbaruiArsip_(b.grup);
+  catat_(sesi, 'HS_BAYAR', seg[0].tamu + ' ' + rp_(jumlah) + (b.metode === 'tf' ? ' (transfer)' : ' (tunai)'));
+  return {};
+}
+
+function aksiHsHapusItem_(d, sesi) {
+  sesiHs_(sesi);
+  var tabel = d.jenis === 'bayar' ? 'Hs_Bayar' : d.jenis === 'tambahan' ? 'Hs_Tambahan' : '';
+  if (!tabel) throw tolak_('Jenis tidak valid.');
+  var x = bacaTabel_(tabel).filter(function (r) { return r.id === String(d.id); })[0];
+  if (!x) throw tolak_('Catatan tidak ditemukan.');
+  if (!adminRole_(sesi) && (x.oleh !== sesi.u || x.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
+  hapusBaris_(tabel, [x._row]);
+  perbaruiArsip_(x.grup);
+  catat_(sesi, 'HS_HAPUS_' + (tabel === 'Hs_Bayar' ? 'BAYAR' : 'TAMBAHAN'), rp_(Number(x.jumlah && tabel === 'Hs_Bayar' ? x.jumlah : x.total)) + ', dicatat ' + x.olehNama + ' ' + x.tanggal);
+  return {};
+}
+
+function aksiHsDetail_(d, sesi) {
+  sesiHs_(sesi);
+  var hari = hariIni_(), g = infoGrup_(String(d.grup), bacaTabel_('Hs_Reservasi'), bacaTabel_('Hs_Tambahan'), bacaTabel_('Hs_Bayar'));
+  if (!g.seg.length) throw tolak_('Tamu tidak ditemukan. Mungkin sudah diarsip.');
+  var boleh = function (x) { return adminRole_(sesi) || (x.oleh === sesi.u && x.tanggal === hari); };
+  return {
+    hariIni: hari, admin: adminRole_(sesi), tarif: aturHs_('tambahan'), jenisTambahan: HS_TAMBAHAN,
+    reservasi: g.seg.map(function (r) { var o = publikRes_(r); try { o.riwayat = JSON.parse(r.riwayat || '[]'); } catch (e) { o.riwayat = []; } return o; }),
+    tambahan: g.tambah.map(function (x) { return { id: x.id, tanggal: x.tanggal, jenis: x.jenis, jenisNama: HS_TAMBAHAN[x.jenis], keterangan: x.keterangan,
+      jumlah: Number(x.jumlah), harga: Number(x.harga), total: Number(x.total), olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
+    bayar: g.bayar.map(function (x) { return { id: x.id, tanggal: x.tanggal, jumlah: Number(x.jumlah), metode: x.metode, catatan: x.catatan, olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
+    kamar: g.kamar, tambahanTotal: g.tambahan, tagihan: g.tagihan, dibayar: g.dibayar, sisa: g.sisa, selesai: g.selesai
+  };
+}
+
+// ---------- Riwayat (admin) ----------
+
+function geserBulan_(b, n) { var y = Number(b.slice(0, 4)), m = Number(b.slice(5, 7)) - 1 + n; return (y + Math.floor(m / 12)) + '-' + ('0' + (((m % 12) + 12) % 12 + 1)).slice(-2); }
+
+/** Data satu bulan: database utama + arsip bulan itu dan bulan berikutnya (tamu yang selesai bulan depan ikut arsip bulan depan). */
+function dataHsBulan_(bulan) {
+  var o = { res: bacaTabel_('Hs_Reservasi'), tambah: bacaTabel_('Hs_Tambahan'), bayar: bacaTabel_('Hs_Bayar'), arsip: false };
+  bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan || r.bulan === geserBulan_(bulan, 1); }).forEach(function (idx) {
+    var ss = bukaSS_(idx.fileId);
+    if (idx.bulan === bulan) o.arsip = true;
+    if (!ss.getSheetByName('Hs_Reservasi')) return;
+    o.res = o.res.concat(bacaTabel_('Hs_Reservasi', ss)); o.tambah = o.tambah.concat(bacaTabel_('Hs_Tambahan', ss)); o.bayar = o.bayar.concat(bacaTabel_('Hs_Bayar', ss));
+  });
+  // Saat pengarsipan berjalan, baris sempat ada di database utama dan di arsip sekaligus
+  var unik = function (a) { var ada = {}; return a.filter(function (r) { if (ada[r.id]) return false; ada[r.id] = true; return true; }); };
+  o.res = unik(o.res); o.tambah = unik(o.tambah); o.bayar = unik(o.bayar);
+  return o;
+}
+
+function rekapHs_(bulan, data) {
+  var awal = bulan + '-01', akhir = geserHari_(geserBulan_(bulan, 1) + '-01', 0), hariBulan = malam_(awal, akhir);
+  var a = { malam: 0, tamu: 0, uangTunai: 0, uangTf: 0, motor: 0, laundry: 0, lain: 0, kamarAktif: aturHs_('kamar').filter(function (k) { return k.aktif !== false; }).length };
+  var grupMasuk = {};
+  data.res.forEach(function (r) {
+    if (r.status === 'batal') return;
+    var mulai = r.checkin > awal ? r.checkin : awal, selesai = r.checkout < akhir ? r.checkout : akhir;
+    if (selesai > mulai) a.malam += malam_(mulai, selesai);
+    if (r.checkin.slice(0, 7) === bulan && !grupMasuk[r.grup]) { grupMasuk[r.grup] = true; a.tamu++; a['sumber_' + r.sumber] = (a['sumber_' + r.sumber] || 0) + 1; }
+  });
+  data.bayar.forEach(function (b) { if (b.tanggal.slice(0, 7) === bulan) { if (b.metode === 'tf') a.uangTf += Number(b.jumlah); else a.uangTunai += Number(b.jumlah); } });
+  data.tambah.forEach(function (t) { if (t.tanggal.slice(0, 7) === bulan) a[t.jenis] = (a[t.jenis] || 0) + Number(t.total); });
+  a.uang = a.uangTunai + a.uangTf;
+  a.okupansi = a.kamarAktif ? Math.round(a.malam / (a.kamarAktif * hariBulan) * 1000) / 10 : 0;
+  return a;
+}
+
+SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'homestay', rekapHs_(bulan, dataHsBulan_(bulan))); });
+
+function aksiHsRiwayat_(d, sesi) {
+  var bulan = String(d.bulan || bulanIni_());
+  if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
+  var data = dataHsBulan_(bulan), awal = bulan + '-01', akhir = geserBulan_(bulan, 1) + '-01', grup = {};
+  data.res.forEach(function (r) { if (r.checkin < akhir && r.checkout > awal) grup[r.grup] = true; });
+  return {
+    bulan: bulan, arsip: data.arsip, rekap: rekapHs_(bulan, data), sumber: aturHs_('sumber'),
+    tamu: Object.keys(grup).map(function (g) {
+      var i = infoGrup_(g, data.res, data.tambah, data.bayar), seg = i.seg.slice().sort(function (a, b) { return a.checkin < b.checkin ? -1 : 1; });
+      var hidup = seg.filter(function (r) { return r.status !== 'batal'; });
+      return { grup: g, tamu: seg[0].tamu, sumber: seg[0].sumber, kamar: hidup.map(function (r) { return r.kamarNama; }).join(' > ') || seg[0].kamarNama,
+        checkin: (hidup[0] || seg[0]).checkin, checkout: (hidup[hidup.length - 1] || seg[0]).checkout, batal: !hidup.length,
+        status: hidup.some(function (r) { return r.status === 'menginap'; }) ? 'menginap' : hidup.some(function (r) { return r.status === 'pesan'; }) ? 'pesan' : hidup.length ? 'selesai' : 'batal',
+        tagihan: i.tagihan, dibayar: i.dibayar, sisa: i.sisa };
+    }).sort(function (a, b) { return a.checkin < b.checkin ? 1 : -1; })
+  };
+}
+
+// ---------- Pengaturan dan foto kamar (admin) ----------
+
+function aksiHsAtur_() { return { kamar: aturHs_('kamar'), tarif: aturHs_('tambahan'), sumber: aturHs_('sumber') }; }
+
+function aksiHsSimpanAtur_(d, sesi) {
+  var ubah = [];
+  if (d.kamar) {
+    if (!Array.isArray(d.kamar) || d.kamar.length > 80) throw tolak_('Daftar kamar tidak valid.');
+    var lama = aturHs_('kamar'), nama = {}, semua = bacaTabel_('Hs_Reservasi');
+    var baru = d.kamar.map(function (k) {
+      var n = cekTeks_(k.nama, 'Nama kamar', 30, true), ada = lama.filter(function (x) { return x.id === k.id; })[0];
+      if (nama[n.toLowerCase()]) throw tolak_('Nama kamar ' + n + ' dobel.');
+      nama[n.toLowerCase()] = true;
+      var o = { id: ada ? ada.id : 'k' + acakHex_().slice(0, 8), nama: n, tipe: cekTeks_(k.tipe, 'Tipe kamar ' + n, 30), harga: cekUang_(k.harga, 'Harga ' + n),
+        aktif: k.aktif !== false, foto: ada ? ada.foto || [] : [] };
+      if (!ada) ubah.push('kamar baru ' + n);
+      else if (ada.nama !== o.nama || Number(ada.harga) !== o.harga || ada.tipe !== o.tipe || (ada.aktif !== false) !== o.aktif) ubah.push('kamar ' + n);
+      return o;
+    });
+    lama.forEach(function (k) {
+      var dipakai = semua.some(function (r) { return r.kamar === k.id && (r.status === 'pesan' || r.status === 'menginap'); });
+      var nonaktif = baru.filter(function (x) { return x.id === k.id; })[0];
+      if (dipakai && (!nonaktif || !nonaktif.aktif)) throw tolak_('Kamar ' + k.nama + ' masih punya tamu atau pesanan. Selesaikan dulu sebelum menghapus atau menonaktifkan.');
+      if (!nonaktif) ubah.push('kamar dihapus ' + k.nama);
+    });
+    setAtur_('homestay.kamar', baru);
+  }
+  if (d.tarif) {
+    setAtur_('homestay.tambahan', { motor: cekUang_(d.tarif.motor || 0, 'Tarif sewa motor', true), laundry: cekUang_(d.tarif.laundry || 0, 'Tarif laundry', true) });
+    ubah.push('tarif tambahan');
+  }
+  if (d.sumber) { setAtur_('homestay.sumber', cekDaftar_(d.sumber, 'sumber')); ubah.push('daftar sumber'); }
+  catat_(sesi, 'HS_PENGATURAN', ubah.join(', ').slice(0, 300) || 'tanpa perubahan');
+  return {};
+}
+
+function aksiHsFoto_(d, sesi) {
+  var daftar = aturHs_('kamar'), k = daftar.filter(function (x) { return x.id === String(d.kamar); })[0];
+  if (!k) throw tolak_('Kamar tidak ditemukan.');
+  k.foto = k.foto || [];
+  if (d.hapus) {
+    if (k.foto.indexOf(String(d.hapus)) === -1) throw tolak_('Foto tidak ditemukan.');
+    k.foto = k.foto.filter(function (f) { return f !== String(d.hapus); });
+    var f = bacaTabel_('Foto').filter(function (x) { return x.id === String(d.hapus); })[0];
+    if (f) { try { DriveApp.getFileById(f.fileId).setTrashed(true); } catch (e) { console.error(e); } }
+    catat_(sesi, 'HS_HAPUS_FOTO', k.nama);
+  } else {
+    if (k.foto.length >= MAKS_FOTO_KAMAR) throw tolak_('Paling banyak ' + MAKS_FOTO_KAMAR + ' foto per kamar. Hapus satu dulu.');
+    k.foto.push(simpanFoto_(d.foto, 'homestay', 'kamar', sesi));
+    catat_(sesi, 'HS_TAMBAH_FOTO', k.nama);
+  }
+  setAtur_('homestay.kamar', daftar);
+  return { foto: k.foto };
+}

@@ -1,0 +1,117 @@
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const { mulai } = require('./server');
+const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
+
+(async () => {
+  const { m, tutup } = await mulai(8094), URL_ = 'http://localhost:8094/', { api, kunci, totp } = m;
+  const ok = (r) => { assert.ok(r.ok, JSON.stringify(r)); return r.data; };
+  const b = m.aktivasiLog(), KB = kunci('Melati7Gunung', b.user);
+  ok(api('aktivasi', { username: b.user, kode: b.kode, kunci: KB }));
+  const sa = ok(api('masuk', { username: b.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa));
+  ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
+  for (const [u, nama, role, sandi] of [['sari.hs', 'Sari', 'staffhomestay', 'Kerang8Pantai'], ['budi.admin', 'Budi', 'admin', 'Pohon9Kelapa']]) {
+    const r = ok(api('buatAkun', { username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
+  }
+
+  const br = await chromium.launch(), galat = [];
+  const buat = async (o) => {
+    const c = await br.newContext(o), p = await c.newPage();
+    p.on('console', (x) => { if (x.type() === 'error') galat.push(x.text()); }); p.on('pageerror', (e) => galat.push(e.message));
+    p.setDefaultTimeout(10000); await p.goto(URL_); return p;
+  };
+  const siap = (p) => p.waitForFunction(() => !/Memuat…/.test(document.getElementById('isi').textContent));
+  const nav = async (p, nama) => {
+    if (await p.locator('header .menu').isVisible()) await p.click('header .menu');
+    await p.waitForTimeout(250);
+    const x = p.locator(`nav button[data-ke]:text-is("${nama}")`);
+    if (!(await x.isVisible())) await p.locator('nav .grup').filter({ has: p.locator(`button[data-ke]:text-is("${nama}")`) }).locator('.grup-kepala').click();
+    await x.click(); await siap(p);
+  };
+  const foto = async (p, n) => {
+    await p.waitForTimeout(250);
+    const lebar = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(lebar <= 0, n + ' melebar ' + lebar);
+    await p.screenshot({ path: path.join(OUT, n + '.png') });
+  };
+  const masuk = async (p, u, s) => { await p.fill('[name=username]', u); await p.locator('.sandi input').fill(s); await p.click('button:text-is("Masuk")'); };
+
+  // ---------- Admin di laptop: buat kamar dan foto ----------
+  const pc = await buat({ viewport: { width: 1366, height: 860 } });
+  await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('text=Halo, Budi');
+  await nav(pc, 'Papan Kamar'); await pc.waitForSelector('text=Belum ada kamar');
+  await nav(pc, 'Pengaturan Homestay');
+  await pc.getByLabel('Nomor awal').fill('101'); await pc.getByLabel('Nomor akhir').fill('112'); await pc.click('button:text-is("Tambahkan")');
+  assert.strictEqual(await pc.locator('.kamar-baris').count(), 12);
+  await pc.locator('.kamar-baris').nth(11).getByLabel('Tipe kamar').fill('Family'); await pc.locator('.kamar-baris').nth(11).getByLabel('Harga per malam').fill('450000');
+  await pc.click('button:text-is("Simpan kamar")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
+  await pc.getByLabel('Sewa motor per hari').fill('75000'); await pc.getByLabel('Laundry per kg').fill('15000'); await pc.click('button:text-is("Simpan tarif")'); await siap(pc);
+  // foto kamar 101
+  const gambar = Buffer.from(await pc.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 2400; c.height = 1800; const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 2400, 1800); g.addColorStop(0, '#d9c7a3'); g.addColorStop(1, '#6b5a3e'); x.fillStyle = g; x.fillRect(0, 0, 2400, 1800);
+    x.fillStyle = '#fff'; x.fillRect(300, 800, 1200, 500); x.fillStyle = '#8a6a3a'; x.fillRect(300, 1300, 1200, 80); x.fillStyle = '#e8eef5'; x.fillRect(1700, 300, 500, 700);
+    const b = await new Promise((k) => c.toBlob(k, 'image/jpeg', .92)); return Array.from(new Uint8Array(await b.arrayBuffer()));
+  }));
+  await pc.locator('.kamar-baris').first().locator('button:has-text("Foto")').click();
+  await pc.locator('dialog input[type=file]').setInputFiles({ name: 'kamar.jpg', mimeType: 'image/jpeg', buffer: gambar });
+  await pc.locator('dialog .pratinjau img').waitFor({ timeout: 60000 });
+  const ket = await pc.locator('dialog .pratinjau p').innerText(); console.log('Foto kamar: ' + ket); assert.ok(Number(/menjadi (\d+) KB/.exec(ket)[1]) <= 40);
+  await pc.click('dialog button:text-is("Simpan foto")'); await pc.waitForSelector('text=1 dari 5 foto'); await foto(pc, 'h1-foto-kamar');
+  await pc.click('dialog .dialog-kepala button'); await siap(pc); await foto(pc, 'h2-pengaturan');
+
+  // ---------- Staff homestay di HP ----------
+  const hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await masuk(hp, 'sari.hs', 'Kerang8Pantai'); await hp.waitForSelector('h1:text-is("Papan Kamar")'); await siap(hp);
+  const hari = await hp.evaluate(() => A.api('hsPapan').then((d) => d.hariIni));
+  const geser = (t, n) => new Date(Date.parse(t + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  // Reservasi 1: Anna langsung check-in 3 malam di 101
+  await hp.click('button:text-is("Reservasi baru")'); const d = hp.locator('dialog');
+  await d.locator('label.kolom:has(> span:text-is("Kamar")) select').selectOption({ label: '101 · Rp250.000' }); await d.getByLabel('Check-out').fill(geser(hari, 3)); await d.getByLabel('Check-out').dispatchEvent('change');
+  await d.getByLabel('Nama tamu').fill('Anna Schmidt'); await d.getByLabel('Nomor HP / WA').fill('+49 151 2345'); await d.getByLabel('Asal / negara (boleh kosong)').fill('Jerman');
+  await d.getByText('Tamu sudah datang (langsung check-in)').click();
+  assert.match(await d.locator('.kotak-hasil').innerText(), /3 malam × Rp250\.000/); await foto(hp, 'h3-reservasi');
+  await d.locator('button:text-is("Simpan")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
+  // Reservasi 2: Budi di 101 mulai hari ke-3 (setelah Anna)
+  ok(api('hsSimpan', { kamar: (await hp.evaluate(() => A.api('hsPapan').then((x) => x.kamar[0].id))), tamu: 'Budi Santoso', checkin: geser(hari, 3), checkout: geser(hari, 5) }, ok(api('masuk', { username: 'sari.hs', kunci: kunci('Kerang8Pantai', 'sari.hs') })).token));
+  // Reservasi bentrok lewat layar: tawarkan kamar kosong
+  await hp.click('button:text-is("Reservasi baru")');
+  await d.locator('label.kolom:has(> span:text-is("Kamar")) select').selectOption({ label: '101 · Rp250.000' }); await d.getByLabel('Nama tamu').fill('Chen');
+  await d.locator('button:text-is("Simpan")').click(); await d.locator('.saran').waitFor();
+  await d.locator('.pilih-kamar button:has-text("102")').click(); await d.locator('button:text-is("Simpan")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
+  await hp.reload(); await siap(hp); await foto(hp, 'h4-papan');
+
+  // Buka kamar 101 -> tamu -> extend (bentrok dengan Budi) -> pindah kamar
+  await hp.click('.kamar:has-text("101")'); await hp.locator('dialog .galeri img').waitFor(); await foto(hp, 'h5-kamar');
+  await hp.click('dialog button:text-is("Buka tamu")'); await hp.locator('dialog .hasil-kas').waitFor();
+  await hp.click('dialog button:text-is("Extend")'); const ex = hp.locator('dialog').last();
+  await ex.getByLabel('Tambah berapa malam?').fill('2'); await ex.locator('button:text-is("Extend")').click();
+  await ex.locator('.saran').waitFor(); await foto(hp, 'h6-extend-bentrok');
+  await ex.locator('.pilih-kamar button').first().click(); await hp.waitForSelector('text=pindah ke kamar');
+  // Tambah biaya motor dan bayar sebagian
+  const det = hp.locator('dialog').first();
+  await det.locator('button:text-is("Tambah biaya")').click(); const tb = hp.locator('dialog').last();
+  assert.strictEqual(await tb.getByLabel('Harga satuan').inputValue(), '75.000'); await tb.getByLabel('Berapa hari').fill('2');
+  await tb.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Biaya ditambahkan.');
+  await det.locator('.hasil-kas').waitFor();
+  assert.match(await det.locator('.hasil-kas').innerText(), /SISA Rp1\.400\.000/); // 3+2 malam x 250.000 + 150.000
+  await det.locator('button:text-is("Terima pembayaran")').click(); const by = hp.locator('dialog').last();
+  await by.getByLabel('Jumlah diterima').fill('1000000'); await by.locator('.segmen label:has-text("Transfer")').click();
+  await by.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pembayaran dicatat.');
+  await hp.waitForFunction(() => /SISA Rp400\.000/.test(document.querySelector('dialog .hasil-kas') ? document.querySelector('dialog .hasil-kas').textContent : ''));
+  await det.locator('.hasil-kas').scrollIntoViewIfNeeded(); await foto(hp, 'h7-tagihan');
+  await det.locator('.dialog-kepala button').click(); await siap(hp);
+
+  await nav(hp, 'Kalender Kamar'); await hp.locator('table.kalender').waitFor(); await foto(hp, 'h8-kalender');
+  await nav(hp, 'Tamu'); await foto(hp, 'h9-tamu');
+  await hp.click('header .menu'); await foto(hp, 'h10-menu');
+
+  // ---------- Admin: kalender dan riwayat di laptop ----------
+  await nav(pc, 'Kalender Kamar'); await pc.locator('table.kalender').waitFor(); await foto(pc, 'h11-kalender-pc');
+  await nav(pc, 'Riwayat Homestay'); await pc.waitForSelector('.angka-grid'); await foto(pc, 'h12-riwayat');
+  assert.match(await pc.locator('.angka-kartu:has-text("Uang diterima")').innerText(), /Rp1\.000\.000/);
+  await nav(pc, 'Papan Kamar'); await foto(pc, 'h13-papan-pc');
+
+  console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
+  await br.close(); tutup(); console.log('e2e homestay lulus');
+})().catch((e) => { console.error(e.message.split('\n').slice(0, 3).join('\n')); process.exit(1); });

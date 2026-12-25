@@ -24,7 +24,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const aktivasi = async (p, user, kode, sandi) => {
     await p.click('text=Aktivasi akun baru'); await p.fill('[name=username]', user); await p.getByLabel('Kode aktivasi').fill(kode);
     const s = p.locator('.sandi input'); await s.nth(0).fill(sandi); await s.nth(1).fill(sandi); await p.click('button:text-is("Aktifkan")');
-    await p.waitForSelector('h2:text-is("Masuk")');
+    await p.waitForSelector('h2:text-is("Masuk ke akun Anda")');
   };
   const masuk = async (p, user, sandi) => { await p.fill('[name=username]', user); await p.locator('.sandi input').fill(sandi); await p.click('button:text-is("Masuk")'); };
   const ke = async (p, nama) => { if (await p.locator('header .menu').isVisible()) await p.click('header .menu'); await nav(p, nama); await p.waitForSelector(`h1:text-is("${nama}")`); await p.waitForFunction(() => !/Memuat…/.test(document.getElementById('isi').textContent)); };
@@ -83,11 +83,11 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
   // Ganti role: staff langsung keluar
   const id = m.ctx.bacaTabel_('Users').find((u) => u.username === 'ani.toko').id; m.ctx.matikanSesi_(id);
-  await nav(pc, 'Akun Saya'); await pc.waitForSelector('h2:text-is("Masuk")');
+  await nav(pc, 'Akun Saya'); await pc.waitForSelector('h2:text-is("Masuk ke akun Anda")');
   assert.strictEqual(await pc.evaluate(() => localStorage.length), 0);
   await hp.click('header .menu'); await hp.click('nav >> text=Keluar'); await hp.waitForSelector('text=Keluar dari aplikasi?'); await foto(hp, '15-keluar-hp');
   await hp.click('dialog button:text-is("Batal")'); assert.strictEqual(await hp.locator('#isi').count(), 1); // batal: tetap masuk
-  await hp.click('header .menu'); await hp.click('nav >> text=Keluar'); await hp.click('dialog button:text-is("Keluar")'); await hp.waitForSelector('h2:text-is("Masuk")');
+  await hp.click('header .menu'); await hp.click('nav >> text=Keluar'); await hp.click('dialog button:text-is("Keluar")'); await hp.waitForSelector('h2:text-is("Masuk ke akun Anda")');
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e lulus');
 })().catch((e) => { console.error(e); process.exit(1); });

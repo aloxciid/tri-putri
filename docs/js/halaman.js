@@ -6,7 +6,7 @@
   var UNIT = {
     toko: ['Toko Tri Putri', 'Transfer dan tarik tunai, bayar supplier, bon, galon dan gas, tutup kasir.', ''],
     gym: ['The Central Gym', 'Tamu harian, member, kasir minuman, dan stok.', ''],
-    homestay: ['Tri Putri Homestay', 'Papan kamar, reservasi, extend, dan pembayaran.', 'Dibangun di tahap 4']
+    homestay: ['Tri Putri Homestay', 'Papan kamar, reservasi, extend, dan pembayaran.', '']
   };
   var tabel = function (kepala, baris) {
     return h('div.gulir', h('table', h('thead', h('tr', kepala.map(function (k) { return h('th', k); }))), h('tbody', baris)));
@@ -15,7 +15,7 @@
 
   P.beranda = { nama: 'Beranda', urut: 0, isi: function () {
     return h('div', h('p.sapaan', 'Halo, ' + A.user.nama), h('div.unit', A.user.unit.map(function (u) {
-      var halaman = { toko: 'toko', gym: 'gym' }[u];
+      var halaman = { toko: 'toko', gym: 'gym', homestay: 'homestay' }[u];
       return h('section.kartu.' + u, h('h2', UNIT[u][0]), h('p', UNIT[u][1]),
         halaman ? h('button.utama', { type: 'button', onclick: function () { A.buka(halaman); } }, 'Buka') : h('p.redup', UNIT[u][2]));
     })));
