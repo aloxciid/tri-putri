@@ -65,14 +65,17 @@ cek('buat akun semua role; perlu password lagi; kode tidak tersimpan di cache', 
   ['x', 'Aa bb', '1abcd', "a'or'1"].forEach((u) => tolak(api('buatAkun', { username: u, nama: 'Tes', role: 'admin' }, tokBos)));
   ['bos', '__proto__', 'constructor', ''].forEach((r) => tolak(api('buatAkun', { username: 'baru.tes', nama: 'Tes', role: r }, tokBos)));
 });
-cek('setiap aksi superadmin ditolak untuk 4 role lain dan tanpa login', () => {
+cek('setiap aksi ditolak untuk role yang tidak terdaftar dan tanpa login', () => {
   const rute = ctx.rute_();
   const khusus = Object.keys(rute).filter((a) => Array.isArray(rute[a].role));
-  assert.ok(khusus.length >= 9);
+  assert.ok(khusus.length >= 20);
+  let n = 0;
   khusus.forEach((a) => {
-    Object.values(akun).forEach((x) => tolak(api(a, { id: akun.admin.id }, x.token), 'AKSES'));
+    Object.entries(akun).forEach(([role, x]) => { if (!rute[a].role.includes(role)) { n++; tolak(api(a, { id: akun.admin.id }, x.token), 'AKSES'); } });
     tolak(api(a, {}), 'SESI');
   });
+  assert.ok(n >= 50);
+  ['daftarAkun', 'buatAkun', 'resetAkun', 'cekKeamanan', 'arsipkan'].forEach((a) => assert.strictEqual(JSON.stringify(rute[a].role), '["superadmin"]'));
   Object.keys(rute).filter((a) => rute[a].role).forEach((a) => tolak(api(a, {}, 'f'.repeat(64)), 'SESI'));
   assert.deepStrictEqual(Object.keys(rute).filter((a) => !rute[a].role), ['masuk', 'aktivasi']);
 });
@@ -83,7 +86,8 @@ cek('unit sesuai role', () => {
 cek('permintaan rusak ditolak tanpa membocorkan rincian', () => {
   ['', '[]', 'null', '{', '{"aksi":{}}'].forEach((x) => tolak(kirim(x)));
   ['constructor', '__proto__', 'toString', 'setup', 'hasOwnProperty'].forEach((a) => tolak(api(a, {}, tokBos), '', /tidak dikenal/));
-  tolak(kirim('x'.repeat(30000)), undefined, /besar/);
+  tolak(kirim('x'.repeat(500000)), undefined, /besar/);
+  tolak(kirim({ aksi: 'profil', token: tokBos, data: { isi: 'x'.repeat(30000) } }), undefined, /besar/);
   tolak(kirim({ aksi: 'keluar', token: tokBos, data: {} }));
   const asli = gas.props.DB_ID; gas.props.DB_ID = 'rusak'; 
   vmKosongkan(); const r = api('daftarAkun', {}, tokBos); gas.props.DB_ID = asli;

@@ -105,3 +105,66 @@ function siapkanSheet_(ss, nama) {
   sh.setFrozenRows(1);
   return sh;
 }
+
+// ---------- Pengaturan (kunci -> nilai JSON) ----------
+
+var _aturCache = null; // berlaku selama satu permintaan saja
+
+function ambilAtur_(kunci, bawaan) {
+  _aturCache = _aturCache || bacaTabel_('Pengaturan');
+  var r = _aturCache.filter(function (x) { return x.kunci === kunci; })[0];
+  if (!r || r.nilai === '') return bawaan;
+  try { return JSON.parse(r.nilai); } catch (e) { return bawaan; }
+}
+
+function setAtur_(kunci, nilai) {
+  _aturCache = null;
+  var r = bacaTabel_('Pengaturan').filter(function (x) { return x.kunci === kunci; })[0];
+  var isi = JSON.stringify(nilai);
+  if (r) { r.nilai = isi; ubahBaris_('Pengaturan', r); } else tambahBaris_('Pengaturan', [{ kunci: kunci, nilai: isi }]);
+}
+
+/** Tulis ulang angka rekap satu bulan untuk satu unit. */
+function simpanRekap_(bulan, unit, angka) {
+  var ada = bacaTabel_('Rekap_Bulanan').filter(function (r) { return r.bulan === bulan && r.unit === unit; });
+  hapusBaris_('Rekap_Bulanan', ada.map(function (r) { return r._row; }));
+  tambahBaris_('Rekap_Bulanan', Object.keys(angka).map(function (k) {
+    return { bulan: bulan, unit: unit, kunci: k, nilai: String(angka[k]), diubah: sekarangIso_() };
+  }));
+}
+
+function bacaRekap_(bulan, unit) {
+  var o = {};
+  bacaTabel_('Rekap_Bulanan').forEach(function (r) { if (r.bulan === bulan && r.unit === unit) o[r.kunci] = Number(r.nilai); });
+  return o;
+}
+
+// ---------- Pemeriksa isian ----------
+
+function cekUang_(v, label, bolehNol) {
+  var n = Number(v);
+  if (!isFinite(n) || Math.floor(n) !== n || n < 0 || n > 10000000000 || (!bolehNol && n === 0)) {
+    throw tolak_(label + (bolehNol ? ' tidak valid.' : ' harus diisi dengan angka lebih dari 0.'));
+  }
+  return n;
+}
+
+function cekTeks_(v, label, maks, wajib) {
+  var s = String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (wajib && !s) throw tolak_(label + ' harus diisi.');
+  if (s.length > maks) throw tolak_(label + ' paling panjang ' + maks + ' karakter.');
+  return s;
+}
+
+function cekPilihan_(v, daftar, label) {
+  if (daftar.indexOf(String(v)) === -1) throw tolak_(label + ' tidak valid.');
+  return String(v);
+}
+
+function cekTanggal_(v, label) {
+  var s = String(v || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(Date.parse(s + 'T00:00:00Z'))) throw tolak_(label + ' tidak valid.');
+  return s;
+}
+
+function hariIni_() { return sekarangIso_().slice(0, 10); }

@@ -98,7 +98,7 @@ function buatGas(opsi) {
     getFoldersByName(n) { const l = Object.values(folders).filter((f) => f.parent === this && f.name === n); return iter(l); }
     createFolder(n) { return new Folder(n, this); }
     getFilesByName(n) { return iter(Object.keys(files).filter((id) => files[id].parent === this && files[id].name === n && !files[id].trashed).map((id) => fileObj(id))); }
-    createFile(blob) { const id = idBaru('file'); files[id] = { kind: 'file', name: blob.getName(), parent: this, bytes: blob.getBytes(), created: new Date() }; return fileObj(id); }
+    createFile(blob) { const id = idBaru('file'); files[id] = { kind: 'file', name: blob.getName(), parent: this, bytes: blob.getBytes(), tipe: blob.getContentType(), created: new Date() }; return fileObj(id); }
     getFiles() { return iter(Object.keys(files).filter((id) => files[id].parent === this && !files[id].trashed).map((id) => fileObj(id))); }
   }
   const folders = {};
@@ -121,7 +121,9 @@ function buatGas(opsi) {
         return fileObj(nid);
       },
       getSharingAccess: () => f.akses || 'PRIVATE', getEditors: () => [], getViewers: () => [],
-      isTrashed: () => !!f.trashed
+      isTrashed: () => !!f.trashed,
+      getBlob: () => ({ getBytes: () => f.bytes.slice(), getContentType: () => f.tipe }),
+      getSize: () => (f.bytes || []).length
     };
   }
   const DriveApp = {
@@ -175,6 +177,11 @@ function buatGas(opsi) {
       return bertanda(crypto.createHmac(alg, Buffer.from(k.map((b) => b & 255))).update(Buffer.from(v.map((b) => b & 255))).digest());
     },
     formatDate: (d, tz, pola) => fmt(d, pola),
+    base64Decode: (t) => {
+      if (typeof t !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(t) || t.length % 4) throw new Error('Could not decode string.');
+      return bertanda(Buffer.from(t, 'base64'));
+    },
+    newBlob: (bytes, tipe, nama) => ({ getBytes: () => bytes.slice(), getContentType: () => tipe, getName: () => nama }),
     base64Encode: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64')
   };
   const Session = { getScriptTimeZone: () => TZ };

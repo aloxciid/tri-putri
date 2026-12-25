@@ -7,9 +7,10 @@
  *   ulang  : harus mengetik password lagi (berlaku 10 menit)
  *   dasar  : tetap boleh walau superadmin belum memasang verifikasi 2 langkah
  *   rahasia: hasilnya tidak disimpan di cache
+ *   besar  : boleh membawa foto
  */
 function rute_() {
-  var S = ['superadmin'];
+  var S = ['superadmin'], A = ['superadmin', 'admin'], T = ['superadmin', 'admin', 'stafftoko'];
   return {
     masuk:         { f: aksiMasuk_, tulis: true, saring: saringMasuk_ },
     aktivasi:      { f: aksiAktivasi_, tulis: true, saring: saringMasuk_ },
@@ -33,7 +34,21 @@ function rute_() {
     cekKeamanan:   { f: aksiCekKeamanan_, role: S },
     daftarArsip:   { f: aksiDaftarArsip_, role: S },
     arsipkan:      { f: aksiArsipkan_, role: S, tulis: true, ulang: true },
-    backup:        { f: aksiBackup_, role: S, tulis: true, ulang: true }
+    backup:        { f: aksiBackup_, role: S, tulis: true, ulang: true },
+
+    lihatFoto:     { f: aksiLihatFoto_, role: '*' }, // akses per unit diperiksa di dalam
+
+    tokoHariIni:   { f: aksiTokoHariIni_, role: T },
+    tokoSimpan:    { f: aksiTokoSimpan_, role: T, tulis: true, besar: true },
+    tokoHapus:     { f: aksiTokoHapus_, role: T, tulis: true },
+    tokoTutup:     { f: aksiTokoTutup_, role: T, tulis: true },
+    tokoBon:       { f: aksiTokoBon_, role: T },
+    tokoRiwayat:   { f: aksiTokoRiwayat_, role: A },
+    tokoDetail:    { f: aksiTokoDetail_, role: A },
+    tokoBukaUlang: { f: aksiTokoBukaUlang_, role: A, tulis: true, ulang: true },
+    tokoBonAwal:   { f: aksiTokoBonAwal_, role: A, tulis: true, ulang: true },
+    tokoAtur:      { f: aksiTokoAtur_, role: A },
+    tokoSimpanAtur:{ f: aksiTokoSimpanAtur_, role: A, tulis: true }
   };
 }
 
@@ -41,18 +56,20 @@ function doGet() { return json_({ ok: true }); }
 
 function doPost(e) {
   var isi = (e && e.postData && e.postData.contents) || '', req;
-  if (isi.length > APP.MAKS_PERMINTAAN) return json_({ ok: false, error: 'Permintaan terlalu besar.' });
+  if (isi.length > APP.MAKS_PERMINTAAN_FOTO) return json_({ ok: false, error: 'Permintaan terlalu besar.' });
   try { req = JSON.parse(isi); } catch (err) { req = null; }
   if (!req || typeof req !== 'object' || Array.isArray(req)) return json_({ ok: false, error: 'Permintaan tidak valid.' });
-  return json_(jalankan_(req));
+  return json_(jalankan_(req, isi.length));
 }
 
-function jalankan_(req) {
+function jalankan_(req, panjang) {
   var lock = null;
   try {
     var semua = rute_(), aksi = String(req.aksi);
     if (!Object.prototype.hasOwnProperty.call(semua, aksi)) throw tolak_('Aksi tidak dikenal.');
-    var r = semua[aksi], sesi = null, kunciReq = null, cache = CacheService.getScriptCache();
+    var r = semua[aksi];
+    if (!r.besar && panjang > APP.MAKS_PERMINTAAN) throw tolak_('Permintaan terlalu besar.');
+    var sesi = null, kunciReq = null, cache = CacheService.getScriptCache();
     var data = req.data && typeof req.data === 'object' && !Array.isArray(req.data) ? req.data : {};
 
     if (r.role) {

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '1.0.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '1.1.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -164,5 +164,119 @@
     var os = /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iPhone/iPad' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Lainnya';
     var b = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'Browser';
     return b + ', ' + os;
+  };
+})();
+
+/* Tambahan untuk halaman transaksi: uang, pilihan, foto, dan tanggal. */
+(function () {
+  'use strict';
+  var h = A.h;
+
+  A.rp = function (n) {
+    n = Math.round(Number(n) || 0);
+    return (n < 0 ? '−' : '') + 'Rp' + Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  };
+
+  /** Isian rupiah dengan titik ribuan otomatis. .nilai() mengembalikan angka. */
+  A.uang = function (atribut, nilai) {
+    var i = h('input.angka', Object.assign({ type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 16, placeholder: '0' }, atribut));
+    var rapikan = function () {
+      var d = i.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 11);
+      i.value = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+    };
+    i.addEventListener('input', rapikan);
+    if (nilai) { i.value = String(nilai); rapikan(); }
+    i.nilai = function () { return Number(i.value.replace(/\D/g, '')) || 0; };
+    return i;
+  };
+
+  /** Pilihan berbentuk tombol. daftar: [[nilai, label], ...]. */
+  A.pilihTombol = function (nama, daftar, terpilih, ubah) {
+    var w = h('div.segmen', { role: 'radiogroup' }, daftar.map(function (x) {
+      var r = h('input', { type: 'radio', name: nama, value: x[0] });
+      r.checked = x[0] === terpilih;
+      r.addEventListener('change', function () { if (ubah) ubah(x[0]); });
+      return h('label', r, h('span', x[1]));
+    }));
+    w.nilai = function () { var c = w.querySelector('input:checked'); return c ? c.value : ''; };
+    return w;
+  };
+
+  A.yakin = function (judul, pesan, tombol, bahaya) {
+    return new Promise(function (ok) {
+      var jawab = false;
+      var d = A.dialog(judul, A.form([h('p', pesan)], tombol || 'Ya, lanjutkan', function () { jawab = true; d.close(); }, bahaya ? 'bahaya' : ''));
+      d.addEventListener('close', function () { ok(jawab); });
+    });
+  };
+
+  var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  A.tglPanjang = function (t) {
+    var d = new Date(t + 'T00:00:00Z');
+    return HARI[d.getUTCDay()] + ', ' + Number(t.slice(8, 10)) + ' ' + A.namaBulan(t.slice(0, 7));
+  };
+  A.jam = function (iso) { return iso ? iso.slice(11, 16) : ''; };
+
+  // ---------- Foto ----------
+  var keBase64 = function (blob) {
+    return new Promise(function (ok, gagal) {
+      var r = new FileReader();
+      r.onload = function () { ok(String(r.result).split(',')[1]); };
+      r.onerror = function () { gagal(new Error('Foto tidak terbaca.')); };
+      r.readAsDataURL(blob);
+    });
+  };
+  var kb = function (n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
+
+  /**
+   * Isian foto. Foto langsung dikecilkan di HP begitu dipilih, lalu pratinjaunya ditampilkan.
+   * .ambil() -> Promise base64 ('' bila tidak memilih foto baru). .ada() -> sudah ada foto (baru atau lama).
+   */
+  A.isianFoto = function (label, jenis, idLama) {
+    var hasil = null, url = '', proses = null;
+    var file = h('input.sembunyi', { type: 'file', accept: 'image/*' });
+    var pratinjau = h('div.pratinjau');
+    var tombol = h('button', { type: 'button', onclick: function () { file.click(); } }, idLama ? 'Ganti foto' : 'Ambil / pilih foto');
+    var tampilLama = function () {
+      pratinjau.replaceChildren(h('p.redup', 'Foto tersimpan. ', h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(idLama, label); } }, 'Lihat')));
+    };
+    if (idLama) tampilLama();
+    file.addEventListener('change', function () {
+      var f = file.files[0];
+      if (!f) return;
+      pratinjau.replaceChildren(h('p.redup', 'Mengecilkan foto…'));
+      proses = Foto.kompres(f, Foto.JENIS[jenis]).then(function (r) {
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(r.blob);
+        hasil = r.blob;
+        pratinjau.replaceChildren(h('img', { src: url, alt: 'Pratinjau ' + label.toLowerCase() }),
+          h('p.redup', 'Diperkecil dari ' + kb(r.asal) + ' menjadi ' + kb(r.blob.size) + '. Pastikan tulisannya masih terbaca.'));
+        tombol.textContent = 'Ganti foto';
+      }, function (e) {
+        hasil = null;
+        pratinjau.replaceChildren(h('p.galat', e.message));
+        if (idLama) pratinjau.append(h('p.redup', 'Foto lama tetap dipakai.'));
+      });
+      file.value = '';
+    });
+    var w = h('div.kolom.foto-isian', h('span', label), pratinjau, tombol, file);
+    w.ada = function () { return !!hasil || !!idLama; };
+    w.ambil = function () {
+      return Promise.resolve(proses).then(function () { return hasil ? keBase64(hasil) : ''; });
+    };
+    return w;
+  };
+
+  A.lihatFoto = function (id, judul) {
+    var isi = h('div.foto-besar', h('p.redup', 'Memuat foto…'));
+    var d = A.dialog(judul || 'Foto', isi), url = '';
+    d.classList.add('lebar');
+    d.addEventListener('close', function () { if (url) URL.revokeObjectURL(url); });
+    A.api('lihatFoto', { id: id }).then(function (r) {
+      var b = atob(r.isi), a = new Uint8Array(b.length);
+      for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+      url = URL.createObjectURL(new Blob([a], { type: r.tipe }));
+      isi.replaceChildren(h('img', { src: url, alt: judul || 'Foto' }));
+    }, function (e) { isi.replaceChildren(h('p.galat', e.message)); });
   };
 })();

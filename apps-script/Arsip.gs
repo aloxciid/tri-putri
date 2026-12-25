@@ -33,12 +33,14 @@ function sidikArsip_(ss) {
   }).join('\n\n'));
 }
 
+function ikutArsip_(t, r) { return !TABEL_BULANAN[t].syarat || TABEL_BULANAN[t].syarat(r); }
+
 function bulanSiapArsip_() {
   var ini = bulanIni_(), set = {};
   Object.keys(TABEL_BULANAN).forEach(function (t) {
     bacaTabel_(t).forEach(function (r) {
-      var b = r[TABEL_BULANAN[t]].slice(0, 7);
-      if (/^\d{4}-\d{2}$/.test(b) && b < ini) set[b] = true;
+      var b = String(r[TABEL_BULANAN[t].kolom]).slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(b) && b < ini && ikutArsip_(t, r)) set[b] = true;
     });
   });
   return Object.keys(set).sort();
@@ -59,7 +61,7 @@ function arsipkanBulan_(bulan) {
   var hapus = {};
   Object.keys(TABEL_BULANAN).forEach(function (t) {
     siapkanSheet_(ss, t);
-    var pindah = bacaTabel_(t).filter(function (r) { return r[TABEL_BULANAN[t]].slice(0, 7) === bulan; });
+    var pindah = bacaTabel_(t).filter(function (r) { return String(r[TABEL_BULANAN[t].kolom]).slice(0, 7) === bulan && ikutArsip_(t, r); });
     var ada = {};
     bacaTabel_(t, ss).forEach(function (r) { ada[r.id] = true; });
     tambahBaris_(t, pindah.filter(function (r) { return !ada[r.id]; }), ss);

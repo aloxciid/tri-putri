@@ -4,7 +4,7 @@
   var h = A.h, P = A.halaman;
   var ROLE = [['stafftoko', 'Staff Toko'], ['staffgym', 'Staff Gym'], ['staffhomestay', 'Staff Homestay'], ['admin', 'Admin'], ['superadmin', 'Superadmin']];
   var UNIT = {
-    toko: ['Toko Tri Putri', 'Transfer dan tarik tunai, bayar supplier, bon, galon dan gas, tutup kasir.', 'Dibangun di tahap 2'],
+    toko: ['Toko Tri Putri', 'Transfer dan tarik tunai, bayar supplier, bon, galon dan gas, tutup kasir.', ''],
     gym: ['The Central Gym', 'Tamu harian, member, kasir minuman, dan stok.', 'Dibangun di tahap 3'],
     homestay: ['Tri Putri Homestay', 'Papan kamar, reservasi, extend, dan pembayaran.', 'Dibangun di tahap 4']
   };
@@ -13,9 +13,11 @@
   };
   var segarkan = function () { A.buka(A.kini); };
 
-  P.beranda = { nama: 'Beranda', isi: function () {
+  P.beranda = { nama: 'Beranda', urut: 0, isi: function () {
     return h('div', h('p.sapaan', 'Halo, ' + A.user.nama), h('div.unit', A.user.unit.map(function (u) {
-      return h('section.kartu.' + u, h('h2', UNIT[u][0]), h('p', UNIT[u][1]), h('p.redup', UNIT[u][2]));
+      var halaman = { toko: 'toko' }[u];
+      return h('section.kartu.' + u, h('h2', UNIT[u][0]), h('p', UNIT[u][1]),
+        halaman ? h('button.utama', { type: 'button', onclick: function () { A.buka(halaman); } }, 'Buka') : h('p.redup', UNIT[u][2]));
     })));
   } };
 
@@ -49,7 +51,7 @@
     }, 'bahaya'));
   }
 
-  P.akun = { nama: 'Kelola Akun', role: ['superadmin'], isi: function () {
+  P.akun = { nama: 'Kelola Akun', grup: 'Sistem', urut: 50, role: ['superadmin'], isi: function () {
     return A.api('daftarAkun').then(function (r) {
       return h('div', h('div.alat', h('p.redup', r.akun.length + ' akun'), h('button.utama', { type: 'button', onclick: function () { formAkun(); } }, 'Tambah akun')),
         h('ul.daftar', r.akun.map(function (u) {
@@ -65,7 +67,7 @@
   } };
 
   // ---------- Log ----------
-  P.log = { nama: 'Log Aktivitas', role: ['superadmin'], isi: function () {
+  P.log = { nama: 'Log Aktivitas', grup: 'Sistem', urut: 51, role: ['superadmin'], isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
     function muat(b) {
       wadah.replaceChildren(h('p.redup', 'Memuat…'));
@@ -82,7 +84,7 @@
   } };
 
   // ---------- Arsip ----------
-  P.arsip = { nama: 'Arsip & Backup', role: ['superadmin'], isi: function () {
+  P.arsip = { nama: 'Arsip & Backup', grup: 'Sistem', urut: 52, role: ['superadmin'], isi: function () {
     return A.api('daftarArsip').then(function (r) {
       var tombol = function (teks, aksi, beres) {
         return A.form([], teks, function () { return A.api(aksi).then(function (x) { A.pesan(beres(x)); segarkan(); }); });
@@ -98,7 +100,7 @@
     });
   } };
 
-  P.keamanan = { nama: 'Cek Keamanan', role: ['superadmin'], isi: function () {
+  P.keamanan = { nama: 'Cek Keamanan', grup: 'Sistem', urut: 53, role: ['superadmin'], isi: function () {
     return A.api('cekKeamanan').then(function (r) {
       var n = r.hasil.filter(function (x) { return !x.ok; }).length;
       return h('div', h('p.sapaan', n ? n + ' hal perlu diperhatikan' : 'Semua pemeriksaan aman'), h('ul.daftar', r.hasil.map(function (x) {
@@ -107,35 +109,8 @@
     });
   } };
 
-  // ---------- Uji foto ----------
-  P.foto = { nama: 'Uji Kompres Foto', isi: function () {
-    var jenis = A.pilihan({}, Object.keys(Foto.JENIS).map(function (k) { return [k, Foto.JENIS[k].nama]; }), 'nota');
-    var target = h('input', { type: 'number', min: 10, max: 150, inputmode: 'numeric' });
-    var file = h('input', { type: 'file', accept: 'image/*' }), hasil = h('div', { 'aria-live': 'polite' }), url = '', urut = 0;
-    var setel = function () { target.value = Math.round(Foto.JENIS[jenis.value].target / 1024); };
-    var kb = function (n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; };
-    function proses() {
-      if (!file.files[0]) return;
-      var ini = ++urut, kbTarget = Math.min(150, Math.max(10, Number(target.value) || 80));
-      hasil.replaceChildren(h('p.redup', 'Mengecilkan foto…'));
-      Foto.kompres(file.files[0], { target: kbTarget * 1024, sisi: Foto.JENIS[jenis.value].sisi }).then(function (r) {
-        if (ini !== urut) return;
-        if (url) URL.revokeObjectURL(url);
-        url = URL.createObjectURL(r.blob);
-        hasil.replaceChildren(h('p.sapaan', kb(r.asal) + ' menjadi ' + kb(r.blob.size)), h('p.redup', r.lebar + ' × ' + r.tinggi + ' piksel. Ketuk foto untuk ukuran penuh.'),
-          h('div.gulir', h('img.hasil', { src: url, alt: 'Hasil kompres', onclick: function (e) { e.target.classList.toggle('penuh'); } })));
-      }).catch(function (e) { if (ini === urut) hasil.replaceChildren(h('p.galat', e.message)); });
-    }
-    jenis.addEventListener('change', function () { setel(); proses(); });
-    target.addEventListener('change', proses);
-    file.addEventListener('change', proses);
-    setel();
-    return h('div.sempit', h('p', 'Coba dengan foto nota asli, lalu lihat apakah angkanya masih terbaca. Foto tidak dikirim ke mana pun.'),
-      A.kolom('Jenis foto', jenis), A.kolom('Target ukuran (KB)', target), A.kolom('Foto', file), hasil);
-  } };
-
   // ---------- Akun saya ----------
-  P.saya = { nama: 'Akun Saya', isi: function () {
+  P.saya = { nama: 'Akun Saya', grup: 'Akun', urut: 90, isi: function () {
     return A.api('akunSaya').then(function (r) {
       var lama = A.sandi({ autocomplete: 'current-password' }), baru = A.isianSandiBaru();
       return h('div.unit',

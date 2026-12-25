@@ -6,12 +6,14 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '1.0.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '1.1.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
   TANGGAL_ARSIP: 5,           // bulan lalu diarsip tiap tanggal 5
-  MAKS_PERMINTAAN: 20000,     // ukuran permintaan maksimal (karakter)
+  MAKS_PERMINTAAN: 20000,     // ukuran permintaan biasa maksimal (karakter)
+  MAKS_PERMINTAAN_FOTO: 450000, // permintaan yang membawa foto
+  MAKS_FOTO: 160 * 1024,      // byte per foto setelah dikompres di HP
   MAKS_PER_MENIT: 120,        // permintaan per sesi per menit
   MAKS_SESI_AKUN: 3,          // jumlah perangkat per akun
   AKTIVASI_JAM: 48,
@@ -39,10 +41,25 @@ var SKEMA = {
           'totp', 'totpAktif', 'totpLangkah', 'dibuat', 'loginAkhir'],
   Pengaturan: ['kunci', 'nilai'],
   Log: ['id', 'waktu', 'userId', 'username', 'aksi', 'rincian', 'sebelum', 'hash'],
+  Foto: ['id', 'unit', 'jenis', 'fileId', 'tipe', 'ukuran', 'oleh', 'dibuat'],
+
+  // Toko. jenis: transfer, tarik, supplier, bon, bayarbon, rumah, breakfast, galon, nontunai, ambilbos, agen, masuk, keluar
+  Toko_Transaksi: ['id', 'tanggal', 'jenis', 'nama', 'bank', 'nominal', 'admin', 'gratis', 'metode', 'cara', 'item', 'jumlah',
+                   'foto1', 'foto2', 'catatan', 'tutupId', 'oleh', 'olehNama', 'dibuat', 'diubah'],
+  Toko_Tutup: ['id', 'tanggal', 'uangKemarin', 'penjualan', 'laba', 'masuk', 'keluar', 'seharusnya', 'fisik', 'selisih',
+               'setor', 'sisa', 'rincian', 'catatan', 'sebelum', 'oleh', 'olehNama', 'dibuat'],
+  Toko_Pelanggan: ['id', 'nama', 'saldo', 'diubah'],
+  Toko_Supplier: ['nama', 'dibuat'],
+
   Rekap_Bulanan: ['bulan', 'unit', 'kunci', 'nilai', 'diubah'],
   Arsip_Index: ['bulan', 'fileId', 'jumlah', 'sidik', 'dibuat']
 };
 
 // Tabel yang dipindah ke arsip tiap bulan -> kolom tanggalnya.
-// Tabel toko, gym, dan homestay ditambahkan di tahap berikutnya.
-var TABEL_BULANAN = { Log: 'waktu' };
+// Tabel gym dan homestay ditambahkan di tahap berikutnya.
+var TABEL_BULANAN = {
+  Log: { kolom: 'waktu' },
+  // Transaksi toko yang belum ditutup kasir tidak ikut diarsip
+  Toko_Transaksi: { kolom: 'tanggal', syarat: function (r) { return r.tutupId !== ''; } },
+  Toko_Tutup: { kolom: 'tanggal' }
+};

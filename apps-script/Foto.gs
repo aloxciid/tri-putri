@@ -1,0 +1,32 @@
+/**
+ * Foto (nota, bukti transfer, kamar). Foto sudah dikecilkan di HP sebelum dikirim.
+ * Server memeriksa lagi ukuran dan isi file, lalu menyimpannya privat di Drive: Foto/YYYY-MM.
+ * Foto hanya bisa dilihat lewat aplikasi oleh role yang boleh membuka unitnya.
+ */
+
+/** b64 = isi foto dalam base64 (tanpa awalan data:). Mengembalikan id foto. Dipanggil saat kunci tulis dipegang. */
+function simpanFoto_(b64, unit, jenis, sesi) {
+  if (typeof b64 !== 'string' || b64.length > Math.ceil(APP.MAKS_FOTO / 3) * 4 + 4) throw tolak_('Foto terlalu besar. Pilih ulang fotonya.');
+  var bytes;
+  try { bytes = Utilities.base64Decode(b64); } catch (e) { throw tolak_('Foto rusak. Pilih ulang fotonya.'); }
+  var u = function (i) { return bytes[i] & 255; }, tipe = '';
+  if (bytes.length > 12 && u(0) === 0xff && u(1) === 0xd8 && u(2) === 0xff) tipe = 'image/jpeg';
+  else if (bytes.length > 12 && String.fromCharCode(u(0), u(1), u(2), u(3)) === 'RIFF' &&
+           String.fromCharCode(u(8), u(9), u(10), u(11)) === 'WEBP') tipe = 'image/webp';
+  if (!tipe) throw tolak_('File ini bukan foto JPG atau WebP.');
+  if (bytes.length > APP.MAKS_FOTO) throw tolak_('Foto terlalu besar. Pilih ulang fotonya.');
+
+  var bulan = bulanIni_(), id = 'F' + acakHex_().slice(0, 16);
+  var folder = subfolder_(subfolder_(folderUtama_(), 'Foto'), bulan);
+  var file = folder.createFile(Utilities.newBlob(bytes, tipe, bulan + '_' + jenis + '_' + id + (tipe === 'image/webp' ? '.webp' : '.jpg')));
+  tambahBaris_('Foto', [{ id: id, unit: unit, jenis: jenis, fileId: file.getId(), tipe: tipe, ukuran: String(bytes.length), oleh: sesi.u, dibuat: sekarangIso_() }]);
+  return id;
+}
+
+function aksiLihatFoto_(d, sesi) {
+  var id = String(d.id || '');
+  var f = /^F[0-9a-f]{16}$/.test(id) && bacaTabel_('Foto').filter(function (x) { return x.id === id; })[0];
+  if (!f) throw tolak_('Foto tidak ditemukan.');
+  if (ROLE[sesi.r].unit.indexOf(f.unit) === -1) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
+  return { tipe: f.tipe, isi: Utilities.base64Encode(DriveApp.getFileById(f.fileId).getBlob().getBytes()) };
+}

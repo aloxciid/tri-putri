@@ -1,0 +1,115 @@
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const { mulai } = require('./server');
+const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
+
+(async () => {
+  const { m, tutup } = await mulai(8097), URL_ = 'http://localhost:8097/', { api, kunci, totp } = m;
+  const ok = (r) => { assert.ok(r.ok, JSON.stringify(r)); return r.data; };
+  // Akun disiapkan langsung lewat API supaya cepat
+  const b = m.aktivasiLog(), KB = kunci('Melati7Gunung', b.user);
+  ok(api('aktivasi', { username: b.user, kode: b.kode, kunci: KB }));
+  const sa = ok(api('masuk', { username: b.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa));
+  ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
+  for (const [u, nama, role, sandi] of [['ani.toko', 'Ani', 'stafftoko', 'Kerang8Pantai'], ['budi.admin', 'Budi', 'admin', 'Pohon9Kelapa']]) {
+    const r = ok(api('buatAkun', { username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
+  }
+  const adm = ok(api('masuk', { username: 'budi.admin', kunci: kunci('Pohon9Kelapa', 'budi.admin') })).token;
+  const atur = ok(api('tokoAtur', {}, adm));
+  ok(api('tokoSimpanAtur', { galon: atur.galon.map((g) => Object.assign({}, g, { tambah: 10 })), uangAwal: 1500000 }, adm));
+
+  const br = await chromium.launch(), galat = [];
+  const buat = async (o) => {
+    const c = await br.newContext(o), p = await c.newPage();
+    p.on('console', (x) => { if (x.type() === 'error') galat.push(x.text()); }); p.on('pageerror', (e) => galat.push(e.message));
+    p.setDefaultTimeout(10000); await p.goto(URL_); return p;
+  };
+  const foto = async (p, n) => {
+    await p.waitForTimeout(250);
+    const lebar = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(lebar <= 0, n + ' melebar ' + lebar);
+    await p.screenshot({ path: path.join(OUT, n + '.png') });
+  };
+  const masuk = async (p, u, s) => { await p.fill('[name=username]', u); await p.locator('.sandi input').fill(s); await p.click('button:text-is("Masuk")'); };
+  const siap = (p) => p.waitForFunction(() => !/Memuat…/.test(document.getElementById('isi').textContent));
+  const catat = async (p, tombol, isi) => {
+    await p.click(`.tombol-catat button:has-text("${tombol}")`);
+    const d = p.locator('dialog'); await d.waitFor();
+    await isi(d);
+    await d.locator('button:text-is("Simpan")').click(); await d.waitFor({ state: 'detached' }); await siap(p);
+  };
+
+  // ---------- Staff toko di HP ----------
+  const hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await masuk(hp, 'ani.toko', 'Kerang8Pantai'); await hp.waitForSelector('h1:text-is("Catatan Toko")'); await siap(hp);
+  assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp1\.500\.000/);
+  await foto(hp, 't1-catatan-kosong');
+
+  await catat(hp, 'Transfer', async (d) => { await d.getByLabel('Nominal transfer').fill('5000000'); assert.strictEqual(await d.getByLabel('Nominal transfer').inputValue(), '5.000.000');
+    await d.getByLabel('Bank').selectOption('BNI'); await d.getByLabel('Biaya admin', { exact: true }).fill('30000'); await foto(hp, 't2-form-transfer'); });
+  await catat(hp, 'Tarik tunai', async (d) => { await d.getByLabel('Nominal tarik tunai').fill('1000000'); await d.getByLabel('Bank').selectOption('BRI');
+    await d.getByText('Gratis biaya admin').click(); await d.getByLabel('Digratiskan oleh').fill('Hana'); });
+  await catat(hp, 'Galon / gas', async (d) => { await d.getByLabel('Galon / tabung').selectOption('narmada'); await d.getByLabel('Jumlah', { exact: true }).fill('2');
+    assert.match(await d.locator('.total').innerText(), /Rp140\.000/); });
+  await catat(hp, 'Bon pelanggan', async (d) => { await d.getByLabel('Nama pelanggan').fill('Bu Sabar'); await d.getByLabel('Jumlah bon').fill('250000'); });
+  await catat(hp, 'Breakfast', async (d) => { await d.getByLabel('Nama barang').fill('Telur 1 tray'); await d.getByLabel('Harga total').fill('53000'); });
+
+  // Bayar supplier: foto besar dari kamera langsung dikecilkan
+  const nota = Buffer.from(await hp.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 3000; c.height = 4000; const x = c.getContext('2d'); x.fillStyle = '#f3efe4'; x.fillRect(0, 0, 3000, 4000);
+    const n = x.getImageData(0, 0, 3000, 4000); for (let i = 0; i < n.data.length; i += 4) { const r = (Math.random() - .5) * 26; n.data[i] += r; n.data[i + 1] += r; n.data[i + 2] += r; } x.putImageData(n, 0, 0);
+    x.fillStyle = '#1d2b5a'; x.font = 'bold 90px sans-serif'; x.fillText('CV SUMBER REJEKI', 200, 260); x.font = '64px sans-serif';
+    for (let i = 0; i < 25; i++) x.fillText(`${i + 1}. Barang ${i * 3}  x${i % 5 + 1}   ${(i * 21500 + 4000).toLocaleString('id-ID')}`, 200, 420 + i * 120);
+    x.font = 'bold 90px sans-serif'; x.fillText('TOTAL 2.561.000', 200, 3600);
+    const b = await new Promise((k) => c.toBlob(k, 'image/jpeg', .92)); return Array.from(new Uint8Array(await b.arrayBuffer()));
+  }));
+  await hp.click('.tombol-catat button:has-text("Bayar supplier")');
+  const d = hp.locator('dialog');
+  await d.getByLabel(/Nama supplier/).fill('CV Sumber Rejeki'); await d.getByLabel('Jumlah dibayar').fill('2561000');
+  await d.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('dialog >> text=Foto nota wajib');
+  await d.locator('input[type=file]').first().setInputFiles({ name: 'IMG_2031.jpg', mimeType: 'image/jpeg', buffer: nota });
+  await d.locator('.pratinjau img').first().waitFor({ timeout: 60000 });
+  const ket = await d.locator('.pratinjau p').first().innerText(); console.log('Nota: ' + ket);
+  assert.ok(Number(/menjadi (\d+) KB/.exec(ket)[1]) <= 80);
+  await d.locator('.pratinjau img').first().scrollIntoViewIfNeeded(); await foto(hp, 't3-form-supplier');
+  await d.locator('button:text-is("Simpan")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
+  const fotoDisimpan = Object.values(m.gas.files).find((f) => f.kind === 'file' && /_nota_/.test(f.name));
+  assert.ok(fotoDisimpan && fotoDisimpan.bytes.length <= 80 * 1024);
+
+  // seharusnya = 1.500.000 + 5.030.000 − 1.000.000 + 140.000 − 250.000 − 53.000 − 2.561.000 = 2.806.000
+  assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp2\.806\.000/);
+  await hp.evaluate(() => scrollTo(0, 0)); await foto(hp, 't4-catatan-isi');
+  await hp.locator('.catatan-daftar li').first().scrollIntoViewIfNeeded(); await foto(hp, 't5-daftar');
+  await hp.click('text=Lihat nota'); await hp.locator('.foto-besar img').waitFor(); await foto(hp, 't6-lihat-nota'); await hp.click('dialog .dialog-kepala button');
+
+  // Tutup kasir
+  await hp.click('button:text-is("Tutup kasir")'); await hp.waitForSelector('h1:text-is("Tutup Kasir")'); await siap(hp);
+  await hp.getByLabel('Total penjualan di iPos').fill('12500000'); await hp.getByLabel('Laba di iPos').fill('1250000');
+  await hp.getByLabel('Uang fisik di kasir (hasil hitung)').fill('15300000');
+  assert.match(await hp.locator('.hasil-kas').innerText(), /KURANG Rp6\.000/);
+  await hp.getByLabel('Disetor ke bos').fill('13000000');
+  await hp.locator('.kotak-hasil').scrollIntoViewIfNeeded(); await foto(hp, 't7-tutup-kurang');
+  await hp.click('button:text-is("Tutup kasir")'); await hp.waitForSelector('text=Penjelasan selisih (wajib)');
+  await hp.getByLabel('Uang fisik di kasir (hasil hitung)').fill('15306000'); assert.strictEqual(await hp.locator('.hasil-kas').innerText(), 'PAS');
+  await hp.click('form button:text-is("Tutup kasir")'); await hp.click('button:text-is("Ya, tutup kasir")');
+  await hp.waitForSelector('dialog >> text=Kasir sudah ditutup'); await foto(hp, 't8-hasil-tutup');
+  assert.match(await hp.locator('dialog').innerText(), /Rp2\.306\.000/);
+  await hp.click('dialog .dialog-kepala button'); await siap(hp);
+  assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp2\.306\.000/);
+  await hp.click('header .menu'); await foto(hp, 't9-menu-staff'); await hp.click('nav >> text=Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
+
+  // ---------- Admin di laptop ----------
+  const pc = await buat({ viewport: { width: 1366, height: 860 } });
+  await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('text=Halo, Budi'); await foto(pc, 't11-admin-beranda');
+  await pc.click('nav >> text=Riwayat Toko'); await siap(pc); await pc.waitForSelector('.angka-grid'); await foto(pc, 't12-riwayat');
+  await pc.click('li.klik'); await pc.waitForSelector('dialog .hasil-kas'); await foto(pc, 't13-detail');
+  await pc.locator('dialog [name=alasan]').fill('Harga breakfast salah'); await pc.click('dialog >> button:text-is("Buka ulang tutup kasir")');
+  await pc.locator('dialog .sandi input').fill('Pohon9Kelapa'); await pc.click('button:text-is("Lanjutkan")');
+  await pc.waitForSelector('text=Tutup kasir dibuka ulang');
+  await pc.click('nav >> text=Catatan Toko'); await siap(pc); assert.strictEqual(await pc.locator('.catatan-daftar li.catatan').count(), 6);
+  await pc.click('nav >> text=Pengaturan Toko'); await siap(pc); await foto(pc, 't14-pengaturan');
+  await pc.click('nav >> text=Tutup Kasir'); await siap(pc); await pc.getByLabel('Total penjualan di iPos').fill('12500000'); await foto(pc, 't15-tutup-pc');
+
+  console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
+  await br.close(); tutup(); console.log('e2e toko lulus');
+})().catch((e) => { console.error(e); process.exit(1); });

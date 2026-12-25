@@ -6,7 +6,7 @@ Tampilan di GitHub Pages (`docs/`), server di Google Apps Script (`apps-script/`
 | Tahap | Isi | Status |
 |---|---|---|
 | 1 | Login, 5 role, kelola akun, keamanan, arsip dan backup, mesin kompres foto | Selesai |
-| 2 | Toko | Belum |
+| 2 | Toko: catatan harian, bayar supplier dengan foto nota, bon, galon/gas, tutup kasir, riwayat | Selesai |
 | 3 | Gym | Belum |
 | 4 | Homestay | Belum |
 | 5 | Laporan gabungan | Belum |
@@ -33,6 +33,21 @@ Tempel ulang `Code.gs`, jalankan **setup** lagi (data tidak dihapus), lalu **Dep
 ### Superadmin lupa password atau HP hilang
 
 Jalankan fungsi **pulihkanSuperadmin** dari editor. Kode aktivasi baru muncul di Execution log.
+
+## Toko
+
+Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda dari penjualan iPos, lalu tutup kasir mencocokkannya.
+
+**Uang seharusnya** = uang kemarin + penjualan iPos + transfer + biaya admin + bayar bon tunai + ambil dari bos + galon/gas + pemasukan lain
+− tarik tunai − bon − rumah − breakfast − penjualan TF/QRIS − supplier tunai − agen tunai − pengeluaran lain
+
+- Yang dibayar lewat transfer (supplier TF, bayar bon TF, isi saldo agen lewat m-banking) dicatat, tapi tidak mengubah uang kasir.
+- Uang kemarin terisi otomatis dari tutup kasir sebelumnya: uang fisik dikurangi yang disetor ke bos.
+- Kalau hasilnya kurang atau lebih, penjelasannya wajib diisi.
+- Setelah tutup kasir, catatan hari itu terkunci. Hanya admin yang bisa membuka ulang tutup kasir terakhir, dengan password dan alasan yang tercatat di log.
+- Foto nota dan bukti transfer dikecilkan otomatis di HP (target 80 KB), lalu disimpan privat di Drive `TRI PUTRI/Foto/YYYY-MM`.
+- Harga galon/gas dikunci dari Pengaturan Toko, dan stoknya berkurang sendiri.
+- Riwayat dan rekap bulanan hanya untuk admin dan superadmin.
 
 ## Keamanan
 

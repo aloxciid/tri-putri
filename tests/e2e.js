@@ -51,20 +51,19 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   // Staff toko di laptop: hanya unitnya sendiri
   const pc = await buat({ viewport: { width: 1280, height: 800 } }); await foto(pc, '12-masuk-pc');
   await aktivasi(pc, 'ani.toko', kode, 'Kerang8Pantai'); await masuk(pc, 'ani.toko', 'salahsekali1'); await pc.waitForSelector('text=Username atau password salah');
-  await masuk(pc, 'ani.toko', 'Kerang8Pantai'); await pc.waitForSelector('text=Halo, Ani'); await foto(pc, '13-staff-pc');
-  assert.strictEqual(await pc.locator('.unit .kartu').count(), 1); assert.strictEqual(await pc.locator('nav >> text=Kelola Akun').count(), 0);
+  await masuk(pc, 'ani.toko', 'Kerang8Pantai'); await pc.waitForSelector('h1:text-is("Catatan Toko")'); await foto(pc, '13-staff-pc');
+  assert.strictEqual(await pc.locator('nav >> text=Kelola Akun').count(), 0); assert.strictEqual(await pc.locator('nav >> text=Riwayat Toko').count(), 0);
+  assert.strictEqual(await pc.locator('nav >> text=Uji Kompres Foto').count(), 0);
 
   // Kompres foto: gambar berisik beresolusi tinggi berisi angka nota
-  await ke(pc, 'Uji Kompres Foto');
   const besar = Buffer.from(await pc.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 3000; c.height = 4000; const x = c.getContext('2d'); x.fillStyle = '#d9d2c4'; x.fillRect(0, 0, 3000, 4000);
     const n = x.getImageData(0, 0, 3000, 4000); for (let i = 0; i < n.data.length; i += 4) { const r = (Math.random() - .5) * 24; n.data[i] += r; n.data[i + 1] += r; n.data[i + 2] += r; } x.putImageData(n, 0, 0);
     x.fillStyle = '#23304f'; x.font = '70px sans-serif'; for (let i = 0; i < 30; i++) x.fillText(`${i + 1}. Barang contoh ${i * 7}   ${(i * 13750 + 2500).toLocaleString('id-ID')}`, 200, 300 + i * 115);
     const b = await new Promise((k) => c.toBlob(k, 'image/jpeg', .9)); return Array.from(new Uint8Array(await b.arrayBuffer()));
   }));
-  await pc.setInputFiles('input[type=file]', { name: 'nota.jpg', mimeType: 'image/jpeg', buffer: besar }); await pc.waitForSelector('img.hasil', { timeout: 60000 });
-  const teks = await pc.locator('.sapaan').innerText(); console.log('Foto: ' + teks); assert.ok(Number(/menjadi (\d+) KB/.exec(teks)[1]) <= 80);
-  await foto(pc, '14-foto-pc');
+  const hasil = await pc.evaluate(async (a) => { const r = await Foto.kompres(new File([new Uint8Array(a)], 'x.jpg', { type: 'image/jpeg' }), Foto.JENIS.nota); return { kb: Math.round(r.blob.size / 1024), asal: r.asal }; }, Array.from(besar));
+  console.log('Foto: ' + JSON.stringify(hasil)); assert.ok(hasil.kb <= 80 && hasil.asal > 2e6);
 
   // Safari iPhone: tidak bisa membuat WebP, dan foto kamera membawa tanda putar (EXIF)
   const exif = Buffer.from('ffe1002245786966000049492a00080000000100120103000100000006000000000000000000', 'hex').subarray(0, 36);

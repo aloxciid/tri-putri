@@ -20,7 +20,7 @@ function setup() {
       folder = DriveApp.getRootFolder().createFolder(APP.FOLDER);
       p.setProperty('FOLDER_ID', folder.getId());
     }
-    ['Arsip', 'Backup'].forEach(function (n) { subfolder_(folder, n); });
+    ['Arsip', 'Backup', 'Foto'].forEach(function (n) { subfolder_(folder, n); });
 
     var ss;
     if (p.getProperty('DB_ID')) {

@@ -28,19 +28,35 @@
     });
   };
 
+  /** Menu dikelompokkan per unit, diurutkan menurut "urut". */
+  function menu() {
+    var grup = '', isi = [];
+    Object.keys(A.halaman).filter(function (k) { return boleh(A.halaman[k]); })
+      .sort(function (a, b) { return (A.halaman[a].urut || 0) - (A.halaman[b].urut || 0); }).forEach(function (k) {
+        var p = A.halaman[k];
+        if ((p.grup || '') !== grup) { grup = p.grup || ''; if (grup) isi.push(h('p.grup-menu', grup)); }
+        isi.push(h('button', { type: 'button', 'data-ke': k, onclick: function () { A.buka(k); } }, p.nama));
+      });
+    return isi;
+  }
+
+  /** Staff yang hanya memegang satu unit langsung masuk ke halaman unitnya. */
+  function awal() {
+    var u = A.user.unit, ke = { toko: 'toko' };
+    return u.length === 1 && ke[u[0]] && boleh(A.halaman[ke[u[0]]]) ? ke[u[0]] : 'beranda';
+  }
+
   A.tampil = function () {
     if (A.user.wajib2fa) { A.layarWajib2fa(); return; }
     var tutup = function () { document.body.classList.remove('menu'); };
     akar.replaceChildren(h('div.rangka',
       h('nav', { 'aria-label': 'Menu utama' }, h('div.logo', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), 'Tri Putri'),
-        Object.keys(A.halaman).filter(function (k) { return boleh(A.halaman[k]); }).map(function (k) {
-          return h('button', { type: 'button', 'data-ke': k, onclick: function () { A.buka(k); } }, A.halaman[k].nama);
-        }),
+        menu(),
         h('div.siapa', h('b', A.user.nama), h('span', A.user.roleNama), h('button', { type: 'button', onclick: A.keluar }, 'Keluar'))),
       h('div.tirai', { onclick: tutup }),
       h('div.badan', h('header', h('button.menu', { type: 'button', onclick: function () { document.body.classList.toggle('menu'); } }, h('span.garis', { 'aria-hidden': 'true' }), 'Menu'), h('h1', { id: 'judul' }), h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 })),
         h('main', { id: 'isi' }))));
-    A.buka('beranda');
+    A.buka(awal());
   };
 
   A.mulai = function () {

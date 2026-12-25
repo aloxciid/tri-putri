@@ -1,0 +1,355 @@
+/* TOKO TRI PUTRI: catatan harian, tutup kasir, bon, riwayat, dan pengaturan. */
+(function () {
+  'use strict';
+  var h = A.h, P = A.halaman, TOKO = ['superadmin', 'admin', 'stafftoko'], ADMIN = ['superadmin', 'admin'];
+
+  // Tombol catatan. tanda: + menambah uang kasir, − mengurangi, ± tergantung cara bayar.
+  var JENIS = [
+    ['transfer', 'Transfer', '+'], ['tarik', 'Tarik tunai', '−'], ['supplier', 'Bayar supplier', '±'], ['galon', 'Galon / gas', '+'],
+    ['bon', 'Bon pelanggan', '−'], ['bayarbon', 'Bayar bon', '±'], ['rumah', 'Rumah', '−'], ['breakfast', 'Breakfast', '−'],
+    ['nontunai', 'Penjualan TF / QRIS', '−'], ['ambilbos', 'Ambil dari bos', '+'], ['agen', 'Isi saldo agen', '±'],
+    ['masuk', 'Pemasukan lain', '+'], ['keluar', 'Pengeluaran lain', '−']
+  ];
+  var NAMA = {};
+  JENIS.forEach(function (j) { NAMA[j[0]] = j[1]; });
+  var BANTU = {
+    transfer: 'Pelanggan menyerahkan uang tunai, toko mentransfer.',
+    tarik: 'Pelanggan mentransfer ke toko, toko menyerahkan uang tunai.',
+    bon: 'Barang sudah di-scan di iPos tapi belum dibayar.',
+    rumah: 'Barang toko yang diambil untuk rumah bos (sudah di-scan di iPos).',
+    breakfast: 'Barang toko untuk breakfast homestay (sudah di-scan di iPos).',
+    nontunai: 'Penjualan di iPos yang dibayar lewat transfer atau QRIS.',
+    ambilbos: 'Uang tunai dari bos, misalnya untuk membayar supplier.',
+    agen: 'Isi saldo agen CIMB Niaga.',
+    galon: 'Hanya harga galon atau tabungnya. Isi ulangnya tetap lewat iPos.'
+  };
+  var kelasNominal = function (e) { return e > 0 ? 'plus' : e < 0 ? 'minus' : 'nol'; };
+  var segarkan = function () { A.buka(A.kini); };
+
+  // ---------- Formulir catatan ----------
+  function formulir(jenis, data, t) {
+    t = t || {};
+    var isian = [], f = {};
+    var uang = function (k, label, bantuan) { f[k] = A.uang({ required: true }, t[k]); isian.push(A.kolom(label, f[k], bantuan)); };
+    var teks = function (k, label, wajib, daftar, bantuan) {
+      var id = daftar ? 'daftar-' + k : null;
+      f[k] = h('input', { maxlength: 80, required: wajib, value: t[k] || '', list: id, autocomplete: 'off' });
+      isian.push(A.kolom(label + (wajib ? '' : ' (boleh kosong)'), f[k], bantuan));
+      if (daftar) isian.push(h('datalist', { id: id }, daftar.map(function (x) { return h('option', { value: x }); })));
+    };
+    var pilih = function (k, label, daftar, bawaan, ubah) { f[k] = A.pilihTombol(k, daftar, t[k] || bawaan, ubah); isian.push(A.kolom(label, f[k])); };
+    if (BANTU[jenis]) isian.push(h('p.redup', BANTU[jenis]));
+
+    if (jenis === 'transfer' || jenis === 'tarik') {
+      uang('nominal', 'Nominal ' + (jenis === 'transfer' ? 'transfer' : 'tarik tunai'));
+      f.bank = A.pilihan({ required: true }, [['', 'Pilih bank']].concat(data.bank.map(function (b) { return [b, b]; })), t.bank || '');
+      isian.push(A.kolom('Bank', f.bank));
+      f.admin = A.uang({}, t.admin);
+      var kolomAdmin = A.kolom('Biaya admin', f.admin);
+      f.gratisCek = h('input', { type: 'checkbox' });
+      f.gratis = h('input', { maxlength: 40, value: t.gratis || '', placeholder: 'Nama staff atau yang menggratiskan' });
+      var kolomGratis = A.kolom('Digratiskan oleh', f.gratis);
+      var aturGratis = function () { kolomAdmin.hidden = f.gratisCek.checked; kolomGratis.hidden = !f.gratisCek.checked; f.gratis.required = f.gratisCek.checked; };
+      f.gratisCek.checked = !!t.gratis;
+      f.gratisCek.addEventListener('change', aturGratis);
+      isian.push(kolomAdmin, h('label.centang', f.gratisCek, 'Gratis biaya admin'), kolomGratis);
+      aturGratis();
+      teks('nama', 'Nama pelanggan', false);
+    } else if (jenis === 'supplier') {
+      teks('nama', 'Nama supplier / PT / CV', true, data.supplier);
+      uang('nominal', 'Jumlah dibayar');
+      var bukti;
+      pilih('metode', 'Dibayar dengan', [['tunai', 'Uang kasir'], ['tf', 'Transfer']], 'tunai', function (v) { bukti.hidden = v !== 'tf'; });
+      pilih('cara', 'Jenis pembayaran', [['langsung', 'Bayar langsung'], ['tagihan', 'Nota tagihan']], 'langsung');
+      f.nota = A.isianFoto('Foto nota', 'nota', t.foto1);
+      f.bukti = bukti = A.isianFoto('Foto bukti transfer', 'nota', t.foto2);
+      bukti.hidden = (t.metode || 'tunai') !== 'tf';
+      isian.push(f.nota, bukti);
+    } else if (jenis === 'bon') {
+      teks('nama', 'Nama pelanggan', true, data.pelanggan.map(function (p) { return p.nama; }));
+      uang('nominal', 'Jumlah bon');
+    } else if (jenis === 'bayarbon') {
+      var punya = data.pelanggan.filter(function (p) { return p.saldo > 0 || p.nama === t.nama; });
+      if (!punya.length) return A.dialog(NAMA[jenis], h('p', 'Belum ada pelanggan yang punya bon.'));
+      f.nama = A.pilihan({ required: true }, [['', 'Pilih pelanggan']].concat(punya.map(function (p) { return [p.nama, p.nama + ' (sisa ' + A.rp(p.saldo) + ')']; })), t.nama || '');
+      isian.push(A.kolom('Pelanggan', f.nama));
+      uang('nominal', 'Jumlah dibayar');
+      pilih('metode', 'Dibayar dengan', [['tunai', 'Tunai'], ['tf', 'Transfer']], 'tunai');
+    } else if (jenis === 'rumah' || jenis === 'breakfast') {
+      teks('nama', 'Nama barang', true);
+      f.jumlah = h('input', { type: 'number', min: 1, max: 9999, inputmode: 'numeric', value: t.jumlah || '' });
+      isian.push(A.kolom('Jumlah barang (boleh kosong)', f.jumlah));
+      uang('nominal', 'Harga total');
+    } else if (jenis === 'galon') {
+      var total = h('p.total');
+      f.item = A.pilihan({ required: true }, [['', 'Pilih galon / tabung']].concat(data.galon.map(function (g) {
+        return [g.id, g.nama + ' · ' + A.rp(g.harga) + ' · stok ' + g.stok];
+      })), t.item || '');
+      f.jumlah = h('input', { type: 'number', min: 1, max: 100, inputmode: 'numeric', required: true, value: t.jumlah || 1 });
+      var hitung = function () {
+        var g = data.galon.filter(function (x) { return x.id === f.item.value; })[0];
+        total.textContent = g ? 'Total ' + A.rp(g.harga * (Number(f.jumlah.value) || 0)) : '';
+      };
+      f.item.addEventListener('change', hitung); f.jumlah.addEventListener('input', hitung);
+      isian.push(A.kolom('Galon / tabung', f.item), A.kolom('Jumlah', f.jumlah), total);
+      hitung();
+    } else if (jenis === 'nontunai') {
+      f.nama = A.pilihan({ required: true }, [['', 'Pilih']].concat(data.nontunai.map(function (x) { return [x, x]; })), t.nama || '');
+      isian.push(A.kolom('Penjualan', f.nama));
+      uang('nominal', 'Nominal');
+    } else if (jenis === 'agen') {
+      uang('nominal', 'Nominal');
+      pilih('metode', 'Sumber uang', [['tf', 'Transfer / m-banking'], ['tunai', 'Uang kasir']], 'tf');
+    } else if (jenis === 'masuk' || jenis === 'keluar') {
+      teks('nama', 'Keterangan', true);
+      uang('nominal', 'Nominal');
+      if (jenis === 'masuk') pilih('metode', 'Diterima sebagai', [['tunai', 'Tunai'], ['tf', 'Transfer']], 'tunai');
+    } else {
+      uang('nominal', 'Nominal');
+      teks('nama', 'Keterangan', false);
+    }
+    f.catatan = h('input', { maxlength: 200, value: t.catatan || '' });
+    isian.push(A.kolom('Catatan (boleh kosong)', f.catatan));
+
+    var d = A.dialog((t.id ? 'Ubah: ' : '') + NAMA[jenis], A.form(isian, 'Simpan', function () {
+      var kirim = { id: t.id, jenis: jenis, catatan: f.catatan.value };
+      Object.keys(f).forEach(function (k) {
+        if (['catatan', 'nota', 'bukti', 'gratisCek'].indexOf(k) !== -1) return;
+        var el = f[k];
+        kirim[k] = el.nilai ? el.nilai() : el.value;
+      });
+      if (f.gratisCek) { if (f.gratisCek.checked) kirim.admin = 0; else kirim.gratis = ''; }
+      if (f.nota) {
+        if (!f.nota.ada()) throw new Error('Foto nota wajib dilampirkan.');
+        if (kirim.metode === 'tf' && !f.bukti.ada()) throw new Error('Foto bukti transfer wajib dilampirkan.');
+        return Promise.all([f.nota.ambil(), kirim.metode === 'tf' ? f.bukti.ambil() : '']).then(function (x) {
+          kirim.foto = { nota: x[0], bukti: x[1] };
+          return A.api('tokoSimpan', kirim);
+        }).then(selesai);
+      }
+      return A.api('tokoSimpan', kirim).then(selesai);
+    }));
+    function selesai() { d.close(); A.pesan('Tersimpan.'); segarkan(); }
+    return d;
+  }
+
+  function hapus(t) {
+    A.yakin('Hapus catatan?', NAMA[t.jenis] + ' ' + A.rp(t.nominal) + (t.nama ? ', ' + t.nama : '') + ' akan dihapus.', 'Hapus', true).then(function (ya) {
+      if (ya) A.api('tokoHapus', { id: t.id }).then(function () { A.pesan('Dihapus.'); segarkan(); }, function (e) { A.pesan(e.message, true); });
+    });
+  }
+
+  function barisCatatan(t, data) {
+    var rinci = [t.bank, t.nama && t.jenis !== 'galon' ? t.nama : '', t.jenis === 'galon' ? t.jumlah + ' × ' + t.nama : '',
+      t.gratis ? 'admin gratis (' + t.gratis + ')' : t.admin ? 'admin ' + A.rp(t.admin) : '',
+      t.metode === 'tf' && t.efek === 0 ? 'lewat transfer' : '', t.cara === 'tagihan' ? 'nota tagihan' : ''].filter(Boolean).join(' · ');
+    return h('li.catatan',
+      h('div', h('b', t.jenisNama), rinci && h('span', rinci), t.catatan && h('span.redup', t.catatan),
+        h('span.redup', (A.jam(t.dibuat) ? A.jam(t.dibuat) + ' · ' : '') + t.olehNama),
+        (t.foto1 || t.foto2) && h('span.foto-tautan',
+          t.foto1 && h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(t.foto1, 'Nota ' + t.nama); } }, 'Lihat nota'),
+          t.foto2 && h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(t.foto2, 'Bukti transfer ' + t.nama); } }, 'Bukti TF'))),
+      h('div.kanan', h('b.nominal.' + kelasNominal(t.efek), (t.efek > 0 ? '+' : t.efek < 0 ? '−' : '') + A.rp(t.efek ? Math.abs(t.efek) : t.nominal)),
+        t.efek === 0 && h('span.redup', 'tidak memengaruhi kasir'),
+        data && t.bolehUbah && h('div.aksi',
+          h('button', { type: 'button', onclick: function () { formulir(t.jenis, data, t); } }, 'Ubah'),
+          h('button', { type: 'button', onclick: function () { hapus(t); } }, 'Hapus'))));
+  }
+
+  // ---------- Catatan hari ini ----------
+  P.toko = { nama: 'Catatan Toko', grup: 'Toko Tri Putri', urut: 10, role: TOKO, isi: function () {
+    return A.api('tokoHariIni').then(function (d) {
+      var kasir = d.uangKemarin + d.ringkasan.kas;
+      var saring = h('select', { 'aria-label': 'Tampilkan jenis' }, h('option', { value: '' }, 'Semua catatan'),
+        JENIS.filter(function (j) { return d.transaksi.some(function (t) { return t.jenis === j[0]; }); }).map(function (j) { return h('option', { value: j[0] }, j[1]); }));
+      var daftar = h('ul.daftar.catatan-daftar');
+      var tampil = function () {
+        var rows = d.transaksi.filter(function (t) { return !saring.value || t.jenis === saring.value; });
+        daftar.replaceChildren.apply(daftar, rows.length ? rows.map(function (t) { return barisCatatan(t, d); }) : [h('li', h('p.redup', 'Belum ada catatan.'))]);
+      };
+      saring.addEventListener('change', tampil);
+      tampil();
+      return h('div.toko',
+        h('section.ringkas-kas',
+          h('p', 'Uang kasir di luar penjualan iPos'), h('p.besar', A.rp(kasir)),
+          h('p.redup', 'Uang kemarin ' + A.rp(d.uangKemarin) + ' · ' + d.transaksi.length + ' catatan' +
+            (d.terakhir ? ' · tutup kasir terakhir ' + A.tglPanjang(d.terakhir) : ''))),
+        h('h2.subjudul', 'Tambah catatan'),
+        h('div.tombol-catat', JENIS.map(function (j) {
+          return h('button', { type: 'button', onclick: function () { formulir(j[0], d); } }, h('span.ikon-tanda.' + (j[2] === '+' ? 'plus' : j[2] === '−' ? 'minus' : 'nol'), { 'aria-hidden': 'true' }, j[2]), j[1]);
+        })),
+        h('button.utama.lebar', { type: 'button', onclick: function () { A.buka('tokoTutup'); } }, 'Tutup kasir'),
+        h('div.alat', h('h2.subjudul', 'Catatan hari berjalan'), d.transaksi.length > 5 && saring), daftar);
+    });
+  } };
+
+  // ---------- Tutup kasir ----------
+  function tabelRincian(d, uangKemarin, penjualan) {
+    var baris = function (k, n, kelas) { return h('tr' + (kelas ? '.' + kelas : ''), h('td', k), h('td.angka', A.rp(n))); };
+    var r = d.ringkasan || d.rincian, masuk = [], keluar = [], info = [];
+    masuk.push(baris('Uang kemarin', uangKemarin));
+    if (penjualan !== null) masuk.push(baris('Penjualan iPos', penjualan));
+    Object.keys(r.masuk).forEach(function (k) { masuk.push(baris(k, r.masuk[k])); });
+    Object.keys(r.keluar).forEach(function (k) { keluar.push(baris(k, r.keluar[k])); });
+    Object.keys(r.info).forEach(function (k) { info.push(baris(k, r.info[k])); });
+    return h('div.rincian',
+      h('table', h('caption', 'Uang masuk'), h('tbody', masuk)),
+      h('table', h('caption', 'Uang keluar'), h('tbody', keluar.length ? keluar : h('tr', h('td.redup', 'Tidak ada')))),
+      info.length > 0 && h('table', h('caption', 'Tidak memakai uang kasir'), h('tbody', info)));
+  }
+
+  function hasilSelisih(selisih) {
+    return selisih === 0 ? h('p.hasil-kas.pas', 'PAS') : h('p.hasil-kas.' + (selisih < 0 ? 'kurang' : 'lebih'), (selisih < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(selisih)));
+  }
+
+  P.tokoTutup = { nama: 'Tutup Kasir', grup: 'Toko Tri Putri', urut: 11, role: TOKO, isi: function () {
+    return A.api('tokoHariIni').then(function (d) {
+      var jamKini = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', hour12: false });
+      var kemarin = new Date(Date.parse(d.hariIni + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+      var min = d.terakhir ? new Date(Date.parse(d.terakhir + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10) : '';
+      var bawaan = Number(jamKini) < 6 && (!min || kemarin >= min) ? kemarin : d.hariIni;
+      if (min && min > d.hariIni) return h('div.sempit', h('p.sapaan', 'Hari ini sudah tutup kasir'), h('p', 'Tutup kasir terakhir: ' + A.tglPanjang(d.terakhir) + '. Catatan baru akan masuk ke tutup kasir berikutnya.'));
+      var tanggal = h('input', { type: 'date', required: true, value: bawaan, max: d.hariIni, min: min || undefined });
+      var penjualan = A.uang({ required: true }), laba = A.uang({ required: true }), fisik = A.uang({ required: true }), setor = A.uang({}, '0');
+      var catatan = h('textarea', { maxlength: 300, rows: 3 });
+      var hasil = h('div.kotak-hasil', { 'aria-live': 'polite' }), rincian = h('div');
+      var seharusnya = 0;
+      var hitung = function () {
+        seharusnya = d.uangKemarin + penjualan.nilai() + d.ringkasan.kas;
+        rincian.replaceChildren(tabelRincian(d, d.uangKemarin, penjualan.nilai()));
+        var s = fisik.nilai() - seharusnya;
+        hasil.replaceChildren(h('div.baris-hasil', h('span', 'Seharusnya'), h('b', A.rp(seharusnya))),
+          h('div.baris-hasil', h('span', 'Uang fisik'), h('b', fisik.value ? A.rp(fisik.nilai()) : '-')),
+          fisik.value ? hasilSelisih(s) : h('p.redup', 'Isi uang fisik untuk melihat hasilnya.'),
+          fisik.value && h('div.baris-hasil', h('span', 'Sisa di kasir untuk besok'), h('b', A.rp(fisik.nilai() - setor.nilai()))));
+        catatan.required = !!fisik.value && s !== 0;
+        catatanLabel.firstChild.textContent = catatan.required ? 'Penjelasan selisih (wajib)' : 'Catatan (boleh kosong)';
+      };
+      var catatanLabel = A.kolom('Catatan', catatan);
+      [penjualan, laba, fisik, setor].forEach(function (i) { i.addEventListener('input', hitung); });
+      hitung();
+      return h('div.tutup', h('section.kartu', h('h2', 'Hitung kasir'), A.form([
+          A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam tetap masuk ke tanggal ini.'),
+          A.kolom('Total penjualan di iPos', penjualan), A.kolom('Laba di iPos', laba),
+          A.kolom('Uang fisik di kasir (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor),
+          hasil, catatanLabel
+        ], 'Tutup kasir', function () {
+          if (setor.nilai() > fisik.nilai()) throw new Error('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
+          var s = fisik.nilai() - seharusnya;
+          return A.yakin('Tutup kasir ' + A.tglPanjang(tanggal.value) + '?', (s === 0 ? 'Hasilnya PAS. ' : 'Hasilnya ' + (s < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(s)) + '. ') +
+            'Setelah ditutup, catatan hari ini terkunci dan hanya admin yang bisa membukanya lagi.', 'Ya, tutup kasir').then(function (ya) {
+            if (!ya) return;
+            return A.api('tokoTutup', { tanggal: tanggal.value, penjualan: penjualan.nilai(), laba: laba.nilai(), fisik: fisik.nilai(), setor: setor.nilai(),
+              catatan: catatan.value, seharusnya: seharusnya }).then(function (r) {
+              A.dialog('Kasir sudah ditutup', h('div', hasilSelisih(r.selisih), h('p', 'Sisa uang di kasir untuk besok: ' + A.rp(r.sisa) + '.')));
+              A.buka('toko');
+            }, function (e) { if (e.kode === 'BERUBAH') { A.pesan(e.message, true); segarkan(); } throw e; });
+          });
+        })), h('section.kartu', h('h2', 'Rincian dari catatan'), rincian));
+    });
+  } };
+
+  // ---------- Bon pelanggan ----------
+  P.tokoBon = { nama: 'Bon Pelanggan', grup: 'Toko Tri Putri', urut: 12, role: TOKO, isi: function () {
+    return A.api('tokoBon').then(function (d) {
+      var ada = d.pelanggan.filter(function (p) { return p.saldo > 0; }), lunas = d.pelanggan.filter(function (p) { return p.saldo <= 0; });
+      var total = ada.reduce(function (a, p) { return a + p.saldo; }, 0);
+      var item = function (p) {
+        return h('li', h('details', h('summary', h('span', p.nama), h('b', A.rp(p.saldo))),
+          p.riwayat.length ? h('ul.riwayat', p.riwayat.map(function (r) {
+            return h('li', h('span', A.tglPanjang(r.tanggal) + ' · ' + (r.jenis === 'bon' ? 'Bon' : 'Bayar' + (r.metode === 'tf' ? ' (TF)' : '')) + ' · ' + r.olehNama),
+              h('b.' + (r.jenis === 'bon' ? 'minus' : 'plus'), A.rp(r.nominal)));
+          })) : h('p.redup', 'Riwayat lama sudah diarsip.')));
+      };
+      return h('div.sempit',
+        h('section.ringkas-kas', h('p', 'Total bon belum dibayar'), h('p.besar', A.rp(total)), h('p.redup', ada.length + ' pelanggan')),
+        d.admin && h('button', { type: 'button', onclick: function () {
+          var nama = h('input', { required: true, maxlength: 40 }), n = A.uang({ required: true });
+          var dlg = A.dialog('Bon lama', A.form([h('p', 'Untuk bon yang sudah ada sebelum aplikasi dipakai. Tidak memengaruhi uang kasir.'),
+            A.kolom('Nama pelanggan', nama), A.kolom('Jumlah bon', n)], 'Simpan', function () {
+            return A.api('tokoBonAwal', { nama: nama.value, nominal: n.nilai() }).then(function () { dlg.close(); segarkan(); });
+          }));
+        } }, 'Tambah bon lama'),
+        h('ul.daftar.bon', ada.length ? ada.map(item) : h('li', h('p.redup', 'Tidak ada bon yang belum dibayar.'))),
+        lunas.length > 0 && h('details.lunas', h('summary', 'Sudah lunas (' + lunas.length + ')'), h('ul.daftar.bon', lunas.map(item))));
+    });
+  } };
+
+  // ---------- Riwayat (admin) ----------
+  function detail(k) {
+    var isi = h('div', h('p.redup', 'Memuat…')), d = A.dialog('Tutup kasir ' + A.tglPanjang(k.tanggal), isi);
+    d.classList.add('lebar');
+    A.api('tokoDetail', { id: k.id, tanggal: k.tanggal }).then(function (r) {
+      isi.replaceChildren(hasilSelisih(r.selisih),
+        h('div.baris-hasil', h('span', 'Seharusnya'), h('b', A.rp(r.seharusnya))), h('div.baris-hasil', h('span', 'Uang fisik'), h('b', A.rp(r.fisik))),
+        h('div.baris-hasil', h('span', 'Laba iPos'), h('b', A.rp(r.laba))), h('div.baris-hasil', h('span', 'Disetor ke bos'), h('b', A.rp(r.setor))),
+        h('p.redup', 'Ditutup ' + r.olehNama + ', ' + A.waktu(r.dibuat)), r.catatan && h('p', 'Catatan: ' + r.catatan),
+        tabelRincian(r, r.uangKemarin, r.penjualan),
+        h('h3', r.transaksi.length + ' catatan'), h('ul.daftar.catatan-daftar', r.transaksi.map(function (t) { return barisCatatan(t, null); })),
+        r.bisaBuka && A.form([h('p', 'Buka ulang kalau ada catatan yang perlu diperbaiki. Setelah diperbaiki, staff harus tutup kasir lagi.'),
+          A.kolom('Alasan', h('input', { name: 'alasan', required: true, maxlength: 200 }))], 'Buka ulang tutup kasir', function (f) {
+          return A.api('tokoBukaUlang', { id: r.id, alasan: f.elements.alasan.value }).then(function () { d.close(); A.pesan('Tutup kasir dibuka ulang.'); segarkan(); });
+        }, 'bahaya'));
+    }, function (e) { isi.replaceChildren(h('p.galat', e.message)); });
+  }
+
+  P.tokoRiwayat = { nama: 'Riwayat Toko', grup: 'Toko Tri Putri', urut: 13, role: ADMIN, isi: function () {
+    var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
+    function muat(b) {
+      wadah.replaceChildren(h('p.redup', 'Memuat…'));
+      A.api('tokoRiwayat', b ? { bulan: b } : {}).then(function (r) {
+        bulan.value = r.bulan;
+        var x = r.rekap, angka = function (k, n, kelas) { return h('div.angka-kartu' + (kelas ? '.' + kelas : ''), h('span', k), h('b', A.rp(n || 0))); };
+        wadah.replaceChildren(
+          x.hari ? h('div.angka-grid', angka('Penjualan iPos', x.penjualan), angka('Laba iPos', x.laba), angka('Biaya admin', x.admin),
+            angka('Transfer', x.transfer), angka('Tarik tunai', x.tarik), angka('Bayar supplier', x.supplier), angka('Bon baru', x.bon),
+            angka('Rumah', x.rumah), angka('Breakfast', x.breakfast), angka('Galon / gas', x.galon), angka('Disetor ke bos', x.setor),
+            angka('Total kurang', x.kurang, x.kurang ? 'minus' : ''), angka('Total lebih', x.lebih)) : null,
+          h('p.redup', r.tutup.length + ' hari tutup kasir' + (r.arsip ? ', dibuka dari arsip' : '')),
+          h('ul.daftar', r.tutup.map(function (k) {
+            return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { detail(k); }, onkeydown: function (e) { if (e.key === 'Enter') detail(k); } },
+              h('div', h('b', A.tglPanjang(k.tanggal)), h('span.redup', 'Penjualan ' + A.rp(k.penjualan) + ' · ' + k.olehNama)),
+              h('span.tanda.' + (k.selisih === 0 ? 'baik' : 'awas'), k.selisih === 0 ? 'Pas' : (k.selisih < 0 ? 'Kurang ' : 'Lebih ') + A.rp(Math.abs(k.selisih))));
+          })));
+      }, function (e) { wadah.replaceChildren(h('p.galat', e.message)); });
+    }
+    muat();
+    return h('div', A.kolom('Bulan', bulan), wadah);
+  } };
+
+  // ---------- Pengaturan toko (admin) ----------
+  P.tokoAtur = { nama: 'Pengaturan Toko', grup: 'Toko Tri Putri', urut: 14, role: ADMIN, isi: function () {
+    return A.api('tokoAtur').then(function (d) {
+      var baris = d.galon.map(function (g) {
+        return { id: g.id, nama: h('input', { value: g.nama, maxlength: 40, required: true, 'aria-label': 'Nama' }), harga: A.uang({ required: true, 'aria-label': 'Harga ' + g.nama }, g.harga),
+          stok: g.stok, tambah: h('input', { type: 'number', min: 0, max: 9999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok ' + g.nama }),
+          koreksi: h('input', { type: 'number', min: 0, max: 99999, inputmode: 'numeric', placeholder: String(g.stok), 'aria-label': 'Koreksi stok ' + g.nama }) };
+      });
+      var tbody = h('div.galon-atur');
+      var gambar = function () {
+        tbody.replaceChildren.apply(tbody, baris.map(function (b) {
+          return h('div.galon-baris', A.kolom('Nama', b.nama), A.kolom('Harga galon / tabung', b.harga),
+            h('div.kolom', h('span', 'Stok sekarang'), h('b.stok', b.id ? String(b.stok) : 'baru')), A.kolom('Tambah stok', b.tambah),
+            b.id && A.kolom('Koreksi stok (bila hitungan beda)', b.koreksi));
+        }));
+      };
+      gambar();
+      var teksDaftar = function (a) { return h('textarea', { rows: Math.min(10, a.length + 1), required: true }, a.join('\n')); };
+      var bank = teksDaftar(d.bank), nontunai = teksDaftar(d.nontunai), awal = A.uang({});
+      var simpan = function (data) { return A.api('tokoSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
+      var pecah = function (t) { return t.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
+      return h('div.unit',
+        h('section.kartu', h('h2', 'Galon dan gas'), h('p.redup', 'Harga di sini dipakai otomatis saat staff mencatat. Stok berkurang sendiri setiap penjualan.'),
+          A.form([tbody, h('button', { type: 'button', onclick: function () {
+            baris.push({ id: '', nama: h('input', { maxlength: 40, required: true }), harga: A.uang({ required: true }), stok: 0, tambah: h('input', { type: 'number', min: 0, inputmode: 'numeric' }) });
+            gambar();
+          } }, 'Tambah jenis')], 'Simpan galon dan gas', function () {
+            return simpan({ galon: baris.map(function (b) { return { id: b.id, nama: b.nama.value, harga: b.harga.nilai(), tambah: Number(b.tambah.value) || 0, stokBaru: b.koreksi ? b.koreksi.value : '' }; }) });
+          })),
+        h('section.kartu', h('h2', 'Daftar bank'), A.form([A.kolom('Satu bank per baris', bank)], 'Simpan daftar bank', function () { return simpan({ bank: pecah(bank) }); })),
+        h('section.kartu', h('h2', 'Penjualan TF / QRIS'), A.form([A.kolom('Satu nama per baris', nontunai, 'Contoh: Komputer, Rokok Dane.')], 'Simpan daftar', function () { return simpan({ nontunai: pecah(nontunai) }); })),
+        !d.terakhir.id && h('section.kartu', h('h2', 'Uang kasir awal'), A.form([h('p', 'Uang di kasir sebelum aplikasi dipakai. Hanya bisa diisi sebelum tutup kasir pertama. Sekarang: ' + A.rp(d.terakhir.sisa) + '.'),
+          A.kolom('Uang kemarin awal', awal)], 'Simpan', function () { return simpan({ uangAwal: awal.nilai() }); })));
+    });
+  } };
+})();
