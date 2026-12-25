@@ -72,9 +72,9 @@
       return A.api('lihatLog', b ? { bulan: b } : {}).then(function (r) {
         bulan.value = r.bulan;
         wadah.replaceChildren(h('p.redup', r.total + ' catatan' + (r.arsip ? ', dibuka dari arsip' : '') + (r.total > 300 ? '. Yang tampil 300 terbaru.' : '')),
-          r.log.length ? tabel(['Waktu', 'Akun', 'Kejadian', 'Rincian'], r.log.map(function (x) {
-            return h('tr', h('td', A.waktu(x.waktu)), h('td', x.username), h('td', x.aksi.replace(/_/g, ' ').toLowerCase()), h('td', x.rincian));
-          })) : h('p', 'Tidak ada catatan di bulan ini.'));
+          r.log.length ? h('div.log', tabel(['Waktu', 'Akun', 'Kejadian', 'Rincian'], r.log.map(function (x) {
+            return h('tr', h('td', A.waktu(x.waktu)), h('td', x.username), h('td.kejadian', x.aksi.replace(/_/g, ' ').toLowerCase()), h('td', x.rincian));
+          }))) : h('p', 'Tidak ada catatan di bulan ini.'));
       }).catch(function (e) { wadah.replaceChildren(h('p.galat', e.message)); });
     }
     muat();

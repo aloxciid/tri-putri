@@ -38,7 +38,7 @@
         }),
         h('div.siapa', h('b', A.user.nama), h('span', A.user.roleNama), h('button', { type: 'button', onclick: A.keluar }, 'Keluar'))),
       h('div.tirai', { onclick: tutup }),
-      h('div.badan', h('header', h('button.menu', { type: 'button', onclick: function () { document.body.classList.toggle('menu'); } }, 'Menu'), h('h1', { id: 'judul' })),
+      h('div.badan', h('header', h('button.menu', { type: 'button', onclick: function () { document.body.classList.toggle('menu'); } }, h('span.garis', { 'aria-hidden': 'true' }), 'Menu'), h('h1', { id: 'judul' }), h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 })),
         h('main', { id: 'isi' }))));
     A.buka('beranda');
   };

@@ -3,8 +3,8 @@
   'use strict';
   var h = A.h, akar = document.getElementById('akar');
 
-  function layar(judul, ket, isi) {
-    akar.replaceChildren(h('main.gerbang',
+  function layar(judul, ket, isi, ringkas) {
+    akar.replaceChildren(h('main.gerbang' + (ringkas ? '.ringkas' : ''),
       h('section.merek', h('img', { src: 'img/logo-512.png', alt: '', width: 150, height: 150 }), h('h1', 'Tri Putri'),
         h('p', 'Toko Tri Putri'), h('p', 'The Central Gym'), h('p', 'Tri Putri Homestay')),
       h('section.lembar', h('h2', judul), ket && h('p.redup', ket), isi)));
@@ -50,7 +50,7 @@
         return Promise.resolve().then(function () { return baru.ambil(user.value); }).then(function (k) {
           return A.api('aktivasi', { username: user.value, kode: kode.value, kunci: k });
         }).then(function () { A.layarMasuk(); A.pesan('Akun aktif. Silakan masuk.'); });
-      }), h('button.polos', { type: 'button', onclick: A.layarMasuk }, 'Kembali ke halaman masuk')]);
+      }), h('button.polos', { type: 'button', onclick: A.layarMasuk }, 'Kembali ke halaman masuk')], true);
   };
 
   /** Isi pemasangan 2 langkah; selesai() dipanggil setelah aktif. */
@@ -82,6 +82,7 @@
 
   A.layarWajib2fa = function () {
     layar('Verifikasi 2 langkah', 'Superadmin wajib memasangnya sebelum memakai aplikasi. Kalau password bocor, akun tetap tidak bisa dibuka tanpa HP Anda.',
-      [A.pasang2fa(A.tampil), h('button.polos', { type: 'button', onclick: A.keluar }, 'Keluar')]);
+      [A.pasang2fa(A.tampil), h('button.polos', { type: 'button', onclick: A.keluar }, 'Keluar')], true);
+    window.scrollTo(0, 0);
   };
 })();
