@@ -1,0 +1,75 @@
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const { mulai } = require('./server');
+const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
+
+(async () => {
+  const { m, tutup } = await mulai(8099), URLNYA = 'http://localhost:8099/';
+  const br = await chromium.launch(), galat = [];
+  const buat = async (o) => {
+    const c = await br.newContext(o), p = await c.newPage();
+    p.on('console', (x) => { if (x.type() === 'error') galat.push(x.text()); }); p.on('pageerror', (e) => galat.push(e.message));
+    p.setDefaultTimeout(8000); await p.goto(URLNYA); return p;
+  };
+  const luber = async (p, n) => { const x = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(x <= 0, n + ' melebar ' + x + 'px'); };
+  const foto = async (p, n) => { await p.waitForTimeout(250); await luber(p, n); await p.screenshot({ path: path.join(OUT, n + '.png') }); };
+  const aktivasi = async (p, user, kode, sandi) => {
+    await p.click('text=Aktivasi akun baru'); await p.fill('[name=username]', user); await p.getByLabel('Kode aktivasi').fill(kode);
+    const s = p.locator('.sandi input'); await s.nth(0).fill(sandi); await s.nth(1).fill(sandi); await p.click('button:text-is("Aktifkan")');
+    await p.waitForSelector('h2:text-is("Masuk")');
+  };
+  const masuk = async (p, user, sandi) => { await p.fill('[name=username]', user); await p.locator('.sandi input').fill(sandi); await p.click('button:text-is("Masuk")'); };
+  const ke = async (p, nama) => { if (await p.locator('header .menu').isVisible()) await p.click('header .menu'); await p.click(`nav >> text="${nama}"`); await p.waitForSelector(`h1:text-is("${nama}")`); await p.waitForFunction(() => !/Memuat…/.test(document.getElementById('isi').textContent)); };
+
+  // Superadmin di HP
+  const hp = await buat({ viewport: { width: 390, height: 844 } }), a = m.aktivasiLog();
+  await foto(hp, '1-masuk-hp');
+  await hp.click('text=Aktivasi akun baru'); await hp.fill('[name=username]', a.user); await hp.getByLabel('Kode aktivasi').fill(a.kode);
+  for (const i of [0, 1]) await hp.locator('.sandi input').nth(i).fill('admin12345');
+  await hp.click('button:text-is("Aktifkan")'); await hp.waitForSelector('text=terlalu mudah ditebak'); await foto(hp, '2-aktivasi-hp');
+  await hp.click('text=Kembali ke halaman masuk');
+  const SB = 'Melati7Gunung'; await aktivasi(hp, a.user, a.kode, SB); await masuk(hp, a.user, SB);
+  await hp.waitForSelector('text=Superadmin wajib'); await hp.click('button:text-is("Mulai")');
+  await hp.locator('dialog .sandi input').fill(SB); await hp.click('button:text-is("Lanjutkan")');
+  const rahasia = (await hp.locator('code.kunci').innerText()).replace(/\s/g, ''); await foto(hp, '3-2langkah-hp');
+  await hp.getByLabel('Kode 6 angka').fill(m.totp(rahasia)); await hp.click('button:text-is("Aktifkan")');
+  await hp.waitForSelector('text=Halo, Superadmin'); await foto(hp, '4-beranda-hp');
+  await hp.click('header .menu'); await foto(hp, '5-menu-hp'); await hp.click('nav >> text=Beranda');
+
+  // Buat akun staff
+  await ke(hp, 'Kelola Akun'); await hp.click('text=Tambah akun');
+  await hp.getByLabel('Nama', { exact: true }).fill('Ani <img src=x onerror=alert(1)>'); await hp.getByLabel(/^Username/).fill('ani.toko');
+  await hp.click('button:text-is("Simpan")'); await hp.waitForSelector('text=tanpa simbol khusus');
+  await hp.getByLabel('Nama', { exact: true }).fill('Ani'); await hp.click('button:text-is("Simpan")');
+  const kode = await hp.locator('code.kunci').innerText(); await foto(hp, '6-kode-hp'); await hp.click('dialog >> text=Tutup'); await foto(hp, '7-akun-hp');
+  for (const [n, f] of [['Log Aktivitas', '8-log-hp'], ['Arsip & Backup', '9-arsip-hp'], ['Cek Keamanan', '10-keamanan-hp'], ['Akun Saya', '11-saya-hp']]) { await ke(hp, n); await hp.waitForTimeout(400); await foto(hp, f); }
+  await ke(hp, 'Arsip & Backup'); await hp.click('text=Backup sekarang'); await hp.waitForSelector('text=dibuat.');
+  await hp.reload(); await hp.waitForSelector('text=Halo, Superadmin');
+
+  // Staff toko di laptop: hanya unitnya sendiri
+  const pc = await buat({ viewport: { width: 1280, height: 800 } }); await foto(pc, '12-masuk-pc');
+  await aktivasi(pc, 'ani.toko', kode, 'Kerang8Pantai'); await masuk(pc, 'ani.toko', 'salahsekali1'); await pc.waitForSelector('text=Username atau password salah');
+  await masuk(pc, 'ani.toko', 'Kerang8Pantai'); await pc.waitForSelector('text=Halo, Ani'); await foto(pc, '13-staff-pc');
+  assert.strictEqual(await pc.locator('.unit .kartu').count(), 1); assert.strictEqual(await pc.locator('nav >> text=Kelola Akun').count(), 0);
+
+  // Kompres foto: gambar berisik beresolusi tinggi berisi angka nota
+  await ke(pc, 'Uji Kompres Foto');
+  const besar = Buffer.from(await pc.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 3000; c.height = 4000; const x = c.getContext('2d'); x.fillStyle = '#d9d2c4'; x.fillRect(0, 0, 3000, 4000);
+    const n = x.getImageData(0, 0, 3000, 4000); for (let i = 0; i < n.data.length; i += 4) { const r = (Math.random() - .5) * 24; n.data[i] += r; n.data[i + 1] += r; n.data[i + 2] += r; } x.putImageData(n, 0, 0);
+    x.fillStyle = '#23304f'; x.font = '70px sans-serif'; for (let i = 0; i < 30; i++) x.fillText(`${i + 1}. Barang contoh ${i * 7}   ${(i * 13750 + 2500).toLocaleString('id-ID')}`, 200, 300 + i * 115);
+    const b = await new Promise((k) => c.toBlob(k, 'image/jpeg', .9)); return Array.from(new Uint8Array(await b.arrayBuffer()));
+  }));
+  await pc.setInputFiles('input[type=file]', { name: 'nota.jpg', mimeType: 'image/jpeg', buffer: besar }); await pc.waitForSelector('img.hasil', { timeout: 60000 });
+  const teks = await pc.locator('.sapaan').innerText(); console.log('Foto: ' + teks); assert.ok(Number(/menjadi (\d+) KB/.exec(teks)[1]) <= 80);
+  await foto(pc, '14-foto-pc');
+
+  // Ganti role: staff langsung keluar
+  const id = m.ctx.bacaTabel_('Users').find((u) => u.username === 'ani.toko').id; m.ctx.matikanSesi_(id);
+  await pc.click('nav >> text=Akun Saya'); await pc.waitForSelector('h2:text-is("Masuk")');
+  assert.strictEqual(await pc.evaluate(() => localStorage.length), 0);
+  await hp.click('header .menu'); await hp.click('nav >> text=Keluar'); await hp.waitForSelector('h2:text-is("Masuk")');
+  console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
+  await br.close(); tutup(); console.log('e2e lulus');
+})().catch((e) => { console.error(e); process.exit(1); });

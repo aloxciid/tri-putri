@@ -1,0 +1,66 @@
+# Tri Putri
+
+Satu aplikasi untuk **Toko Tri Putri**, **The Central Gym**, dan **Tri Putri Homestay**.
+Tampilan di GitHub Pages (`docs/`), server di Google Apps Script (`apps-script/`), data di Google Sheets dan Drive.
+
+| Tahap | Isi | Status |
+|---|---|---|
+| 1 | Login, 5 role, kelola akun, keamanan, arsip dan backup, mesin kompres foto | Selesai |
+| 2 | Toko | Belum |
+| 3 | Gym | Belum |
+| 4 | Homestay | Belum |
+| 5 | Laporan gabungan | Belum |
+
+## Cara pasang
+
+Lebih mudah lewat laptop. Pakai akun Google yang akan menyimpan semua data, dan aktifkan verifikasi 2 langkah di akun Google itu.
+
+1. Buka [script.google.com](https://script.google.com), buat **Project baru**, beri nama `Tri Putri`.
+2. Hapus isi `Code.gs`, lalu tempel seluruh isi [`apps-script-gabungan/Code.gs`](apps-script-gabungan/Code.gs).
+3. **Project Settings** (ikon gerigi) > centang **Show "appsscript.json"**. Kembali ke Editor, buka `appsscript.json`, ganti isinya dengan [`apps-script-gabungan/appsscript.json`](apps-script-gabungan/appsscript.json). Simpan.
+4. Pilih fungsi **setup** di atas, tekan **Run**, lalu beri izin. Google menampilkan peringatan "belum diverifikasi" karena ini script buatan sendiri: **Advanced** > **Go to Tri Putri**.
+5. Di **Execution log** muncul username dan kode aktivasi superadmin. Catat, jangan dibagikan.
+6. **Deploy** > **New deployment** > jenis **Web app**. Execute as: **Me**. Who has access: **Anyone**. Salin URL yang berakhiran `/exec`.
+7. Di GitHub, buka `docs/js/config.js`, tempel URL tadi di `API_URL`, lalu Commit.
+8. Di GitHub: **Settings** > **Pages** > Source **Deploy from a branch** > `main` dan folder `/docs` > Save.
+9. Beberapa menit kemudian buka alamat Pages, pilih **Aktivasi akun baru**, dan masukkan data dari langkah 5.
+10. Buka menu **Cek Keamanan**. Semuanya harus "Aman".
+
+### Memperbarui
+
+Tempel ulang `Code.gs`, jalankan **setup** lagi (data tidak dihapus), lalu **Deploy > Manage deployments > Edit > Version: New version**. Jangan membuat deployment baru, karena URL-nya akan berubah.
+
+### Superadmin lupa password atau HP hilang
+
+Jalankan fungsi **pulihkanSuperadmin** dari editor. Kode aktivasi baru muncul di Execution log.
+
+## Keamanan
+
+- Tidak ada password bawaan. Akun baru memakai kode sekali pakai (48 jam), dan pemiliknya membuat password sendiri.
+- Password tidak pernah dikirim. Browser mengolahnya dengan PBKDF2 300.000 putaran, lalu server menyimpan HMAC dengan salt per akun dan kunci rahasia yang terpisah dari database.
+- Verifikasi 2 langkah wajib untuk superadmin dan tersedia untuk semua role.
+- Salah 5 kali: terkunci 15 menit, lalu 1 jam, lalu 6 jam.
+- Sesi berakhir sendiri, paling banyak 3 perangkat per akun, dan langsung mati saat role diubah, akun dinonaktifkan, atau password direset.
+- Setiap aksi diperiksa di server. Aksi yang tidak terdaftar ditolak. Tindakan penting meminta password lagi.
+- Log aktivitas berantai: baris yang diubah atau dihapus langsung di Sheets ketahuan di menu Cek Keamanan.
+- Arsip baru menggantikan data utama setelah isinya terbukti sama.
+
+### Batas yang perlu diketahui
+
+- **Akun Google pemilik adalah kunci utama.** Siapa pun yang menguasainya bisa membuka semua data. Jangan bagikan folder `TRI PUTRI` ke siapa pun.
+- Apps Script tidak memberi tahu alamat IP pengunjung, jadi pemblokiran dilakukan per akun, bukan per IP.
+- Orang yang tahu username seseorang bisa sengaja membuat akun itu terkunci sementara. Jangan menyebarkan username.
+- Alamat server bisa dilihat siapa saja. Orang iseng tidak bisa membaca data, tapi bisa menghabiskan kuota harian Google dengan permintaan massal.
+- Kekuatan password diperiksa di browser, karena server memang tidak pernah melihat password aslinya.
+- HP yang tidak dikunci tetap berisiko. Pakai kunci layar, dan keluarkan perangkat yang hilang lewat Reset di Kelola Akun.
+
+## Pengembangan
+
+```sh
+./gabung.sh                  # setelah mengubah apps-script/*.gs
+node tests/backend.test.js   # server, di atas tiruan layanan Google
+node tests/e2e.js            # browser (perlu Playwright)
+node tests/server.js         # coba di http://localhost:8080
+```
+
+Repo ini publik. Jangan menaruh password, kode aktivasi, atau data transaksi di sini.

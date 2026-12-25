@@ -1,0 +1,2 @@
+{ "name": "Tri Putri", "short_name": "Tri Putri", "start_url": "./", "display": "standalone", "background_color": "#f5f3f1", "theme_color": "#3d2036",
+  "icons": [{ "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

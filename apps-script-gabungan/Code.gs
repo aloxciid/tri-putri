@@ -1,0 +1,1019 @@
+// TRI PUTRI: dibuat otomatis oleh gabung.sh dari folder apps-script/. Jangan diedit di sini.
+
+// ================= Config.gs =================
+/**
+ * TRI PUTRI: Toko Tri Putri, The Central Gym, Tri Putri Homestay
+ * Konfigurasi dan skema database.
+ * Repo ini publik: JANGAN menulis password, kode, atau ID file di sini.
+ */
+
+var APP = {
+  NAMA: 'Tri Putri',
+  VERSI: '1.0.0',             // samakan dengan VERSI di docs/js/app.js
+  FOLDER: 'TRI PUTRI',
+  DB_NAMA: 'DB_TriPutri',
+  SIMPAN_BACKUP: 8,
+  TANGGAL_ARSIP: 5,           // bulan lalu diarsip tiap tanggal 5
+  MAKS_PERMINTAAN: 20000,     // ukuran permintaan maksimal (karakter)
+  MAKS_PER_MENIT: 120,        // permintaan per sesi per menit
+  MAKS_SESI_AKUN: 3,          // jumlah perangkat per akun
+  AKTIVASI_JAM: 48,
+  KONFIRMASI_MENIT: 10
+};
+
+var UNIT = {
+  toko: 'Toko Tri Putri',
+  gym: 'The Central Gym',
+  homestay: 'Tri Putri Homestay'
+};
+
+// diam: jam tanpa aktivitas sampai keluar otomatis. maks: umur sesi terlama (jam).
+var ROLE = {
+  superadmin:    { nama: 'Superadmin',     unit: ['toko', 'gym', 'homestay'], diam: 4,  maks: 24 },
+  admin:         { nama: 'Admin',          unit: ['toko', 'gym', 'homestay'], diam: 8,  maks: 72 },
+  staffgym:      { nama: 'Staff Gym',      unit: ['gym'],                     diam: 12, maks: 168 },
+  stafftoko:     { nama: 'Staff Toko',     unit: ['toko'],                    diam: 12, maks: 168 },
+  staffhomestay: { nama: 'Staff Homestay', unit: ['homestay'],                diam: 12, maks: 168 }
+};
+
+// Urutan kolom setiap sheet. Semua sel disimpan sebagai teks.
+var SKEMA = {
+  Users: ['id', 'username', 'nama', 'role', 'aktif', 'salt', 'hash', 'aktivasiHash', 'aktivasiSampai',
+          'totp', 'totpAktif', 'totpLangkah', 'dibuat', 'loginAkhir'],
+  Pengaturan: ['kunci', 'nilai'],
+  Log: ['id', 'waktu', 'userId', 'username', 'aksi', 'rincian', 'sebelum', 'hash'],
+  Rekap_Bulanan: ['bulan', 'unit', 'kunci', 'nilai', 'diubah'],
+  Arsip_Index: ['bulan', 'fileId', 'jumlah', 'sidik', 'dibuat']
+};
+
+// Tabel yang dipindah ke arsip tiap bulan -> kolom tanggalnya.
+// Tabel toko, gym, dan homestay ditambahkan di tahap berikutnya.
+var TABEL_BULANAN = { Log: 'waktu' };
+
+// ================= Db.gs =================
+/** Lapisan database (Google Sheets). Semua nilai disimpan sebagai teks. */
+
+var _ssCache = {};
+
+function props_() { return PropertiesService.getScriptProperties(); }
+
+function bukaSS_(id) {
+  if (!_ssCache[id]) _ssCache[id] = SpreadsheetApp.openById(id);
+  return _ssCache[id];
+}
+
+function dbUtama_() {
+  var id = props_().getProperty('DB_ID');
+  if (!id) throw new Error('Database belum dibuat. Jalankan fungsi setup.');
+  return bukaSS_(id);
+}
+
+function tz_() { return Session.getScriptTimeZone() || 'Asia/Makassar'; }
+function sekarangIso_() { return Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'HH:mm:ss"); }
+function bulanIni_() { return sekarangIso_().slice(0, 7); }
+
+/**
+ * Cegah "formula injection": teks yang diawali = + - @ diberi tanda petik,
+ * sehingga Sheets menyimpannya sebagai teks biasa dan tidak menjalankannya.
+ */
+function amanSel_(v) {
+  var s = v === undefined || v === null ? '' : String(v).replace(/^'+/, '');
+  return /^[=+\-@\t\r\n]/.test(s) ? "'" + s : s;
+}
+
+function keBaris_(nama, o) {
+  return SKEMA[nama].map(function (k) { return amanSel_(o[k]); });
+}
+
+function sheet_(nama, ss) {
+  var sh = (ss || dbUtama_()).getSheetByName(nama);
+  if (!sh) throw new Error('Sheet ' + nama + ' tidak ada. Jalankan setup.');
+  return sh;
+}
+
+/** Baca satu tabel menjadi array objek; _row = nomor baris di sheet. */
+function bacaTabel_(nama, ss) {
+  var sh = sheet_(nama, ss), kolom = SKEMA[nama], n = sh.getLastRow(), hasil = [];
+  if (n < 2) return hasil;
+  sh.getRange(2, 1, n - 1, kolom.length).getValues().forEach(function (r, i) {
+    var o = { _row: i + 2 }, isi = false;
+    kolom.forEach(function (k, j) {
+      var v = r[j];
+      if (v instanceof Date) v = Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm:ss");
+      // Tanda petik pengaman dari amanSel_ dibuang bila Sheets ikut menyimpannya
+      o[k] = v === null || v === undefined ? '' : String(v).replace(/^'/, '');
+      if (o[k] !== '') isi = true;
+    });
+    if (isi) hasil.push(o);
+  });
+  return hasil;
+}
+
+function tulisBaris_(sh, baris, nama, objs) {
+  var maks = sh.getMaxRows(), akhir = baris + objs.length - 1;
+  if (akhir > maks) sh.insertRowsAfter(maks, akhir - maks);
+  sh.getRange(baris, 1, objs.length, SKEMA[nama].length)
+    .setNumberFormat('@')
+    .setValues(objs.map(function (o) { return keBaris_(nama, o); }));
+}
+
+function tambahBaris_(nama, objs, ss) {
+  if (!objs.length) return;
+  var sh = sheet_(nama, ss);
+  tulisBaris_(sh, sh.getLastRow() + 1, nama, objs);
+}
+
+function ubahBaris_(nama, o, ss) { tulisBaris_(sheet_(nama, ss), o._row, nama, [o]); }
+
+function hapusBaris_(nama, rows, ss) {
+  if (!rows.length) return;
+  var sh = sheet_(nama, ss);
+  // Sheets menolak menghapus semua baris yang tidak dibekukan
+  if (sh.getMaxRows() - rows.length < 2) sh.insertRowsAfter(sh.getMaxRows(), 5);
+  var urut = rows.slice().sort(function (a, b) { return b - a; });
+  for (var i = 0; i < urut.length; i++) {
+    var akhir = urut[i], awal = akhir;
+    while (i + 1 < urut.length && urut[i + 1] === awal - 1) { awal--; i++; }
+    sh.deleteRows(awal, akhir - awal + 1);
+  }
+}
+
+/** Buat sheet bila belum ada. Kolom baru di versi berikutnya dipetakan menurut nama kolom. */
+function siapkanSheet_(ss, nama) {
+  var sh = ss.getSheetByName(nama) || ss.insertSheet(nama);
+  var kolom = SKEMA[nama], nBaris = sh.getLastRow(), nKolom = sh.getLastColumn();
+  if (nBaris >= 1 && nKolom >= 1) {
+    var lama = sh.getRange(1, 1, 1, nKolom).getValues()[0].map(String);
+    var hilang = lama.filter(function (k) { return k && kolom.indexOf(k) === -1; });
+    if (hilang.length) throw new Error('Kolom ' + hilang.join(', ') + ' di sheet ' + nama + ' tidak dikenal. Setup dihentikan supaya data tidak hilang.');
+    if (nBaris >= 2 && lama.join('|') !== kolom.join('|')) {
+      var baru = sh.getRange(2, 1, nBaris - 1, nKolom).getValues().map(function (r) {
+        return kolom.map(function (k) { var p = lama.indexOf(k); return p === -1 ? '' : amanSel_(r[p]); });
+      });
+      sh.getRange(2, 1, baru.length, kolom.length).setNumberFormat('@').setValues(baru);
+    }
+  }
+  sh.getRange(1, 1, sh.getMaxRows(), kolom.length).setNumberFormat('@');
+  sh.getRange(1, 1, 1, kolom.length).setValues([kolom]).setFontWeight('bold').setBackground('#efe7ec');
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+// ================= Keamanan.gs =================
+/**
+ * Keamanan: hash, sesi, pembatasan percobaan, verifikasi 2 langkah, dan log berantai.
+ *
+ * SECRET (kunci rahasia acak) hanya ada di Script Properties, tidak di Sheets maupun GitHub.
+ * Jadi salinan database saja tidak cukup untuk menebak password atau memalsukan sesi.
+ */
+
+/** Kesalahan yang aman ditampilkan ke pengguna. Kesalahan lain disamarkan oleh Code.gs. */
+function tolak_(pesan, kode) {
+  var e = new Error(pesan);
+  e.aman = true;
+  e.kode = kode || '';
+  return e;
+}
+
+function hex_(bytes) {
+  return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+
+function rahasia_() {
+  var s = props_().getProperty('SECRET');
+  if (!s) throw new Error('SECRET belum ada. Jalankan setup.');
+  return s;
+}
+
+/** HMAC-SHA256 dengan kunci rahasia. "guna" memisahkan pemakaian supaya hasilnya tidak bisa ditukar. */
+function hmac_(guna, teks) {
+  return hex_(Utilities.computeHmacSha256Signature(guna + '|' + teks, rahasia_(), Utilities.Charset.UTF_8));
+}
+
+/** Bandingkan tanpa membocorkan posisi karakter yang berbeda lewat lama waktunya. */
+function sama_(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  var beda = 0;
+  for (var i = 0; i < a.length; i++) beda |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return beda === 0;
+}
+
+function acakHex_() {
+  return hmac_('acak', Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid());
+}
+
+/** Kode acak tanpa huruf yang mirip (0/O, 1/I/L). */
+function kodeAcak_(n) {
+  var abjad = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', h = acakHex_(), s = ''; // 31 karakter
+  for (var i = 0; s.length < n; i += 2) {
+    if (i >= h.length) { h = acakHex_(); i = 0; }
+    var b = parseInt(h.substr(i, 2), 16);
+    if (b < 248) s += abjad.charAt(b % 31); // 248 = 8 x 31, supaya merata
+  }
+  return s;
+}
+
+// ---------- Pembatasan percobaan ----------
+
+function bacaGagal_(username) {
+  try { return JSON.parse(props_().getProperty('gagal_' + username) || '{"n":0,"s":0}'); } catch (e) { return { n: 0, s: 0 }; }
+}
+
+function cekTerkunci_(username) {
+  var g = bacaGagal_(username);
+  if (g.s > Date.now()) {
+    throw tolak_('Terlalu banyak percobaan. Coba lagi ' + Math.ceil((g.s - Date.now()) / 60000) + ' menit lagi.', 'TERKUNCI');
+  }
+}
+
+/** Kunci tiap kelipatan 5 kali gagal: 15 menit, 1 jam, lalu 6 jam. */
+function catatGagal_(user, sebab) {
+  var g = bacaGagal_(user.username);
+  g.n++;
+  if (g.n % 5 === 0) {
+    var menit = g.n === 5 ? 15 : g.n === 10 ? 60 : 360;
+    g.s = Date.now() + menit * 60000;
+    catat_(user, 'AKUN_TERKUNCI', menit + ' menit, setelah ' + g.n + ' kali gagal');
+  } else {
+    catat_(user, 'GAGAL_MASUK', sebab);
+  }
+  props_().setProperty('gagal_' + user.username, JSON.stringify(g));
+}
+
+function hapusGagal_(username) { props_().deleteProperty('gagal_' + username); }
+
+/** Batas permintaan per sesi, supaya satu perangkat tidak menghabiskan kuota Apps Script. */
+function batasLaju_(kunci) {
+  var c = CacheService.getScriptCache(), k = 'laju_' + kunci + '_' + Math.floor(Date.now() / 60000);
+  var n = Number(c.get(k) || 0) + 1;
+  if (n > APP.MAKS_PER_MENIT) throw tolak_('Terlalu banyak permintaan. Tunggu satu menit.', 'LAJU');
+  c.put(k, String(n), 90);
+}
+
+// ---------- Sesi ----------
+// Yang disimpan hanya HMAC token. Isi: u=user, r=role, n=nama, k=username, v=versi, b=dibuat,
+// t=terakhir dipakai, p=perangkat, s=konfirmasi password sampai, w=wajib pasang 2 langkah.
+
+function kunciSesi_(token) { return 'sesi_' + hmac_('sesi', token).slice(0, 48); }
+
+function versiUser_(id) { return props_().getProperty('versi_' + id) || '0'; }
+
+function sesiAkun_(userId) {
+  var semua = props_().getProperties();
+  return Object.keys(semua).filter(function (k) { return k.indexOf('sesi_') === 0; }).map(function (k) {
+    var s; try { s = JSON.parse(semua[k]); } catch (e) { s = {}; }
+    return { k: k, s: s };
+  }).filter(function (x) { return x.s.u === userId; });
+}
+
+function sesiHidup_(s) {
+  var r = ROLE[s.r], kini = Date.now();
+  return !!r && s.v === versiUser_(s.u) && kini - s.t < r.diam * 3600000 && kini - s.b < r.maks * 3600000;
+}
+
+function buatSesi_(user, perangkat) {
+  var token = acakHex_(), kini = Date.now();
+  var lain = sesiAkun_(user.id).filter(function (x) {
+    if (sesiHidup_(x.s)) return true;
+    props_().deleteProperty(x.k);
+    return false;
+  }).sort(function (a, b) { return b.s.t - a.s.t; });
+  lain.slice(APP.MAKS_SESI_AKUN - 1).forEach(function (x) { props_().deleteProperty(x.k); });
+  props_().setProperty(kunciSesi_(token), JSON.stringify({
+    u: user.id, r: user.role, n: user.nama, k: user.username, v: versiUser_(user.id), b: kini, t: kini, p: perangkat, s: 0,
+    w: user.role === 'superadmin' && user.totpAktif !== 'TRUE' ? 1 : 0
+  }));
+  return token;
+}
+
+function simpanSesi_(sesi) {
+  var isi = {};
+  Object.keys(sesi).forEach(function (k) { if (k !== '_k') isi[k] = sesi[k]; });
+  props_().setProperty(sesi._k, JSON.stringify(isi));
+}
+
+function cekSesi_(token) {
+  var habis = function () { return tolak_('Sesi berakhir. Silakan masuk lagi.', 'SESI'); };
+  if (!/^[0-9a-f]{64}$/.test(String(token || ''))) throw habis();
+  var k = kunciSesi_(token), isi = props_().getProperty(k), s;
+  if (!isi) throw habis();
+  try { s = JSON.parse(isi); } catch (e) { throw habis(); }
+  if (!sesiHidup_(s)) { props_().deleteProperty(k); throw habis(); }
+  s._k = k;
+  if (Date.now() - s.t > 600000) { s.t = Date.now(); simpanSesi_(s); }
+  return s;
+}
+
+/** Naikkan versi akun: semua sesinya langsung mati, kecuali sesi yang disebut. */
+function matikanSesi_(userId, kecuali) {
+  var v = String(Number(versiUser_(userId)) + 1);
+  props_().setProperty('versi_' + userId, v);
+  sesiAkun_(userId).forEach(function (x) { if (!kecuali || x.k !== kecuali._k) props_().deleteProperty(x.k); });
+  if (kecuali) { kecuali.v = v; simpanSesi_(kecuali); }
+}
+
+/** Bersihkan sesi kedaluwarsa (dipanggil oleh backup mingguan). */
+function bersihkanSesi_() {
+  var semua = props_().getProperties();
+  Object.keys(semua).forEach(function (k) {
+    if (k.indexOf('sesi_') !== 0) return;
+    var s; try { s = JSON.parse(semua[k]); } catch (e) { s = null; }
+    if (!s || !sesiHidup_(s)) props_().deleteProperty(k);
+  });
+}
+
+// ---------- Verifikasi 2 langkah (TOTP, RFC 6238) ----------
+
+var B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function keBase32_(bytes) {
+  var bit = 0, nilai = 0, s = '';
+  bytes.forEach(function (b) {
+    nilai = (nilai << 8) | (b & 255); bit += 8;
+    while (bit >= 5) { s += B32.charAt((nilai >>> (bit - 5)) & 31); bit -= 5; nilai &= (1 << bit) - 1; }
+  });
+  return s;
+}
+
+function hexKeBytes_(h) {
+  var a = [];
+  for (var i = 0; i < h.length; i += 2) { var b = parseInt(h.substr(i, 2), 16); a.push(b > 127 ? b - 256 : b); }
+  return a;
+}
+
+/** Rahasia TOTP disamarkan dengan aliran HMAC, jadi tidak terbaca di Sheets. */
+function samarkan_(hex, userId, nonce) {
+  var arus = hmac_('totp', userId + '|' + nonce), s = '';
+  for (var i = 0; i < hex.length; i++) s += (parseInt(hex[i], 16) ^ parseInt(arus[i], 16)).toString(16);
+  return s;
+}
+
+function rahasiaTotp_(user) {
+  var p = String(user.totp).split(':');
+  return p.length === 2 ? samarkan_(p[1], user.id, p[0]) : '';
+}
+
+function kodeTotp_(hex, langkah) {
+  var pesan = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (var i = 7, n = langkah; i >= 0; i--) { var b = n % 256; pesan[i] = b > 127 ? b - 256 : b; n = Math.floor(n / 256); }
+  var h = Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_1, pesan, hexKeBytes_(hex)).map(function (x) { return x & 255; });
+  var o = h[19] & 15;
+  var angka = ((h[o] & 127) * 16777216 + h[o + 1] * 65536 + h[o + 2] * 256 + h[o + 3]) % 1000000;
+  return ('00000' + angka).slice(-6);
+}
+
+/** Mengembalikan langkah waktu yang cocok, atau 0. Kode yang sudah dipakai ditolak. */
+function cekTotp_(user, kode) {
+  kode = String(kode || '').replace(/\s/g, '');
+  var hex = rahasiaTotp_(user);
+  if (!hex || !/^\d{6}$/.test(kode)) return 0;
+  var kini = Math.floor(Date.now() / 30000), cocok = 0;
+  [-1, 0, 1].forEach(function (d) {
+    if (sama_(kodeTotp_(hex, kini + d), kode) && kini + d > Number(user.totpLangkah || 0)) cocok = kini + d;
+  });
+  return cocok;
+}
+
+// ---------- Log berantai ----------
+// Hash setiap baris mencakup hash baris sebelumnya: baris yang diubah, dihapus,
+// atau disisipkan langsung di Sheets akan ketahuan saat Cek Keamanan.
+
+function hashLog_(r) {
+  return hmac_('log', JSON.stringify([r.id, r.waktu, r.userId, r.username, r.aksi, r.rincian, r.sebelum]));
+}
+
+/** Harus dipanggil saat kunci tulis sedang dipegang. */
+function catat_(user, aksi, rincian) {
+  var r = {
+    id: 'L' + Date.now().toString(36) + acakHex_().slice(0, 8), waktu: sekarangIso_(),
+    userId: user.id || user.u || '', username: user.username || user.k || '', aksi: aksi,
+    rincian: String(rincian || '').slice(0, 300), sebelum: props_().getProperty('LOG_AKHIR') || ''
+  };
+  r.hash = hashLog_(r);
+  tambahBaris_('Log', [r]);
+  props_().setProperty('LOG_AKHIR', r.hash);
+}
+
+/** Periksa rantai log di database utama. Kembalikan pesan masalah, atau '' bila utuh. */
+function periksaLog_() {
+  var rows = bacaTabel_('Log'), akhir = props_().getProperty('LOG_AKHIR') || '';
+  var awal = props_().getProperty('LOG_ARSIP') || '';
+  for (var i = 0; i < rows.length; i++) {
+    if (!sama_(rows[i].hash, hashLog_(rows[i]))) return 'Isi baris ' + rows[i]._row + ' pernah diubah.';
+    if (rows[i].sebelum !== (i ? rows[i - 1].hash : awal)) return 'Ada baris hilang sebelum baris ' + rows[i]._row + '.';
+  }
+  if ((rows.length ? rows[rows.length - 1].hash : awal) !== akhir) return 'Baris terakhir hilang.';
+  return '';
+}
+
+// ================= Auth.gs =================
+/**
+ * Masuk, aktivasi, password, dan verifikasi 2 langkah milik sendiri.
+ *
+ * Password asli tidak pernah dikirim. Browser mengubahnya dulu dengan PBKDF2 (300.000 putaran)
+ * menjadi "kunci" 64 karakter hex, lalu server menyimpan HMAC-nya dengan salt per akun + SECRET.
+ */
+
+function cekKunci_(k) {
+  if (typeof k !== 'string' || !/^[0-9a-f]{64}$/.test(k)) throw tolak_('Password tidak terbaca. Muat ulang aplikasi.');
+  return k;
+}
+
+function rapikanUsername_(u) { return String(u || '').trim().toLowerCase(); }
+function usernameSah_(u) { return /^[a-z][a-z0-9._]{3,23}$/.test(u); }
+
+function hashKunci_(user, kunci) { return hmac_('password', user.id + '|' + user.salt + '|' + kunci); }
+
+function cariUser_(pred) { return bacaTabel_('Users').filter(pred)[0] || null; }
+
+function userSesi_(sesi) {
+  var u = cariUser_(function (x) { return x.id === sesi.u; });
+  if (!u || u.aktif !== 'TRUE') throw tolak_('Akun tidak aktif.', 'SESI');
+  return u;
+}
+
+function profil_(sesi) {
+  return { id: sesi.u, nama: sesi.n, username: sesi.k, role: sesi.r, roleNama: ROLE[sesi.r].nama, unit: ROLE[sesi.r].unit, wajib2fa: !!sesi.w };
+}
+
+function labelPerangkat_(p) { return String(p || 'Tidak dikenal').replace(/[^A-Za-z0-9 .,\/()-]/g, '').slice(0, 40); }
+
+/** Dijalankan sebelum mengambil kunci tulis, supaya percobaan massal ditolak dengan murah. */
+function saringMasuk_(d) {
+  if (!usernameSah_(rapikanUsername_(d.username))) throw tolak_('Username atau password salah.');
+  cekTerkunci_(rapikanUsername_(d.username));
+}
+
+function aksiMasuk_(d) {
+  var username = rapikanUsername_(d.username), kunci = cekKunci_(d.kunci);
+  cekTerkunci_(username);
+  var salah = tolak_('Username atau password salah.');
+  var u = cariUser_(function (x) { return x.username === username; });
+  // Tetap menghitung hash walau akun tidak ada, supaya waktunya tidak membocorkan username
+  var cocok = sama_(hashKunci_(u || { id: '-', salt: '-' }, kunci), u && u.hash ? u.hash : 'x');
+  if (!u) throw salah;
+  if (!cocok || u.aktif !== 'TRUE') { catatGagal_(u, 'password salah atau akun nonaktif'); throw salah; }
+  if (u.totpAktif === 'TRUE') {
+    if (!d.kode) return { perlu2fa: true };
+    var langkah = cekTotp_(u, d.kode);
+    if (!langkah) { catatGagal_(u, 'kode 2 langkah salah'); throw tolak_('Kode verifikasi salah atau sudah dipakai.', 'KODE'); }
+    u.totpLangkah = String(langkah);
+  }
+  hapusGagal_(username);
+  u.loginAkhir = sekarangIso_();
+  ubahBaris_('Users', u);
+  var token = buatSesi_(u, labelPerangkat_(d.perangkat));
+  catat_(u, 'MASUK', labelPerangkat_(d.perangkat));
+  return { token: token, user: profil_(cekSesi_(token)) };
+}
+
+function aksiKeluar_(d, sesi) {
+  props_().deleteProperty(sesi._k);
+  catat_(sesi, 'KELUAR', '');
+  return {};
+}
+
+function aksiProfil_(d, sesi) { return { user: profil_(sesi), versi: APP.VERSI }; }
+
+// ---------- Aktivasi ----------
+// Akun baru dan reset password memakai kode sekali pakai. Pemilik akun membuat passwordnya sendiri,
+// jadi superadmin pun tidak tahu password staff.
+
+function buatAktivasi_(u) {
+  var kode = kodeAcak_(12);
+  u.salt = acakHex_().slice(0, 32);
+  u.hash = '';
+  u.aktivasiHash = hmac_('aktivasi', u.id + '|' + kode);
+  u.aktivasiSampai = String(Date.now() + APP.AKTIVASI_JAM * 3600000);
+  return kode.replace(/(.{4})(?=.)/g, '$1-');
+}
+
+function aksiAktivasi_(d) {
+  var username = rapikanUsername_(d.username), kunci = cekKunci_(d.kunci);
+  cekTerkunci_(username);
+  var kode = String(d.kode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var salah = tolak_('Username atau kode aktivasi salah, atau kodenya sudah kedaluwarsa.');
+  var u = cariUser_(function (x) { return x.username === username; });
+  var cocok = sama_(hmac_('aktivasi', (u ? u.id : '-') + '|' + kode), u && u.aktivasiHash ? u.aktivasiHash : 'x');
+  if (!u) throw salah;
+  if (!cocok || u.aktif !== 'TRUE' || Number(u.aktivasiSampai) < Date.now()) { catatGagal_(u, 'kode aktivasi salah'); throw salah; }
+  u.hash = hashKunci_(u, kunci);
+  u.aktivasiHash = ''; u.aktivasiSampai = '';
+  ubahBaris_('Users', u);
+  hapusGagal_(username);
+  matikanSesi_(u.id);
+  catat_(u, 'AKTIVASI', 'Password dibuat');
+  return {};
+}
+
+// ---------- Konfirmasi password untuk tindakan penting ----------
+
+function pastikanPassword_(sesi, kunci) {
+  cekTerkunci_(sesi.k);
+  var u = userSesi_(sesi);
+  if (!sama_(hashKunci_(u, cekKunci_(kunci)), u.hash)) { catatGagal_(u, 'konfirmasi password salah'); throw tolak_('Password salah.'); }
+  hapusGagal_(sesi.k);
+  return u;
+}
+
+function aksiKonfirmasi_(d, sesi) {
+  pastikanPassword_(sesi, d.kunci);
+  sesi.s = Date.now() + APP.KONFIRMASI_MENIT * 60000;
+  simpanSesi_(sesi);
+  return {};
+}
+
+function aksiGantiPassword_(d, sesi) {
+  var u = pastikanPassword_(sesi, d.kunci);
+  if (cekKunci_(d.kunciBaru) === d.kunci) throw tolak_('Password baru harus berbeda dari yang lama.');
+  u.salt = acakHex_().slice(0, 32);
+  u.hash = hashKunci_(u, d.kunciBaru);
+  ubahBaris_('Users', u);
+  matikanSesi_(u.id, sesi);
+  catat_(u, 'GANTI_PASSWORD', 'Perangkat lain dikeluarkan');
+  return {};
+}
+
+// ---------- Verifikasi 2 langkah ----------
+
+function aksiAkunSaya_(d, sesi) {
+  var u = userSesi_(sesi);
+  return {
+    user: profil_(sesi), totpAktif: u.totpAktif === 'TRUE',
+    sesi: sesiAkun_(sesi.u).filter(function (x) { return sesiHidup_(x.s); }).map(function (x) {
+      return { perangkat: x.s.p, masuk: x.s.b, terakhir: x.s.t, ini: x.k === sesi._k };
+    }).sort(function (a, b) { return b.terakhir - a.terakhir; })
+  };
+}
+
+function aksiMulai2fa_(d, sesi) {
+  var u = userSesi_(sesi);
+  if (u.totpAktif === 'TRUE') throw tolak_('Verifikasi 2 langkah sudah aktif.');
+  var hex = acakHex_().slice(0, 40), nonce = acakHex_().slice(0, 16);
+  u.totp = nonce + ':' + samarkan_(hex, u.id, nonce);
+  u.totpAktif = 'FALSE'; u.totpLangkah = '';
+  ubahBaris_('Users', u);
+  return { rahasia: keBase32_(hexKeBytes_(hex)) };
+}
+
+function aksiAktifkan2fa_(d, sesi) {
+  var u = userSesi_(sesi);
+  if (u.totpAktif === 'TRUE') throw tolak_('Verifikasi 2 langkah sudah aktif.');
+  cekTerkunci_(u.username);
+  var langkah = cekTotp_(u, d.kode);
+  if (!langkah) { catatGagal_(u, 'kode 2 langkah salah'); throw tolak_('Kode salah. Pastikan jam HP disetel otomatis, lalu coba kode berikutnya.'); }
+  u.totpAktif = 'TRUE'; u.totpLangkah = String(langkah);
+  ubahBaris_('Users', u);
+  sesi.w = 0;
+  matikanSesi_(u.id, sesi);
+  catat_(u, 'AKTIFKAN_2_LANGKAH', '');
+  return { user: profil_(sesi) };
+}
+
+function aksiMatikan2fa_(d, sesi) {
+  if (sesi.r === 'superadmin') throw tolak_('Superadmin wajib memakai verifikasi 2 langkah.');
+  var u = userSesi_(sesi);
+  u.totp = ''; u.totpAktif = 'FALSE'; u.totpLangkah = '';
+  ubahBaris_('Users', u);
+  catat_(u, 'MATIKAN_2_LANGKAH', '');
+  return {};
+}
+
+function aksiKeluarkanLain_(d, sesi) {
+  matikanSesi_(sesi.u, sesi);
+  catat_(sesi, 'KELUARKAN_PERANGKAT_LAIN', '');
+  return {};
+}
+
+// ================= Akun.gs =================
+/** Kelola akun (khusus superadmin). Akun tidak pernah dihapus, hanya dinonaktifkan, supaya riwayatnya utuh. */
+
+function akunPublik_(u) {
+  return {
+    id: u.id, username: u.username, nama: u.nama, role: u.role, roleNama: (ROLE[u.role] || {}).nama || u.role,
+    aktif: u.aktif === 'TRUE', totpAktif: u.totpAktif === 'TRUE', loginAkhir: u.loginAkhir,
+    status: u.hash ? 'siap' : Number(u.aktivasiSampai) > Date.now() ? 'menunggu' : 'kedaluwarsa',
+    terkunci: bacaGagal_(u.username).s > Date.now()
+  };
+}
+
+function cekNama_(n) {
+  n = String(n || '').trim().replace(/\s+/g, ' ');
+  if (n.length < 2 || n.length > 40 || /[<>"`\\=]/.test(n)) throw tolak_('Nama harus 2 sampai 40 karakter, tanpa simbol khusus.');
+  return n;
+}
+
+function cekRole_(r) {
+  if (!Object.prototype.hasOwnProperty.call(ROLE, String(r))) throw tolak_('Role tidak dikenal.');
+  return String(r);
+}
+
+function akunLain_(id, sesi) {
+  if (id === sesi.u) throw tolak_('Akun sendiri diubah lewat menu Akun Saya.');
+  var u = cariUser_(function (x) { return x.id === id; });
+  if (!u) throw tolak_('Akun tidak ditemukan.');
+  return u;
+}
+
+function aksiDaftarAkun_() { return { akun: bacaTabel_('Users').map(akunPublik_) }; }
+
+function aksiBuatAkun_(d, sesi) {
+  var username = rapikanUsername_(d.username), nama = cekNama_(d.nama), role = cekRole_(d.role);
+  if (!usernameSah_(username)) throw tolak_('Username 4 sampai 24 karakter: huruf kecil, angka, titik, atau garis bawah, dan diawali huruf.');
+  if (cariUser_(function (x) { return x.username === username; })) throw tolak_('Username sudah dipakai.');
+  var u = { id: 'U' + acakHex_().slice(0, 12), username: username, nama: nama, role: role, aktif: 'TRUE', totpAktif: 'FALSE', dibuat: sekarangIso_() };
+  var kode = buatAktivasi_(u);
+  tambahBaris_('Users', [u]);
+  catat_(sesi, 'BUAT_AKUN', username + ' sebagai ' + role);
+  return { username: username, kode: kode, jam: APP.AKTIVASI_JAM };
+}
+
+function aksiUbahAkun_(d, sesi) {
+  var u = akunLain_(d.id, sesi), nama = cekNama_(d.nama), role = cekRole_(d.role), aktif = d.aktif === true ? 'TRUE' : 'FALSE';
+  var beda = [];
+  if (u.nama !== nama) beda.push('nama ' + u.nama + ' > ' + nama);
+  if (u.role !== role) beda.push('role ' + u.role + ' > ' + role);
+  if (u.aktif !== aktif) beda.push(aktif === 'TRUE' ? 'diaktifkan' : 'dinonaktifkan');
+  if (!beda.length) return {};
+  u.nama = nama; u.role = role; u.aktif = aktif;
+  ubahBaris_('Users', u);
+  matikanSesi_(u.id);
+  catat_(sesi, 'UBAH_AKUN', u.username + ': ' + beda.join(', '));
+  return {};
+}
+
+function aksiResetAkun_(d, sesi) {
+  var u = akunLain_(d.id, sesi), kode = buatAktivasi_(u);
+  u.totp = ''; u.totpAktif = 'FALSE'; u.totpLangkah = '';
+  ubahBaris_('Users', u);
+  matikanSesi_(u.id);
+  hapusGagal_(u.username);
+  catat_(sesi, 'RESET_AKUN', u.username);
+  return { username: u.username, kode: kode, jam: APP.AKTIVASI_JAM };
+}
+
+// ================= Arsip.gs =================
+/**
+ * Arsip bulanan dan backup.
+ * Tanggal 5: semua bulan yang sudah lewat dipindah ke satu file Arsip_YYYY-MM.
+ * Aman diulang: baris yang sudah tersalin tidak disalin dua kali, dan data utama
+ * baru dihapus setelah isi arsip terbukti sama persis.
+ */
+
+function folderUtama_() {
+  var id = props_().getProperty('FOLDER_ID');
+  if (!id) throw new Error('Folder belum dibuat. Jalankan setup.');
+  return DriveApp.getFolderById(id);
+}
+
+function subfolder_(induk, nama) {
+  var it = induk.getFoldersByName(nama);
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed()) return f; }
+  return induk.createFolder(nama);
+}
+
+function denganKunci_(fn) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(120000);
+  try { return fn(); } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+}
+
+var SISTEM = { id: 'SISTEM', username: 'sistem' };
+
+function isiBaris_(nama, r) { return JSON.stringify(SKEMA[nama].map(function (k) { return r[k]; })); }
+
+function sidikArsip_(ss) {
+  return hmac_('arsip', Object.keys(TABEL_BULANAN).map(function (t) {
+    return ss.getSheetByName(t) ? t + bacaTabel_(t, ss).map(function (r) { return isiBaris_(t, r); }).join('\n') : t;
+  }).join('\n\n'));
+}
+
+function bulanSiapArsip_() {
+  var ini = bulanIni_(), set = {};
+  Object.keys(TABEL_BULANAN).forEach(function (t) {
+    bacaTabel_(t).forEach(function (r) {
+      var b = r[TABEL_BULANAN[t]].slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(b) && b < ini) set[b] = true;
+    });
+  });
+  return Object.keys(set).sort();
+}
+
+function arsipkanBulan_(bulan) {
+  var idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0], ss;
+  if (idx) {
+    ss = bukaSS_(idx.fileId);
+  } else {
+    ss = SpreadsheetApp.create('Arsip_' + bulan);
+    DriveApp.getFileById(ss.getId()).moveTo(subfolder_(subfolder_(folderUtama_(), 'Arsip'), bulan.slice(0, 4)));
+    _ssCache[ss.getId()] = ss;
+    tambahBaris_('Arsip_Index', [{ bulan: bulan, fileId: ss.getId(), jumlah: '0', dibuat: sekarangIso_() }]);
+    idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0];
+  }
+
+  var hapus = {};
+  Object.keys(TABEL_BULANAN).forEach(function (t) {
+    siapkanSheet_(ss, t);
+    var pindah = bacaTabel_(t).filter(function (r) { return r[TABEL_BULANAN[t]].slice(0, 7) === bulan; });
+    var ada = {};
+    bacaTabel_(t, ss).forEach(function (r) { ada[r.id] = true; });
+    tambahBaris_(t, pindah.filter(function (r) { return !ada[r.id]; }), ss);
+    hapus[t] = pindah;
+  });
+  ss.getSheets().forEach(function (sh) {
+    if (!TABEL_BULANAN[sh.getName()] && sh.getLastRow() === 0) ss.deleteSheet(sh);
+  });
+  SpreadsheetApp.flush();
+
+  // Bandingkan isi, bukan hanya jumlah baris
+  var total = 0;
+  Object.keys(hapus).forEach(function (t) {
+    var salinan = {};
+    bacaTabel_(t, ss).forEach(function (r) { salinan[r.id] = isiBaris_(t, r); total++; });
+    hapus[t].forEach(function (r) {
+      if (salinan[r.id] !== isiBaris_(t, r)) throw new Error('Arsip ' + bulan + ' tidak sama dengan data utama. Data utama tidak dihapus.');
+    });
+  });
+
+  idx.jumlah = String(total);
+  idx.sidik = sidikArsip_(ss);
+  ubahBaris_('Arsip_Index', idx);
+  if (hapus.Log && hapus.Log.length) props_().setProperty('LOG_ARSIP', hapus.Log[hapus.Log.length - 1].hash);
+  Object.keys(hapus).forEach(function (t) { hapusBaris_(t, hapus[t].map(function (r) { return r._row; })); });
+  return { bulan: bulan, jumlah: total };
+}
+
+function arsipkanSemua_(user) {
+  return bulanSiapArsip_().map(function (b) {
+    var h = arsipkanBulan_(b);
+    catat_(user, 'ARSIP', b + ': ' + h.jumlah + ' baris');
+    return h;
+  });
+}
+
+/** Pemicu tanggal 5. */
+function arsipOtomatis() { return denganKunci_(function () { return arsipkanSemua_(SISTEM); }); }
+
+/** Pemicu mingguan. */
+function backupMingguan() {
+  return denganKunci_(function () { bersihkanSesi_(); return buatBackup_(SISTEM); });
+}
+
+function buatBackup_(user) {
+  var folder = subfolder_(folderUtama_(), 'Backup');
+  SpreadsheetApp.flush();
+  var nama = 'Backup_' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd_HHmm');
+  DriveApp.getFileById(props_().getProperty('DB_ID')).makeCopy(nama, folder);
+  var semua = [], it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(); if (/^Backup_\d{4}-/.test(f.getName())) semua.push(f); }
+  semua.sort(function (a, b) { return b.getName() < a.getName() ? -1 : 1; });
+  semua.slice(APP.SIMPAN_BACKUP).forEach(function (f) { f.setTrashed(true); });
+  catat_(user, 'BACKUP', nama);
+  return { nama: nama };
+}
+
+function aksiDaftarArsip_() {
+  return {
+    arsip: bacaTabel_('Arsip_Index').map(function (r) {
+      return { bulan: r.bulan, jumlah: Number(r.jumlah), dibuat: r.dibuat };
+    }).sort(function (a, b) { return a.bulan < b.bulan ? 1 : -1; }),
+    siap: bulanSiapArsip_(), tanggal: APP.TANGGAL_ARSIP
+  };
+}
+
+function aksiArsipkan_(d, sesi) {
+  var h = arsipkanSemua_(sesi);
+  if (!h.length) throw tolak_('Belum ada bulan yang bisa diarsip.');
+  return { hasil: h };
+}
+
+function aksiBackup_(d, sesi) { return buatBackup_(sesi); }
+
+function aksiLihatLog_(d) {
+  var bulan = String(d.bulan || bulanIni_()), ss = null;
+  if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
+  var idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0];
+  if (idx) ss = bukaSS_(idx.fileId);
+  var rows = bacaTabel_('Log', ss).filter(function (r) { return r.waktu.slice(0, 7) === bulan; });
+  return {
+    bulan: bulan, arsip: !!idx, total: rows.length,
+    log: rows.slice(-300).reverse().map(function (r) { return { waktu: r.waktu, username: r.username, aksi: r.aksi, rincian: r.rincian }; })
+  };
+}
+
+// ---------- Cek keamanan ----------
+
+function aksiCekKeamanan_() {
+  var hasil = [], cek = function (judul, fn) {
+    var masalah;
+    try { masalah = fn(); } catch (e) { console.error(e); masalah = 'Pemeriksaan gagal dijalankan.'; }
+    hasil.push({ judul: judul, ok: !masalah, pesan: masalah || '' });
+  };
+  var pribadi = function (f) {
+    if (String(f.getSharingAccess()) !== String(DriveApp.Access.PRIVATE)) return 'Bisa dibuka lewat link. Ubah ke "Dibatasi" di Drive.';
+    var n = f.getEditors().length + f.getViewers().length;
+    return n ? 'Dibagikan ke ' + n + ' orang lain di Drive.' : '';
+  };
+  var users = bacaTabel_('Users').filter(function (u) { return u.aktif === 'TRUE'; });
+  cek('Folder Drive tidak dibagikan', function () { return pribadi(folderUtama_()); });
+  cek('Database tidak dibagikan', function () { return pribadi(DriveApp.getFileById(props_().getProperty('DB_ID'))); });
+  cek('Log aktivitas utuh', periksaLog_);
+  cek('Isi arsip tidak diubah', function () {
+    // 12 arsip terbaru saja, supaya tetap cepat
+    return bacaTabel_('Arsip_Index').slice(-12).filter(function (r) { return !sama_(r.sidik, sidikArsip_(bukaSS_(r.fileId))); })
+      .map(function (r) { return r.bulan; }).join(', ');
+  });
+  cek('Superadmin memakai verifikasi 2 langkah', function () {
+    return users.filter(function (u) { return u.role === 'superadmin' && u.totpAktif !== 'TRUE'; }).map(function (u) { return u.username; }).join(', ');
+  });
+  cek('Admin memakai verifikasi 2 langkah', function () {
+    return users.filter(function (u) { return u.role === 'admin' && u.totpAktif !== 'TRUE'; }).map(function (u) { return u.username; }).join(', ');
+  });
+  cek('Jumlah superadmin wajar', function () {
+    var n = users.filter(function (u) { return u.role === 'superadmin'; }).length;
+    return n > 2 ? 'Ada ' + n + ' superadmin. Sebaiknya paling banyak 2.' : '';
+  });
+  cek('Arsip dan backup otomatis terpasang', function () {
+    var ada = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+    return ada.indexOf('arsipOtomatis') === -1 || ada.indexOf('backupMingguan') === -1 ? 'Jalankan setup sekali lagi.' : '';
+  });
+  return { hasil: hasil };
+}
+
+// ================= Setup.gs =================
+/**
+ * Dijalankan dari editor Apps Script.
+ *   setup              : pertama kali, dan setelah kode diperbarui. Data tidak dihapus.
+ *   pulihkanSuperadmin : bila superadmin lupa password atau kehilangan HP.
+ * Kode aktivasi hanya muncul di Execution log milik pemilik script.
+ */
+function setup() {
+  denganKunci_(function () {
+    var p = props_();
+    if (!p.getProperty('SECRET')) {
+      if (p.getProperty('DB_ID')) throw new Error('SECRET hilang padahal database sudah ada. Jangan lanjut, periksa Script Properties.');
+      p.setProperty('SECRET', [1, 2, 3, 4].map(function () { return Utilities.getUuid().replace(/-/g, ''); }).join(''));
+    }
+
+    // Sengaja tidak mencari folder bernama sama, supaya tidak memakai folder yang sudah dibagikan
+    var folder;
+    if (p.getProperty('FOLDER_ID')) {
+      folder = folderUtama_();
+    } else {
+      folder = DriveApp.getRootFolder().createFolder(APP.FOLDER);
+      p.setProperty('FOLDER_ID', folder.getId());
+    }
+    ['Arsip', 'Backup'].forEach(function (n) { subfolder_(folder, n); });
+
+    var ss;
+    if (p.getProperty('DB_ID')) {
+      ss = dbUtama_();
+    } else {
+      ss = SpreadsheetApp.create(APP.DB_NAMA);
+      DriveApp.getFileById(ss.getId()).moveTo(folder);
+      p.setProperty('DB_ID', ss.getId());
+      _ssCache[ss.getId()] = ss;
+    }
+    Object.keys(SKEMA).forEach(function (n) { siapkanSheet_(ss, n); });
+    ss.getSheets().forEach(function (sh) { if (!SKEMA[sh.getName()] && sh.getLastRow() === 0) ss.deleteSheet(sh); });
+
+    ScriptApp.getProjectTriggers().forEach(function (t) {
+      if (['arsipOtomatis', 'backupMingguan'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
+    });
+    ScriptApp.newTrigger('arsipOtomatis').timeBased().onMonthDay(APP.TANGGAL_ARSIP).atHour(2).create();
+    ScriptApp.newTrigger('backupMingguan').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
+
+    if (!bacaTabel_('Users').length) {
+      // Username dibuat acak supaya tidak bisa ditebak ("admin")
+      var u = {
+        id: 'U' + acakHex_().slice(0, 12), username: 'bos' + kodeAcak_(5).toLowerCase(), nama: 'Superadmin',
+        role: 'superadmin', aktif: 'TRUE', totpAktif: 'FALSE', dibuat: sekarangIso_()
+      };
+      var kode = buatAktivasi_(u);
+      tambahBaris_('Users', [u]);
+      catat_(SISTEM, 'SETUP', 'Superadmin pertama dibuat');
+      tampilkanAktivasi_(u, kode);
+    }
+    console.log('Setup selesai. Folder Drive: ' + folder.getUrl());
+  });
+}
+
+function tampilkanAktivasi_(u, kode) {
+  console.log('AKTIVASI SUPERADMIN\nUsername : ' + u.username + '\nKode     : ' + kode +
+    '\nBuka aplikasi > Aktivasi akun. Berlaku ' + APP.AKTIVASI_JAM + ' jam dan hanya sekali pakai.');
+}
+
+function pulihkanSuperadmin() {
+  denganKunci_(function () {
+    var u = cariUser_(function (x) { return x.role === 'superadmin'; });
+    if (!u) throw new Error('Tidak ada akun superadmin.');
+    var kode = buatAktivasi_(u);
+    u.aktif = 'TRUE'; u.totp = ''; u.totpAktif = 'FALSE'; u.totpLangkah = '';
+    ubahBaris_('Users', u);
+    matikanSesi_(u.id);
+    hapusGagal_(u.username);
+    catat_(SISTEM, 'PULIHKAN_SUPERADMIN', u.username);
+    tampilkanAktivasi_(u, kode);
+  });
+}
+
+// ================= Code.gs =================
+/**
+ * Pintu masuk API. Browser mengirim POST { aksi, token, data, reqId } sebagai text/plain.
+ * Semua aksi ditolak kecuali terdaftar di rute_, dan hak akses selalu diperiksa di sini.
+ *
+ *   role   : daftar role yang boleh. '*' = semua yang sudah masuk. Tanpa role = tanpa login.
+ *   tulis  : memakai kunci supaya dua penyimpanan tidak bertabrakan, dan anti-dobel lewat reqId
+ *   ulang  : harus mengetik password lagi (berlaku 10 menit)
+ *   dasar  : tetap boleh walau superadmin belum memasang verifikasi 2 langkah
+ *   rahasia: hasilnya tidak disimpan di cache
+ */
+function rute_() {
+  var S = ['superadmin'];
+  return {
+    masuk:         { f: aksiMasuk_, tulis: true, saring: saringMasuk_ },
+    aktivasi:      { f: aksiAktivasi_, tulis: true, saring: saringMasuk_ },
+
+    profil:        { f: aksiProfil_, role: '*', dasar: true },
+    keluar:        { f: aksiKeluar_, role: '*', dasar: true, tulis: true },
+    akunSaya:      { f: aksiAkunSaya_, role: '*', dasar: true },
+    konfirmasi:    { f: aksiKonfirmasi_, role: '*', dasar: true, tulis: true },
+    gantiPassword: { f: aksiGantiPassword_, role: '*', dasar: true, tulis: true },
+    keluarkanLain: { f: aksiKeluarkanLain_, role: '*', dasar: true, tulis: true },
+    mulai2fa:      { f: aksiMulai2fa_, role: '*', dasar: true, tulis: true, ulang: true, rahasia: true },
+    aktifkan2fa:   { f: aksiAktifkan2fa_, role: '*', dasar: true, tulis: true, ulang: true },
+    matikan2fa:    { f: aksiMatikan2fa_, role: '*', tulis: true, ulang: true },
+
+    daftarAkun:    { f: aksiDaftarAkun_, role: S },
+    buatAkun:      { f: aksiBuatAkun_, role: S, tulis: true, ulang: true, rahasia: true },
+    ubahAkun:      { f: aksiUbahAkun_, role: S, tulis: true, ulang: true },
+    resetAkun:     { f: aksiResetAkun_, role: S, tulis: true, ulang: true, rahasia: true },
+
+    lihatLog:      { f: aksiLihatLog_, role: S },
+    cekKeamanan:   { f: aksiCekKeamanan_, role: S },
+    daftarArsip:   { f: aksiDaftarArsip_, role: S },
+    arsipkan:      { f: aksiArsipkan_, role: S, tulis: true, ulang: true },
+    backup:        { f: aksiBackup_, role: S, tulis: true, ulang: true }
+  };
+}
+
+function doGet() { return json_({ ok: true }); }
+
+function doPost(e) {
+  var isi = (e && e.postData && e.postData.contents) || '', req;
+  if (isi.length > APP.MAKS_PERMINTAAN) return json_({ ok: false, error: 'Permintaan terlalu besar.' });
+  try { req = JSON.parse(isi); } catch (err) { req = null; }
+  if (!req || typeof req !== 'object' || Array.isArray(req)) return json_({ ok: false, error: 'Permintaan tidak valid.' });
+  return json_(jalankan_(req));
+}
+
+function jalankan_(req) {
+  var lock = null;
+  try {
+    var semua = rute_(), aksi = String(req.aksi);
+    if (!Object.prototype.hasOwnProperty.call(semua, aksi)) throw tolak_('Aksi tidak dikenal.');
+    var r = semua[aksi], sesi = null, kunciReq = null, cache = CacheService.getScriptCache();
+    var data = req.data && typeof req.data === 'object' && !Array.isArray(req.data) ? req.data : {};
+
+    if (r.role) {
+      sesi = cekSesi_(req.token);
+      if (r.role !== '*' && r.role.indexOf(sesi.r) === -1) throw tolak_('Anda tidak punya akses ke fitur ini.', 'AKSES');
+      if (sesi.w && !r.dasar) throw tolak_('Pasang verifikasi 2 langkah dulu.', 'WAJIB_2FA');
+      batasLaju_(sesi._k);
+    }
+    if (r.saring) r.saring(data);
+
+    if (r.tulis) {
+      if (sesi) {
+        if (!/^[a-z0-9]{12,40}$/.test(String(req.reqId || ''))) throw tolak_('Permintaan tidak lengkap. Muat ulang aplikasi.');
+        kunciReq = 'req_' + sesi.u + '_' + aksi + '_' + req.reqId;
+      }
+      lock = LockService.getScriptLock();
+      if (!lock.tryLock(25000)) { lock = null; throw tolak_('Server sedang sibuk. Coba lagi sebentar.', 'SIBUK'); }
+      if (sesi) {
+        var lama = cache.get(kunciReq);
+        if (lama) return JSON.parse(lama);
+        sesi = cekSesi_(req.token); // bisa saja dicabut selama menunggu kunci
+      }
+    }
+    if (r.ulang && !(sesi.s > Date.now())) throw tolak_('Masukkan password untuk melanjutkan.', 'KONFIRMASI');
+
+    var hasil = { ok: true, data: r.f(data, sesi) };
+    if (kunciReq) {
+      cache.put(kunciReq, JSON.stringify(r.rahasia ? { ok: false, error: 'Permintaan ini sudah diproses.' } : hasil), 900);
+    }
+    return hasil;
+  } catch (err) {
+    if (err && err.aman) return { ok: false, error: err.message, kode: err.kode };
+    // Rincian kesalahan hanya masuk ke log pemilik script, tidak dikirim ke browser
+    console.error(err && err.stack ? err.stack : err);
+    return { ok: false, error: 'Terjadi kesalahan di server.', kode: 'SERVER' };
+  } finally {
+    if (lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+  }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}

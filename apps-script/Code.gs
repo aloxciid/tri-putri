@@ -1,0 +1,98 @@
+/**
+ * Pintu masuk API. Browser mengirim POST { aksi, token, data, reqId } sebagai text/plain.
+ * Semua aksi ditolak kecuali terdaftar di rute_, dan hak akses selalu diperiksa di sini.
+ *
+ *   role   : daftar role yang boleh. '*' = semua yang sudah masuk. Tanpa role = tanpa login.
+ *   tulis  : memakai kunci supaya dua penyimpanan tidak bertabrakan, dan anti-dobel lewat reqId
+ *   ulang  : harus mengetik password lagi (berlaku 10 menit)
+ *   dasar  : tetap boleh walau superadmin belum memasang verifikasi 2 langkah
+ *   rahasia: hasilnya tidak disimpan di cache
+ */
+function rute_() {
+  var S = ['superadmin'];
+  return {
+    masuk:         { f: aksiMasuk_, tulis: true, saring: saringMasuk_ },
+    aktivasi:      { f: aksiAktivasi_, tulis: true, saring: saringMasuk_ },
+
+    profil:        { f: aksiProfil_, role: '*', dasar: true },
+    keluar:        { f: aksiKeluar_, role: '*', dasar: true, tulis: true },
+    akunSaya:      { f: aksiAkunSaya_, role: '*', dasar: true },
+    konfirmasi:    { f: aksiKonfirmasi_, role: '*', dasar: true, tulis: true },
+    gantiPassword: { f: aksiGantiPassword_, role: '*', dasar: true, tulis: true },
+    keluarkanLain: { f: aksiKeluarkanLain_, role: '*', dasar: true, tulis: true },
+    mulai2fa:      { f: aksiMulai2fa_, role: '*', dasar: true, tulis: true, ulang: true, rahasia: true },
+    aktifkan2fa:   { f: aksiAktifkan2fa_, role: '*', dasar: true, tulis: true, ulang: true },
+    matikan2fa:    { f: aksiMatikan2fa_, role: '*', tulis: true, ulang: true },
+
+    daftarAkun:    { f: aksiDaftarAkun_, role: S },
+    buatAkun:      { f: aksiBuatAkun_, role: S, tulis: true, ulang: true, rahasia: true },
+    ubahAkun:      { f: aksiUbahAkun_, role: S, tulis: true, ulang: true },
+    resetAkun:     { f: aksiResetAkun_, role: S, tulis: true, ulang: true, rahasia: true },
+
+    lihatLog:      { f: aksiLihatLog_, role: S },
+    cekKeamanan:   { f: aksiCekKeamanan_, role: S },
+    daftarArsip:   { f: aksiDaftarArsip_, role: S },
+    arsipkan:      { f: aksiArsipkan_, role: S, tulis: true, ulang: true },
+    backup:        { f: aksiBackup_, role: S, tulis: true, ulang: true }
+  };
+}
+
+function doGet() { return json_({ ok: true }); }
+
+function doPost(e) {
+  var isi = (e && e.postData && e.postData.contents) || '', req;
+  if (isi.length > APP.MAKS_PERMINTAAN) return json_({ ok: false, error: 'Permintaan terlalu besar.' });
+  try { req = JSON.parse(isi); } catch (err) { req = null; }
+  if (!req || typeof req !== 'object' || Array.isArray(req)) return json_({ ok: false, error: 'Permintaan tidak valid.' });
+  return json_(jalankan_(req));
+}
+
+function jalankan_(req) {
+  var lock = null;
+  try {
+    var semua = rute_(), aksi = String(req.aksi);
+    if (!Object.prototype.hasOwnProperty.call(semua, aksi)) throw tolak_('Aksi tidak dikenal.');
+    var r = semua[aksi], sesi = null, kunciReq = null, cache = CacheService.getScriptCache();
+    var data = req.data && typeof req.data === 'object' && !Array.isArray(req.data) ? req.data : {};
+
+    if (r.role) {
+      sesi = cekSesi_(req.token);
+      if (r.role !== '*' && r.role.indexOf(sesi.r) === -1) throw tolak_('Anda tidak punya akses ke fitur ini.', 'AKSES');
+      if (sesi.w && !r.dasar) throw tolak_('Pasang verifikasi 2 langkah dulu.', 'WAJIB_2FA');
+      batasLaju_(sesi._k);
+    }
+    if (r.saring) r.saring(data);
+
+    if (r.tulis) {
+      if (sesi) {
+        if (!/^[a-z0-9]{12,40}$/.test(String(req.reqId || ''))) throw tolak_('Permintaan tidak lengkap. Muat ulang aplikasi.');
+        kunciReq = 'req_' + sesi.u + '_' + aksi + '_' + req.reqId;
+      }
+      lock = LockService.getScriptLock();
+      if (!lock.tryLock(25000)) { lock = null; throw tolak_('Server sedang sibuk. Coba lagi sebentar.', 'SIBUK'); }
+      if (sesi) {
+        var lama = cache.get(kunciReq);
+        if (lama) return JSON.parse(lama);
+        sesi = cekSesi_(req.token); // bisa saja dicabut selama menunggu kunci
+      }
+    }
+    if (r.ulang && !(sesi.s > Date.now())) throw tolak_('Masukkan password untuk melanjutkan.', 'KONFIRMASI');
+
+    var hasil = { ok: true, data: r.f(data, sesi) };
+    if (kunciReq) {
+      cache.put(kunciReq, JSON.stringify(r.rahasia ? { ok: false, error: 'Permintaan ini sudah diproses.' } : hasil), 900);
+    }
+    return hasil;
+  } catch (err) {
+    if (err && err.aman) return { ok: false, error: err.message, kode: err.kode };
+    // Rincian kesalahan hanya masuk ke log pemilik script, tidak dikirim ke browser
+    console.error(err && err.stack ? err.stack : err);
+    return { ok: false, error: 'Terjadi kesalahan di server.', kode: 'SERVER' };
+  } finally {
+    if (lock) { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+  }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
