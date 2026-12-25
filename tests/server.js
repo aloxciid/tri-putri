@@ -2,7 +2,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const { muat } = require('./muat');
-const TIPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const TIPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
 const DOCS = path.join(__dirname, '../docs');
 
 function mulai(port) {

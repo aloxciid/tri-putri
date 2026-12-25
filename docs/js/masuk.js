@@ -5,7 +5,7 @@
 
   function layar(judul, ket, isi) {
     akar.replaceChildren(h('main.gerbang',
-      h('section.merek', h('img', { src: 'img/icon.svg', alt: '', width: 72, height: 72 }), h('h1', 'Tri Putri'),
+      h('section.merek', h('img', { src: 'img/logo-512.png', alt: '', width: 150, height: 150 }), h('h1', 'Tri Putri'),
         h('p', 'Toko Tri Putri'), h('p', 'The Central Gym'), h('p', 'Tri Putri Homestay')),
       h('section.lembar', h('h2', judul), ket && h('p.redup', ket), isi)));
   }

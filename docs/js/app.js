@@ -32,7 +32,7 @@
     if (A.user.wajib2fa) { A.layarWajib2fa(); return; }
     var tutup = function () { document.body.classList.remove('menu'); };
     akar.replaceChildren(h('div.rangka',
-      h('nav', { 'aria-label': 'Menu utama' }, h('div.logo', h('img', { src: 'img/icon.svg', alt: '', width: 36, height: 36 }), 'Tri Putri'),
+      h('nav', { 'aria-label': 'Menu utama' }, h('div.logo', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), 'Tri Putri'),
         Object.keys(A.halaman).filter(function (k) { return boleh(A.halaman[k]); }).map(function (k) {
           return h('button', { type: 'button', 'data-ke': k, onclick: function () { A.buka(k); } }, A.halaman[k].nama);
         }),
