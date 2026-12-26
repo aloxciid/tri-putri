@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.0.1',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.0.2',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -217,6 +217,8 @@ function hapusBaris_(nama, rows, ss) {
 function siapkanSheet_(ss, nama) {
   var sh = ss.getSheetByName(nama) || ss.insertSheet(nama);
   var kolom = SKEMA[nama], nBaris = sh.getLastRow(), nKolom = sh.getLastColumn();
+  // Kolom baru di SKEMA butuh tempat di sheet yang kolomnya sudah dirampingkan
+  if (sh.getMaxColumns() < kolom.length) sh.insertColumnsAfter(sh.getMaxColumns(), kolom.length - sh.getMaxColumns());
   if (nBaris >= 1 && nKolom >= 1) {
     var lama = sh.getRange(1, 1, 1, nKolom).getValues()[0].map(String);
     var hilang = lama.filter(function (k) { return k && kolom.indexOf(k) === -1; });
@@ -228,6 +230,9 @@ function siapkanSheet_(ss, nama) {
       sh.getRange(2, 1, baru.length, kolom.length).setNumberFormat('@').setValues(baru);
     }
   }
+  // Sheet baru berisi 26 kolom. Kolom kosong di kanan dibuang karena ikut dihitung dalam batas 10 juta sel per file.
+  var lebih = sh.getMaxColumns() - kolom.length;
+  if (lebih > 0 && sh.getLastColumn() <= kolom.length) sh.deleteColumns(kolom.length + 1, lebih);
   sh.getRange(1, 1, sh.getMaxRows(), kolom.length).setNumberFormat('@');
   sh.getRange(1, 1, 1, kolom.length).setValues([kolom]).setFontWeight('bold').setBackground('#efe7ec');
   sh.setFrozenRows(1);

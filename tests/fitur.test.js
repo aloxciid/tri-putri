@@ -120,4 +120,16 @@ cek('kosongkan data latihan: superadmin, ketik KOSONGKAN, salinan lengkap, akun 
   ctx.tambahBaris_('Arsip_Index', [{ bulan: '2027-06', fileId: 'x', jumlah: '0', dibuat: '' }]);
   ok(api('konfirmasi', { kunci: KB }, sa2)); tolak(api('kosongkanLatihan', { konfirmasi: 'KOSONGKAN' }, sa2), '', /sudah pernah berjalan/);
 });
+cek('sheet hanya memakai kolom yang dibutuhkan; kolom baru di kemudian hari tetap muat', () => {
+  const ss = ctx.dbUtama_();
+  assert.strictEqual(ss.getSheetByName('Log').getMaxColumns(), ctx.SKEMA.Log.length);
+  ctx.SKEMA.Coba = ['id', 'nama'];
+  ctx.siapkanSheet_(ss, 'Coba'); assert.strictEqual(ss.getSheetByName('Coba').getMaxColumns(), 2);
+  ctx.tambahBaris_('Coba', [{ id: 'a1', nama: 'Lama' }]);
+  ctx.SKEMA.Coba = ['id', 'nama', 'baru'];
+  ctx.siapkanSheet_(ss, 'Coba'); assert.strictEqual(ss.getSheetByName('Coba').getMaxColumns(), 3);
+  ctx.tambahBaris_('Coba', [{ id: 'a2', nama: 'Baru', baru: 'x' }]);
+  assert.strictEqual(JSON.stringify(ctx.bacaTabel_('Coba').map((r) => [r.id, r.nama, r.baru])), '[["a1","Lama",""],["a2","Baru","x"]]');
+  delete ctx.SKEMA.Coba;
+});
 console.log('\n' + n + ' pengujian fitur lulus');

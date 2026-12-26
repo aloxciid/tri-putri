@@ -62,6 +62,7 @@ function buatGas(opsi) {
     setName(n) { this.name = n; return this; }
     getRange(r, c, nr, nc) {
       if (typeof r === 'string') throw new Error('A1 tidak didukung mock');
+      if (c + (nc || 1) - 1 > this.getMaxColumns()) throw new Error('The coordinates of the range are outside the dimensions of the sheet.');
       return new Range(this, r, c, nr || 1, nc || 1);
     }
     getLastRow() {
@@ -73,6 +74,12 @@ function buatGas(opsi) {
     getLastColumn() { return Math.max(0, ...this.data.map((r) => r.length)); }
     getMaxRows() { return this.maxRows; }
     insertRowsAfter(after, n) { this.maxRows += n; }
+    insertColumnsAfter(after, n) { this.maxCols = this.getMaxColumns() + n; }
+    getMaxColumns() { return this.maxCols === undefined ? 26 : this.maxCols; }
+    deleteColumns(start, n) {
+      if (this.getLastColumn() >= start) throw new Error('mock: kolom berisi tidak boleh dihapus');
+      this.maxCols = this.getMaxColumns() - n;
+    }
     deleteRows(start, n) {
       if (this.maxRows - n < 2) throw new Error('Sorry, it is not possible to delete all non-frozen rows.');
       this.data.splice(start - 1, n); this.maxRows -= n;
