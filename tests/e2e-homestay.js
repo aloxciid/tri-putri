@@ -119,7 +119,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pd.getByLabel('Alasan pindah').fill('Tamu minta kamar lantai bawah'); await foto(hp, 'h16-pindah');
   await pd.locator('.pilih-kamar button').first().click(); await hp.waitForSelector('text=/Pindah ke kamar 10\\d/');
   await hp.locator('dialog .dialog-kepala button').first().click(); await siap(hp);
-  await hp.click('header .menu'); await foto(hp, 'h10-menu');
+  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, 'h10-menu');
 
   // ---------- Admin: kalender dan riwayat di laptop ----------
   await nav(pc, 'Kalender Kamar'); await pc.locator('table.kalender').waitFor(); await foto(pc, 'h11-kalender-pc');

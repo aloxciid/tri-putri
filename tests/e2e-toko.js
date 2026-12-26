@@ -100,7 +100,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.click('dialog .dialog-kepala button'); await siap(hp);
   assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp2\.306\.000/);
   // Opname stok galon
-  await hp.click('header .menu'); await nav(hp, 'Stok Galon'); await siap(hp);
+  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await nav(hp, 'Stok Galon'); await siap(hp);
   await hp.getByLabel('Hasil hitung Galon Narmada').fill('7'); assert.strictEqual(await hp.locator('.beda.minus').innerText(), 'Kurang 1');
   await hp.getByLabel('Hasil hitung Galon Aqua').fill('10');
   await hp.click('button:text-is("Simpan hasil opname")'); await hp.waitForSelector('text=Penjelasan selisih (wajib)');
@@ -112,9 +112,11 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.waitForSelector('.memuat .cincin'); await foto(hp, 't18-memuat');
   await hp.evaluate(() => { delete A.halaman.uji; A.buka('toko'); }); await siap(hp);
   await foto(hp, 't20-kepala-hp');
-  const kotak = await hp.locator('header .menu').boundingBox(), logo = await hp.locator('header img').boundingBox();
-  assert.ok(kotak.x > 250 && logo.x < 30, 'tombol menu di kanan, logo di kiri');
-  await hp.click('header .menu'); await foto(hp, 't9-menu-staff');
+  // Di HP, menu dibuka dari pintasan bawah; kepala layar hanya logo dan judul
+  assert.strictEqual(await hp.locator('header button').count(), 0);
+  const kotak = await hp.locator('nav.bawah button[aria-label="Buka semua menu"]').boundingBox(), logo = await hp.locator('header img').boundingBox();
+  assert.ok(kotak.x > 250 && kotak.y > 750 && logo.x < 30, 'tombol menu di kanan bawah, logo di kiri atas');
+  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, 't9-menu-staff');
   assert.ok((await hp.locator('nav.samping').boundingBox()).x <= 0, 'sidebar keluar dari kiri'); await nav(hp, 'Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
 
   // Tombol kembali HP: dialog tertutup dulu, lalu halaman sebelumnya, lalu peringatan sebelum keluar

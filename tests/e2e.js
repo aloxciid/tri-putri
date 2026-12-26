@@ -39,7 +39,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const rahasia = (await hp.locator('code.kunci').innerText()).replace(/\s/g, ''); await foto(hp, '3-2langkah-hp');
   await hp.getByLabel('Kode 6 angka').fill(m.totp(rahasia)); await hp.click('button:text-is("Aktifkan")');
   await hp.waitForSelector('text=Halo, Superadmin'); await foto(hp, '4-beranda-hp');
-  await hp.click('header .menu'); await foto(hp, '5-menu-hp'); await nav(hp, 'Beranda');
+  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, '5-menu-hp'); await nav(hp, 'Beranda');
 
   // Buat akun staff
   await ke(hp, 'Kelola Akun'); await hp.click('text=Tambah akun');
@@ -82,9 +82,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const id = m.ctx.bacaTabel_('Users').find((u) => u.username === 'ani.toko').id; m.ctx.matikanSesi_(id);
   await nav(pc, 'Akun Saya'); await pc.waitForSelector('h2:text-is("Masuk ke akun Anda")');
   assert.strictEqual(await pc.evaluate(() => localStorage.length), 0);
-  await hp.click('header .menu'); await hp.click('nav >> text=Keluar'); await hp.waitForSelector('text=Keluar dari aplikasi?'); await foto(hp, '15-keluar-hp');
+  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await hp.click('nav >> text=Keluar'); await hp.waitForSelector('text=Keluar dari aplikasi?'); await foto(hp, '15-keluar-hp');
   await hp.click('dialog button:text-is("Batal")'); assert.strictEqual(await hp.locator('#isi').count(), 1); // batal: tetap masuk
-  await hp.click('header .menu'); await hp.click('nav >> text=Keluar'); await hp.click('dialog button:text-is("Keluar")'); await hp.waitForSelector('h2:text-is("Masuk ke akun Anda")');
+  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await hp.click('nav >> text=Keluar'); await hp.click('dialog button:text-is("Keluar")'); await hp.waitForSelector('h2:text-is("Masuk ke akun Anda")');
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e lulus');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -164,7 +164,7 @@
     var isi = (PINTAS[A.user.role] || PINTAS.admin).filter(function (x) { return boleh(A.halaman[x[0]]); });
     return h('nav.bawah', { 'aria-label': 'Pintasan' }, isi.map(function (x) {
       return h('button', { type: 'button', 'data-ke': x[0], onclick: function () { A.buka(x[0]); } }, A.ikon(x[2]), h('span', x[1]));
-    }), h('button', { type: 'button', 'aria-label': 'Buka semua menu', onclick: bukaMenu }, A.ikon('menu'), h('span', 'Menu')));
+    }), h('button', { type: 'button', 'aria-label': 'Buka semua menu', onclick: function () { if (document.body.classList.contains('menu')) tutupMenu(); else bukaMenu(); } }, A.ikon('menu'), h('span', 'Menu')));
   }
 
   /** Staff yang hanya memegang satu unit langsung masuk ke halaman unitnya. */
@@ -182,8 +182,7 @@
           h('div.siapa-tombol', h('button', { type: 'button', 'data-ke': 'saya', onclick: function () { A.buka('saya'); } }, 'Akun saya'), h('button', { type: 'button', onclick: A.keluar }, 'Keluar')),
           h('small.hak-cipta', A.hakCipta()))),
       h('div.tirai', { onclick: tutupMenu }),
-      h('div.badan', h('header', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), h('h1', { id: 'judul' }),
-        h('button.menu', { type: 'button', 'aria-label': 'Buka menu', onclick: function () { if (document.body.classList.contains('menu')) tutupMenu(); else bukaMenu(); } }, 'Menu', h('span.garis', { 'aria-hidden': 'true' }))),
+      h('div.badan', h('header', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), h('h1', { id: 'judul' })),
         h('main', { id: 'isi' }), pintasan())));
     riwayatSiap = false;
     A.buka(awal());

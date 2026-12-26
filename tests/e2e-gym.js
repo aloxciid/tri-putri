@@ -103,7 +103,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.click('li.klik:has-text("Anna Schmidt")'); await hp.locator('dialog .hasil-kas').waitFor(); await foto(hp, 'g7-detail-member');
   await hp.click('dialog .dialog-kepala button');
   await nav(hp, 'Stok Minuman'); await foto(hp, 'g8-stok');
-  await hp.click('header .menu'); await foto(hp, 'g9-menu');
+  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, 'g9-menu');
 
   // ---------- Admin di laptop ----------
   const pc = await buat({ viewport: { width: 1366, height: 860 } });

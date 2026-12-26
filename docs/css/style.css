@@ -429,8 +429,6 @@ nav .grup-kepala:hover { background: #1d1a12; color: var(--emas); }
   .badan header { background: var(--hitam); border: 0; padding: 8px 12px; min-height: 62px; gap: 12px; }
   .badan header img { flex: none; }
   .badan h1 { flex: 1; color: var(--emas); }
-  header .menu { display: flex; gap: 10px; align-items: center; border-color: #4a4128; background: none; color: #f1ead8; }
-  .garis { width: 18px; height: 12px; border: solid var(--emas); border-width: 2px 0; background: linear-gradient(var(--emas), var(--emas)) center / 100% 2px no-repeat; }
   .rangka nav.samping { width: min(300px, 84vw); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
   .rangka nav.samping button { min-height: 48px; }
   /* Pintasan bawah: halaman utama role ini selalu sejauh satu ketukan */
@@ -467,7 +465,7 @@ nav .grup-kepala:hover { background: #1d1a12; color: var(--emas); }
   .unit-chip { margin-top: 26px; }
   .lembar { align-content: center; padding: 60px max(40px, 14%); border-radius: 0; }
   .rangka nav.samping { transform: none; visibility: visible; }
-  .tirai, .menu .tirai, header .menu { display: none; }
+  .tirai, .menu .tirai { display: none; }
   .badan { margin-left: 250px; }
   .badan header img { display: none; }
   .badan header, #isi { padding-left: 32px; padding-right: 32px; }
