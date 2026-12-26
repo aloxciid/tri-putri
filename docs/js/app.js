@@ -72,7 +72,7 @@
   /** Staff yang hanya memegang satu unit langsung masuk ke halaman unitnya. */
   function awal() {
     var u = A.user.unit, ke = { toko: 'toko', gym: 'gym', homestay: 'homestay' };
-    return u.length === 1 && ke[u[0]] && boleh(A.halaman[ke[u[0]]]) ? ke[u[0]] : 'beranda';
+    return A.user.role.indexOf('staff') === 0 && ke[u[0]] && boleh(A.halaman[ke[u[0]]]) ? ke[u[0]] : 'beranda';
   }
 
   A.tampil = function () {

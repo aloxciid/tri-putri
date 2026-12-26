@@ -96,6 +96,20 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 
 Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta izin baru (mengirim email atas nama Anda dan melihat alamat email akun) untuk email laporan bulanan.
 
+## Dua lokasi, satu laci per lokasi
+
+| | Lokasi toko | Lokasi gym |
+|---|---|---|
+| Usaha | Toko + homestay dekat toko | Gym + homestay dekat gym |
+| Dikelola | Staff toko | Staff gym |
+| Tutup kasir | Tutup Kasir (toko) ikut menghitung bayar tunai tamu homestay lokasi ini dan pengeluaran kas | Tutup Kasir Gym: tamu dan member tunai, minuman tunai, bayar tunai tamu homestay lokasi ini, dikurangi pengeluaran kas |
+
+- Setiap kamar punya lokasi (Pengaturan Homestay). Staff hanya melihat kamar dan tamu di lokasinya; admin melihat semua.
+- **Pengeluaran kas**: staff mencatat belanja kecil dari laci (sabun, es batu, galon, perbaikan kecil). Mengurangi tutup kasir dan masuk laporan sebagai biaya unitnya.
+- **Untuk gym** (Catatan Toko): barang toko yang dipakai gym tanpa dibayar; di laporan menjadi biaya gym, seperti Breakfast untuk homestay.
+- **Bon toko ditagihkan ke kamar**: di tombol Bon pelanggan, pilih "Tamu homestay". Di detail tamu, bon toko tampil dan bisa dilunasi sekaligus saat Terima pembayaran; uangnya masuk ke toko.
+- Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
+
 ## Kapasitas dan uji beban
 
 Dirancang untuk sampai sekitar 45.000 baris per bulan. Database utama hanya menyimpan bulan berjalan (dan sampai tanggal 5 bulan berikutnya); sisanya pindah ke file arsip bulanan.

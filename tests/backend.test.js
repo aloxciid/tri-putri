@@ -88,7 +88,7 @@ cek('ganti nama sendiri: semua role, username tetap, tercatat', () => {
   assert.ok(tabel('Log').some((l) => l.aksi === 'GANTI_NAMA' && l.rincian === 'Superadmin > Pemilik Tri Putri'));
 });
 cek('unit sesuai role', () => {
-  assert.deepStrictEqual(ok(api('profil', {}, akun.staffgym.token)).user.unit, ['gym']);
+  assert.strictEqual(JSON.stringify(ok(api('profil', {}, akun.staffgym.token)).user.unit), '["gym","homestay"]');
   assert.strictEqual(ok(api('profil', {}, akun.admin.token)).user.unit.length, 3);
 });
 cek('permintaan rusak ditolak tanpa membocorkan rincian', () => {

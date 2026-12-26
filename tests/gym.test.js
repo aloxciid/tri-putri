@@ -129,6 +129,9 @@ cek('riwayat bulanan dan rekap (admin)', () => {
   assert.strictEqual(r.rekap.minumanTf, 20000); assert.strictEqual(r.hari.length, 2);
 });
 cek('arsip: yang lunas pindah, yang belum bayar dan member tetap, rekap tersimpan', () => {
+  // Uang tunai baru ikut diarsip setelah tutup kasir gym
+  const tutupGym = (tgl) => { const kx = ok(api('gymKasir', {}, g())), s = kx.uangKemarin + kx.masuk - kx.keluar; ok(api('gymTutup', { tanggal: tgl, fisik: s, setor: s, seharusnya: s }, g())); };
+  tutupGym('2027-06-06');
   setJam('2027-07-05T02:00:00+08:00');
   ctx.arsipOtomatis();
   assert.strictEqual(JSON.stringify(tabel('Gym_Kunjungan').map((k) => k.nama)), '["Rudi"]'); assert.strictEqual(tabel('Gym_Penjualan').length, 0);
@@ -137,6 +140,7 @@ cek('arsip: yang lunas pindah, yang belum bayar dan member tetap, rekap tersimpa
   buatAkun();
   ok(api('gymLunas', { id: id.belum2, metode: 'tunai' }, g()));
   const r = ok(api('gymRiwayat', { bulan: '2027-06' }, adm())); assert.ok(r.arsip); assert.strictEqual(r.rekap.belum, 0); assert.strictEqual(r.rekap.tamu, 6);
+  tutupGym('2027-07-05');
   setJam('2027-08-05T02:00:00+08:00'); ctx.arsipOtomatis();
   assert.strictEqual(tabel('Gym_Kunjungan').length, 0); assert.strictEqual(ctx.bacaRekap_('2027-06', 'gym').pendapatanTunai, 15000 + 40000 + 300000 + 20000 + 15000);
   assert.strictEqual(ctx.periksaLog_(), '');

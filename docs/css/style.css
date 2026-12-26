@@ -305,6 +305,11 @@ input[type=search] { margin-bottom: 12px; }
 .alat-cari { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .alat-cari input[type=search] { flex: 1 1 220px; margin: 0; }
 .beranda-lalu { margin: 6px 0 18px; }
+.bon-tamu { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #fff8e3; }
+.bon-tamu h3 { margin: 0 0 6px; }
+.tombol-dua { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 8px; }
+.laci-hs { margin: 0 0 8px; padding: 12px 14px; border: 1px dashed #d8cba0; border-radius: 12px; background: #fffdf6; }
+.laci-hs .subjudul { margin: 0; font-size: 16px; }
 
 /* ---------- Transaksi ---------- */
 textarea { width: 100%; padding: 10px 12px; border: 1px solid #a39d90; border-radius: 8px; font: inherit; font-weight: 400; resize: vertical; }
@@ -433,7 +438,7 @@ nav .grup-kepala:hover { background: #1d1a12; color: var(--emas); }
   .tutup { grid-template-columns: 1fr 1fr; }
   .grafik-grid { grid-template-columns: repeat(3, 1fr); }
   .unit.tiga { grid-template-columns: repeat(3, 1fr); }
-  .kamar-baris { grid-template-columns: 1fr 1fr 1fr auto; align-items: end; }
+  .kamar-baris { grid-template-columns: 1fr 1fr 1fr 1fr auto; align-items: end; }
   .kamar-baris .kolom:nth-child(3) { grid-column: auto; }
   .kamar-tombol { grid-column: auto; }
   .minuman { grid-template-columns: 1fr 360px; }

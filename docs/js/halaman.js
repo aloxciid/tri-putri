@@ -21,7 +21,7 @@
         var r = b.lalu.ringkas, H = b.hariIni;
         A.ganti(ringkas, h('section.pahlawan.beranda-lalu', h('p', 'Rekap ' + A.namaBulan(b.lalu.bulan)), h('p.besar' + (r.labaBersih < 0 ? '.rugi' : ''), A.rp(r.labaBersih)),
           h('p.redup', 'Laba bersih · laba kotor ' + A.rp(r.laba) + ' − biaya ' + A.rp(r.biaya)),
-          h('p.redup', 'Toko ' + A.rp(r.labaToko) + ' · Gym ' + A.rp(r.gym) + ' · Homestay ' + A.rp(r.homestayBersih)),
+          h('p.redup', 'Toko ' + A.rp(r.labaToko) + ' · Gym ' + A.rp(r.gymBersih) + ' · Homestay ' + A.rp(r.homestayBersih)),
           h('button', { type: 'button', onclick: function () { A.buka('laporan'); } }, 'Buka laporan lengkap')),
           h('div.angka-grid',
             h('div.angka-kartu', h('span', 'Kasir toko di luar iPos'), h('b', A.rp(H.toko.kas))),

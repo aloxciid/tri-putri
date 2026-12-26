@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '1.9.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.0.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -30,8 +30,8 @@ var UNIT = {
 var ROLE = {
   superadmin:    { nama: 'Superadmin',     unit: ['toko', 'gym', 'homestay'], diam: 4,  maks: 24, umum: true },
   admin:         { nama: 'Admin',          unit: ['toko', 'gym', 'homestay'], diam: 8,  maks: 72, umum: true },
-  staffgym:      { nama: 'Staff Gym',      unit: ['gym'],                     diam: 12, maks: 168 },
-  stafftoko:     { nama: 'Staff Toko',     unit: ['toko'],                    diam: 12, maks: 168 },
+  staffgym:      { nama: 'Staff Gym',      unit: ['gym', 'homestay'],         diam: 12, maks: 168 }, // homestay lokasi gym
+  stafftoko:     { nama: 'Staff Toko',     unit: ['toko', 'homestay'],        diam: 12, maks: 168 }, // homestay lokasi toko
   staffhomestay: { nama: 'Staff Homestay', unit: ['homestay'],                diam: 12, maks: 168 }
 };
 
@@ -48,15 +48,17 @@ var SKEMA = {
                    'foto1', 'foto2', 'catatan', 'tutupId', 'oleh', 'olehNama', 'dibuat', 'diubah'],
   Toko_Tutup: ['id', 'tanggal', 'uangKemarin', 'penjualan', 'laba', 'masuk', 'keluar', 'seharusnya', 'fisik', 'selisih',
                'setor', 'sisa', 'rincian', 'catatan', 'sebelum', 'oleh', 'olehNama', 'dibuat'],
-  Toko_Pelanggan: ['id', 'nama', 'saldo', 'diubah'],
+  Toko_Pelanggan: ['id', 'nama', 'saldo', 'diubah', 'grup'], // grup = tamu homestay yang belanjanya ditagihkan ke kamar
   Toko_Supplier: ['nama', 'dibuat'],
   Toko_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
 
   // Gym. status: lunas / belum. metode: tunai / tf. Paket satu hari tidak membuat member.
   Gym_Kunjungan: ['id', 'tanggal', 'nama', 'kategori', 'paket', 'paketNama', 'harga', 'metode', 'status', 'dibayar', 'mulai', 'sampai',
-                  'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah'],
+                  'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah', 'tutup'],
   Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah'],
-  Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat'],
+  Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup'],
+  Gym_Tutup: ['id', 'tanggal', 'uangKemarin', 'masuk', 'keluar', 'seharusnya', 'fisik', 'selisih', 'setor', 'sisa', 'rincian', 'catatan',
+              'sebelum', 'oleh', 'olehNama', 'dibuat'],
   Gym_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
 
   // Homestay. Satu tamu = satu grup; grup bisa punya beberapa reservasi (misalnya extend di kamar lain).
@@ -65,7 +67,11 @@ var SKEMA = {
   Hs_Reservasi: ['id', 'grup', 'kamar', 'kamarNama', 'tamu', 'hp', 'asal', 'orang', 'sumber', 'checkin', 'checkout', 'harga', 'alasanHarga', 'status',
                  'catatan', 'riwayat', 'arsip', 'oleh', 'olehNama', 'dibuat', 'diubah'],
   Hs_Tambahan: ['id', 'grup', 'tanggal', 'jenis', 'nama', 'satuan', 'keterangan', 'jumlah', 'harga', 'total', 'arsip', 'oleh', 'olehNama', 'dibuat'],
-  Hs_Bayar: ['id', 'grup', 'tanggal', 'jumlah', 'metode', 'catatan', 'arsip', 'oleh', 'olehNama', 'dibuat'],
+  Hs_Bayar: ['id', 'grup', 'tanggal', 'jumlah', 'metode', 'catatan', 'arsip', 'oleh', 'olehNama', 'dibuat', 'lokasi', 'tutup'],
+
+  // Pengeluaran kas oleh staff dari laci lokasinya. lokasi: toko / gym. unit: gym / homestay.
+  // Kolom tutup (di sini dan di Gym_*, Hs_Bayar): '' = uang tunai yang belum ikut tutup kasir, '-' = bukan tunai, lainnya = id tutup kasir.
+  Kas: ['id', 'tanggal', 'lokasi', 'unit', 'kategori', 'keterangan', 'jumlah', 'foto', 'tutup', 'oleh', 'olehNama', 'dibuat'],
 
   // Biaya operasional (gaji, listrik, sewa, dll.). unit: toko, gym, homestay, umum. Dicatat admin.
   Biaya: ['id', 'tanggal', 'unit', 'kategori', 'keterangan', 'jumlah', 'metode', 'foto', 'oleh', 'olehNama', 'dibuat', 'diubah'],
@@ -82,12 +88,14 @@ var TABEL_BULANAN = {
   Toko_Tutup: { kolom: 'tanggal' },
   Toko_Opname: { kolom: 'tanggal' },
   // Tamu yang belum bayar tetap di database utama sampai lunas
-  Gym_Kunjungan: { kolom: 'tanggal', syarat: function (r) { return r.status === 'lunas'; } },
-  Gym_Penjualan: { kolom: 'tanggal' },
+  Gym_Kunjungan: { kolom: 'tanggal', syarat: function (r) { return r.status === 'lunas' && (r.metode !== 'tunai' || r.tutup !== ''); } },
+  Gym_Penjualan: { kolom: 'tanggal', syarat: function (r) { return r.metode !== 'tunai' || r.tutup !== ''; } },
+  Gym_Tutup: { kolom: 'tanggal' },
+  Kas: { kolom: 'tanggal', syarat: function (r) { return r.tutup !== ''; } },
   Gym_Opname: { kolom: 'tanggal' },
   Hs_Reservasi: { kolom: 'arsip' },
   Hs_Tambahan: { kolom: 'arsip' },
-  Hs_Bayar: { kolom: 'arsip' },
+  Hs_Bayar: { kolom: 'arsip', syarat: function (r) { return r.metode !== 'tunai' || r.tutup !== ''; } },
   Biaya: { kolom: 'tanggal' }
 };
 

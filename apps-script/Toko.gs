@@ -15,6 +15,7 @@ var TOKO_JENIS = {
   bayarbon:  'Bayar bon',
   rumah:     'Rumah',
   breakfast: 'Breakfast',
+  untukgym:  'Untuk gym',
   galon:     'Galon / gas',
   nontunai:  'Penjualan TF / QRIS',
   ambilbos:  'Ambil dari bos',
@@ -47,15 +48,28 @@ function efekKas_(t) {
     case 'bayarbon': case 'masuk': return tunai ? n : 0;
     case 'ambilbos': case 'galon': return n;
     case 'supplier': case 'agen': return tunai ? -n : 0;
-    case 'bon': case 'rumah': case 'breakfast': case 'nontunai': case 'keluar': return -n; // tercatat di iPos tapi uangnya tidak ada
+    case 'bon': case 'rumah': case 'breakfast': case 'untukgym': case 'nontunai': case 'keluar': return -n; // tercatat di iPos tapi uangnya tidak ada
   }
   return 0;
 }
 
 /** Rincian untuk layar tutup kasir. Yang tidak memengaruhi kas masuk ke "info". */
-function ringkasToko_(rows) {
+/** Uang tunai homestay lokasi toko dan pengeluaran kas yang belum ikut tutup kasir (satu laci dengan toko). */
+function ekstraLaci_(lokasi) {
+  var tamu = barisCocok_('Hs_Bayar', 'tutup', function (v) { return v === ''; }).filter(function (b) { return b.metode === 'tunai' && (b.lokasi || 'toko') === lokasi; });
+  var kas = barisCocok_('Kas', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.lokasi === lokasi; });
+  var jml = function (a, k) { return a.reduce(function (s, x) { return s + Number(x[k]); }, 0); };
+  return { tamu: tamu, kas: kas, masuk: jml(tamu, 'jumlah'), keluar: jml(kas, 'jumlah') };
+}
+
+function ringkasToko_(rows, ekstra) {
   var r = { masuk: {}, keluar: {}, info: {}, jumlah: rows.length, admin: 0, gratis: 0, kas: 0 };
   rows.forEach(function (t) { r.kas += efekKas_(t); });
+  if (ekstra) {
+    if (ekstra.masuk) r.masuk['Bayar tunai tamu homestay'] = ekstra.masuk;
+    if (ekstra.keluar) r.keluar['Pengeluaran kas'] = ekstra.keluar;
+    r.kas += ekstra.masuk - ekstra.keluar;
+  }
   var tambah = function (grup, k, n) { if (n) r[grup][k] = (r[grup][k] || 0) + n; };
   rows.forEach(function (t) {
     var n = Number(t.nominal) || 0, tunai = t.metode !== 'tf';
@@ -96,10 +110,15 @@ function publikTransaksi_(t, sesi) {
 
 function aksiTokoHariIni_(d, sesi) {
   sesiToko_(sesi);
-  var rows = transaksiTerbuka_(), akhir = terakhirToko_();
+  var rows = transaksiTerbuka_(), akhir = terakhirToko_(), ekstra = ekstraLaci_('toko'), hari = hariIni_();
+  var kamarToko = {};
+  aturHs_('kamar').forEach(function (k) { if (lokasiKamar_(k) === 'toko') kamarToko[k.id] = k.nama; });
   return {
     transaksi: rows.map(function (t) { return publikTransaksi_(t, sesi); }).reverse(),
-    ringkasan: ringkasToko_(rows), uangKemarin: akhir.sisa, terakhir: akhir.tanggal, hariIni: hariIni_(),
+    kas: ekstra.kas.map(function (k) { return publikKas_(k, sesi); }), tamuBayar: ekstra.tamu.map(function (b) { return { jumlah: Number(b.jumlah), olehNama: b.olehNama, dibuat: b.dibuat }; }),
+    tamuHomestay: bacaTabel_('Hs_Reservasi').filter(function (r) { return kamarToko[r.kamar] && (r.status === 'menginap' || (r.status === 'pesan' && r.checkin <= hari)); })
+      .map(function (r) { return { grup: r.grup, tamu: r.tamu, kamar: kamarToko[r.kamar] }; }),
+    ringkasan: ringkasToko_(rows, ekstra), uangKemarin: akhir.sisa, terakhir: akhir.tanggal, hariIni: hariIni_(),
     bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'),
     pelanggan: bacaTabel_('Toko_Pelanggan').map(function (p) { return { id: p.id, nama: p.nama, saldo: Number(p.saldo) }; })
       .sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }),
@@ -163,6 +182,19 @@ function terapkanToko_(lama, baru) {
   if (ubahGalon) setAtur_('toko.galon', daftar);
 }
 
+function pelangganGrup_(grup) { return bacaTabel_('Toko_Pelanggan').filter(function (p) { return p.grup && p.grup === grup; })[0] || null; }
+
+/** Bayar bon dicatat sebagai catatan toko (dipakai juga saat homestay melunasi bon toko tamunya). */
+function catatBayarBon_(p, nominal, metode, sesi, catatan) {
+  var t = { id: 'T' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: hariIni_(), jenis: 'bayarbon', nama: p.nama, bank: '', nominal: String(nominal),
+    admin: '0', gratis: '', metode: metode, cara: '', item: '', jumlah: '', foto1: '', foto2: '', catatan: catatan || '', tutupId: '',
+    oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_(), diubah: '' };
+  terapkanToko_(null, t);
+  tambahBaris_('Toko_Transaksi', [t]);
+  catat_(sesi, 'TOKO_CATAT', 'Bayar bon ' + rp_(nominal) + ' ' + p.nama + (catatan ? ' (' + catatan + ')' : ''));
+  return t;
+}
+
 function rp_(n) { return 'Rp' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 
 function aksiTokoSimpan_(d, sesi) {
@@ -204,13 +236,26 @@ function aksiTokoSimpan_(d, sesi) {
     if (t.metode === 'tunai') t.foto2 = '';
     if (!t.foto1) throw tolak_('Foto nota wajib dilampirkan.');
     if (t.metode === 'tf' && !t.foto2) throw tolak_('Foto bukti transfer wajib dilampirkan.');
+  } else if ((jenis === 'bon' || jenis === 'bayarbon') && d.grup) {
+    // Belanja tamu homestay yang ditagihkan ke kamarnya
+    var seg = bacaTabel_('Hs_Reservasi').filter(function (r) { return r.grup === String(d.grup); });
+    if (!seg.length) throw tolak_('Tamu homestay tidak ditemukan.');
+    var p0 = pelangganGrup_(seg[0].grup);
+    if (!p0) {
+      p0 = { id: 'P' + acakHex_().slice(0, 10), nama: cekTeks_(seg[0].tamu + ' (kamar ' + seg[0].kamarNama + ')', 'Nama', 40), saldo: '0', diubah: sekarangIso_(), grup: seg[0].grup };
+      if (cariPelanggan_(p0.nama)) p0.nama = cekTeks_(p0.nama.slice(0, 33) + ' #' + acakHex_().slice(0, 4), 'Nama', 40);
+      tambahBaris_('Toko_Pelanggan', [p0]);
+    }
+    t.nama = p0.nama;
+    t.nominal = String(cekUang_(d.nominal, 'Jumlah'));
+    if (jenis === 'bayarbon') t.metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar');
   } else if (jenis === 'bon' || jenis === 'bayarbon') {
     t.nama = cekTeks_(d.nama, 'Nama pelanggan', 40, true);
     t.nominal = String(cekUang_(d.nominal, 'Jumlah'));
     if (jenis === 'bayarbon') t.metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar');
     var ada = cariPelanggan_(t.nama);
     if (ada) t.nama = ada.nama; // ejaan nama mengikuti yang sudah ada
-  } else if (jenis === 'rumah' || jenis === 'breakfast') {
+  } else if (jenis === 'rumah' || jenis === 'breakfast' || jenis === 'untukgym') {
     t.nama = cekTeks_(d.nama, 'Nama barang', 80, true);
     t.jumlah = d.jumlah ? String(cekUang_(d.jumlah, 'Jumlah barang')) : '';
     t.nominal = String(cekUang_(d.nominal, 'Harga'));
@@ -263,8 +308,8 @@ function aksiTokoHapus_(d, sesi) {
 
 // ---------- Tutup kasir ----------
 
-function hitungTutup_(rows, uangKemarin, penjualan) {
-  var masuk = 0, keluar = 0;
+function hitungTutup_(rows, uangKemarin, penjualan, ekstra) {
+  var masuk = ekstra ? ekstra.masuk : 0, keluar = ekstra ? ekstra.keluar : 0;
   rows.forEach(function (t) {
     // Seperti buku harian lama: biaya admin tarik tunai dihitung uang masuk, tarik tunainya uang keluar
     if (t.jenis === 'tarik') { masuk += Number(t.admin) || 0; keluar += Number(t.nominal); return; }
@@ -281,18 +326,19 @@ function aksiTokoTutup_(d, sesi) {
   var penjualan = cekUang_(d.penjualan, 'Penjualan iPos', true), laba = cekUang_(d.laba, 'Laba iPos', true);
   var fisik = cekUang_(d.fisik, 'Uang fisik', true), setor = cekUang_(d.setor, 'Setor ke bos', true);
   if (setor > fisik) throw tolak_('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
-  var rows = transaksiTerbuka_(), h = hitungTutup_(rows, Number(akhir.sisa) || 0, penjualan), selisih = fisik - h.seharusnya;
+  var rows = transaksiTerbuka_(), ekstra = ekstraLaci_('toko'), h = hitungTutup_(rows, Number(akhir.sisa) || 0, penjualan, ekstra), selisih = fisik - h.seharusnya;
   if (Number(d.seharusnya) !== h.seharusnya) throw tolak_('Ada catatan yang berubah sejak layar ini dibuka. Periksa lagi angkanya.', 'BERUBAH');
   var catatan = cekTeks_(d.catatan, 'Catatan', 300, selisih !== 0);
   var tutup = {
     id: 'K' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: tanggal, uangKemarin: String(Number(akhir.sisa) || 0),
     penjualan: String(penjualan), laba: String(laba), masuk: String(h.masuk), keluar: String(h.keluar), seharusnya: String(h.seharusnya),
     fisik: String(fisik), selisih: String(selisih), setor: String(setor), sisa: String(fisik - setor),
-    rincian: JSON.stringify(ringkasToko_(rows)), catatan: catatan, sebelum: JSON.stringify(akhir),
+    rincian: JSON.stringify(ringkasToko_(rows, ekstra)), catatan: catatan, sebelum: JSON.stringify(akhir),
     oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_()
   };
   rows.forEach(function (t) { t.tutupId = tutup.id; t.tanggal = tanggal; });
   ubahBanyak_('Toko_Transaksi', rows);
+  stempelTutup_(ekstra, tutup.id);
   tambahBaris_('Toko_Tutup', [tutup]);
   setAtur_('toko.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: tutup.id });
   tambahRekap_(tanggal.slice(0, 7), 'toko', deltaRekapToko_(tutup, rows), 1);
@@ -310,6 +356,7 @@ function aksiTokoBukaUlang_(d, sesi) {
   tambahRekap_(k.tanggal.slice(0, 7), 'toko', deltaRekapToko_(k, rows), -1);
   rows.forEach(function (t) { t.tutupId = ''; });
   ubahBanyak_('Toko_Transaksi', rows);
+  lepasTutup_(k.id);
   hapusBaris_('Toko_Tutup', [k._row]);
   setAtur_('toko.terakhir', JSON.parse(k.sebelum || '{}'));
   catat_(sesi, 'TOKO_BUKA_ULANG', k.tanggal + ', dulu ditutup ' + k.olehNama + '. Alasan: ' + alasan);
@@ -319,7 +366,7 @@ function aksiTokoBukaUlang_(d, sesi) {
 /** Angka rekap dari satu tutup kasir dan catatannya. Rekap bulanan ditambah/dikurangi, tidak dihitung ulang. */
 function deltaRekapToko_(k, rows) {
   var s = Number(k.selisih), a = { hari: 1, penjualan: Number(k.penjualan), laba: Number(k.laba), setor: Number(k.setor), selisih: s,
-    kurang: s < 0 ? -s : 0, lebih: s > 0 ? s : 0, admin: 0, transfer: 0, tarik: 0, supplier: 0, rumah: 0, breakfast: 0, bon: 0, galon: 0 };
+    kurang: s < 0 ? -s : 0, lebih: s > 0 ? s : 0, admin: 0, transfer: 0, tarik: 0, supplier: 0, rumah: 0, breakfast: 0, untukgym: 0, bon: 0, galon: 0 };
   rows.forEach(function (t) {
     var n = Number(t.nominal);
     if (t.jenis === 'transfer' || t.jenis === 'tarik') { a[t.jenis] += n; a.admin += Number(t.admin) || 0; }

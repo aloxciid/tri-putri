@@ -10,7 +10,8 @@
  *   besar  : boleh membawa foto
  */
 function rute_() {
-  var S = ['superadmin'], A = ['superadmin', 'admin'], T = ['superadmin', 'admin', 'stafftoko'], G = ['superadmin', 'admin', 'staffgym'], H = ['superadmin', 'admin', 'staffhomestay'];
+  var S = ['superadmin'], A = ['superadmin', 'admin'], T = ['superadmin', 'admin', 'stafftoko'], G = ['superadmin', 'admin', 'staffgym'];
+  var H = ['superadmin', 'admin', 'staffhomestay', 'stafftoko', 'staffgym']; // homestay: staff toko dan gym di lokasinya masing-masing
   return {
     masuk:         { f: aksiMasuk_, tulis: true, saring: saringMasuk_ },
     aktivasi:      { f: aksiAktivasi_, tulis: true, saring: saringMasuk_ },
@@ -67,6 +68,12 @@ function rute_() {
     gymRiwayat:    { f: aksiGymRiwayat_, role: A },
     gymAtur:       { f: aksiGymAtur_, role: A },
     gymSimpanAtur: { f: aksiGymSimpanAtur_, role: A, tulis: true },
+    gymKasir:      { f: aksiGymKasir_, role: G },
+    gymTutup:      { f: aksiGymTutup_, role: G, tulis: true },
+    gymRiwayatTutup: { f: aksiGymRiwayatTutup_, role: A },
+    gymBukaUlang:  { f: aksiGymBukaUlang_, role: A, tulis: true, ulang: true },
+    kasSimpan:     { f: aksiKasSimpan_, role: H, tulis: true, besar: true },
+    kasHapus:      { f: aksiKasHapus_, role: H, tulis: true },
 
     hsPapan:       { f: aksiHsPapan_, role: H },
     hsSimpan:      { f: aksiHsSimpan_, role: H, tulis: true },

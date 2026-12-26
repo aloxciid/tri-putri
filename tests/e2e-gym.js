@@ -89,6 +89,18 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.click('button:text-is("Bayar")'); await hp.waitForSelector('text=Terjual Rp50.000.'); await siap(hp);
   assert.match(await hp.locator('.tombol-barang button:has-text("Pocari Sweat") .sisa').innerText(), /stok 10/);
 
+  // Pengeluaran kas lalu tutup kasir gym
+  await nav(hp, 'Kasir Gym'); await hp.click('button:text-is("Pengeluaran kas")'); const kd = hp.locator('dialog');
+  await kd.locator('.segmen label:has-text("Gym")').first().click(); await kd.locator('label.kolom:has(> span:text-is("Jenis")) select').selectOption('Es batu / galon');
+  await kd.getByLabel('Jumlah').fill('20000'); await kd.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pengeluaran dicatat.'); await siap(hp);
+  await nav(hp, 'Tutup Kasir Gym'); await hp.waitForSelector('text=Hitung laci gym');
+  const seh = Number((await hp.locator('.kotak-hasil .baris-hasil b').first().innerText()).replace(/\D/g, ''));
+  assert.strictEqual(seh, 15000 + 15000 + 40000 + 200000 + 200000 + 50000 - 20000, 'seharusnya ' + seh); // 2 tamu local + KITAS dilunasi + perpanjang Anna + Lilik + minuman - kas
+  await hp.getByLabel('Uang fisik di laci (hasil hitung)').fill(String(seh)); await hp.getByLabel('Disetor ke bos').fill('250000');
+  await hp.locator('.kotak-hasil').scrollIntoViewIfNeeded(); await foto(hp, 'g14-tutup-gym');
+  await hp.click('form button:text-is("Tutup kasir gym")'); await hp.click('button:text-is("Ya, tutup kasir")');
+  await hp.waitForSelector('dialog >> text=Kasir gym sudah ditutup'); await foto(hp, 'g15-tutup-gym-hasil'); await hp.click('dialog .dialog-kepala button'); await siap(hp);
+
   // Member & stok
   await nav(hp, 'Member'); await foto(hp, 'g6-member');
   await hp.click('li.klik:has-text("Anna Schmidt")'); await hp.locator('dialog .hasil-kas').waitFor(); await foto(hp, 'g7-detail-member');

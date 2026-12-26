@@ -6,7 +6,7 @@
   // Tombol catatan. tanda: + menambah uang kasir, − mengurangi, ± tergantung cara bayar.
   var JENIS = [
     ['transfer', 'Transfer', '+'], ['tarik', 'Tarik tunai', '−'], ['supplier', 'Bayar supplier', '±'], ['galon', 'Galon / gas', '+'],
-    ['bon', 'Bon pelanggan', '−'], ['bayarbon', 'Bayar bon', '±'], ['rumah', 'Rumah', '−'], ['breakfast', 'Breakfast', '−'],
+    ['bon', 'Bon pelanggan', '−'], ['bayarbon', 'Bayar bon', '±'], ['rumah', 'Rumah', '−'], ['breakfast', 'Breakfast', '−'], ['untukgym', 'Untuk gym', '−'],
     ['nontunai', 'Penjualan TF / QRIS', '−'], ['ambilbos', 'Ambil dari bos', '+'], ['agen', 'Isi saldo agen', '±'],
     ['masuk', 'Pemasukan lain', '+'], ['keluar', 'Pengeluaran lain', '−']
   ];
@@ -18,6 +18,7 @@
     bon: 'Barang sudah di-scan di iPos tapi belum dibayar.',
     rumah: 'Barang toko yang diambil untuk rumah bos (sudah di-scan di iPos).',
     breakfast: 'Barang toko untuk breakfast homestay (sudah di-scan di iPos).',
+    untukgym: 'Barang toko yang dipakai gym dan tidak dibayar, misalnya tisu atau galon (sudah di-scan di iPos).',
     nontunai: 'Penjualan di iPos yang dibayar lewat transfer atau QRIS.',
     ambilbos: 'Uang tunai dari bos, misalnya untuk membayar supplier.',
     agen: 'Isi saldo agen CIMB Niaga.',
@@ -66,7 +67,15 @@
       bukti.hidden = (t.metode || 'tunai') !== 'tf';
       isian.push(f.nota, bukti);
     } else if (jenis === 'bon') {
+      var tamu = data.tamuHomestay || [];
+      f.siapa = A.pilihTombol('bon-siapa', [['biasa', 'Pelanggan biasa'], ['tamu', 'Tamu homestay']], 'biasa', function (v) { kolomNama.hidden = v === 'tamu'; kolomTamu.hidden = v !== 'tamu'; f.nama.required = v !== 'tamu'; f.grup.required = v === 'tamu'; });
       teks('nama', 'Nama pelanggan', true, data.pelanggan.map(function (p) { return p.nama; }));
+      var kolomNama = isian[isian.length - 2];
+      f.grup = A.pilihan({}, [['', tamu.length ? 'Pilih tamu' : 'Tidak ada tamu yang sedang menginap']].concat(tamu.map(function (x) { return [x.grup, x.tamu + ' · kamar ' + x.kamar]; })), '');
+      var kolomTamu = A.kolom('Tamu (belanjanya ditagihkan ke kamar)', f.grup, 'Dilunasi nanti bersama tagihan menginap, dari detail tamu homestay.');
+      kolomTamu.hidden = true;
+      if (!t.id) isian.splice(isian.length - 2, 0, A.kolom('Bon untuk', f.siapa));
+      isian.push(kolomTamu);
       uang('nominal', 'Jumlah bon');
     } else if (jenis === 'bayarbon') {
       var punya = data.pelanggan.filter(function (p) { return p.saldo > 0 || p.nama === t.nama; });
@@ -75,7 +84,7 @@
       isian.push(A.kolom('Pelanggan', f.nama));
       uang('nominal', 'Jumlah dibayar');
       pilih('metode', 'Dibayar dengan', [['tunai', 'Tunai'], ['tf', 'Transfer']], 'tunai');
-    } else if (jenis === 'rumah' || jenis === 'breakfast') {
+    } else if (jenis === 'rumah' || jenis === 'breakfast' || jenis === 'untukgym') {
       teks('nama', 'Nama barang', true);
       f.jumlah = h('input', { type: 'number', min: 1, max: 9999, inputmode: 'numeric', value: t.jumlah || '' });
       isian.push(A.kolom('Jumlah barang (boleh kosong)', f.jumlah));
@@ -114,11 +123,12 @@
     var d = A.dialog((t.id ? 'Ubah: ' : '') + NAMA[jenis], A.form(isian, 'Simpan', function () {
       var kirim = { id: t.id, jenis: jenis, catatan: f.catatan.value };
       Object.keys(f).forEach(function (k) {
-        if (['catatan', 'nota', 'bukti', 'gratisCek'].indexOf(k) !== -1) return;
+        if (['catatan', 'nota', 'bukti', 'gratisCek', 'siapa'].indexOf(k) !== -1) return;
         var el = f[k];
         kirim[k] = el.nilai ? el.nilai() : el.value;
       });
       if (f.gratisCek) { if (f.gratisCek.checked) kirim.admin = 0; else kirim.gratis = ''; }
+      if (f.siapa) { if (f.siapa.nilai() === 'tamu') { kirim.nama = ''; if (!kirim.grup) throw new Error('Pilih tamu homestay.'); } else kirim.grup = ''; }
       if (f.nota) {
         if (!f.nota.ada()) throw new Error('Foto nota wajib dilampirkan.');
         if (kirim.metode === 'tf' && !f.bukti.ada()) throw new Error('Foto bukti transfer wajib dilampirkan.');
@@ -156,6 +166,49 @@
           h('button', { type: 'button', onclick: function () { hapus(t); } }, 'Hapus'))));
   }
 
+  // ---------- Pengeluaran kas (dipakai juga di gym dan homestay) ----------
+  var KAS_KATEGORI = ['Kebersihan', 'Es batu / galon', 'Perlengkapan', 'Perbaikan kecil', 'Bensin / transport', 'Lainnya'];
+  A.formKas = function (opsi) {
+    opsi = opsi || {};
+    var admin = ['superadmin', 'admin'].indexOf(A.user.role) !== -1;
+    var lokasi = A.pilihTombol('kas-lokasi', [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']], opsi.lokasi || 'toko', function (v) { kolomUnit.hidden = v !== 'gym'; });
+    var unit = A.pilihTombol('kas-unit', [['gym', 'Gym'], ['homestay', 'Homestay']], opsi.unit || 'homestay');
+    var kolomUnit = A.kolom('Untuk', unit);
+    var kategori = A.pilihan({ required: true }, [['', 'Pilih jenis']].concat(KAS_KATEGORI.map(function (k) { return [k, k]; })), '');
+    var ket = h('input', { maxlength: 100, placeholder: 'Misalnya: sabun dan tisu kamar' }), jumlah = A.uang({ required: true }), foto = A.isianFoto('Foto nota (boleh kosong)', 'nota');
+    var lok = A.user.role === 'stafftoko' ? 'toko' : A.user.role === 'staffgym' ? 'gym' : null;
+    kolomUnit.hidden = (lok || opsi.lokasi || 'toko') !== 'gym';
+    var dlg = A.dialog('Pengeluaran kas', A.form([
+      h('p.redup', 'Uang diambil dari laci lokasi ini dan mengurangi hitungan tutup kasir. Barang yang diambil dari toko tidak dicatat di sini, tapi di Catatan Toko (Breakfast atau Untuk gym).'),
+      !lok && admin && A.kolom('Lokasi laci', lokasi), kolomUnit, A.kolom('Jenis', kategori), A.kolom('Keterangan', ket), A.kolom('Jumlah', jumlah), foto
+    ], 'Simpan', function () {
+      return foto.ambil().then(function (b64) {
+        return A.api('kasSimpan', { lokasi: lok || lokasi.nilai(), unit: unit.nilai(), kategori: kategori.value, keterangan: ket.value, jumlah: jumlah.nilai(), foto: b64 || undefined });
+      }).then(function () { dlg.close(); A.pesan('Pengeluaran dicatat.'); A.buka(A.kini); });
+    }));
+  };
+
+  /** Daftar pengeluaran kas yang belum ikut tutup kasir. */
+  A.daftarKas = function (kas) {
+    return h('ul.daftar.catatan-daftar', kas.map(function (k) {
+      return h('li.catatan', h('div', h('b', 'Pengeluaran kas · ' + k.kategori), h('span', (k.keterangan ? k.keterangan + ' · ' : '') + 'untuk ' + k.unit),
+        h('span.redup', A.jam(k.dibuat) + ' · ' + k.olehNama), k.foto && h('span.foto-tautan', h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(k.foto, 'Nota ' + k.kategori); } }, 'Lihat nota'))),
+        h('div.kanan', h('b.nominal.minus', '−' + A.rp(k.jumlah)), k.bolehUbah && h('div.aksi', h('button', { type: 'button', onclick: function () {
+          A.yakin('Hapus pengeluaran?', k.kategori + ' · ' + A.rp(k.jumlah), 'Hapus', true).then(function (ya) {
+            if (ya) A.api('kasHapus', { id: k.id }).then(function () { A.pesan('Dihapus.'); A.buka(A.kini); }, function (e) { A.pesan(e.message, true); });
+          });
+        } }, 'Hapus'))));
+    }));
+  };
+
+  function laciHomestay(d, lokasi) {
+    var masuk = (d.tamuBayar || []).reduce(function (a, b) { return a + b.jumlah; }, 0);
+    return h('section.laci-hs', h('div.alat', h('h2.subjudul', 'Homestay di laci ini'),
+      h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: lokasi, unit: 'homestay' }); } }, 'Pengeluaran kas')),
+      h('p.redup', masuk ? 'Bayar tunai tamu homestay ' + A.rp(masuk) + ' (' + d.tamuBayar.length + ' kali) ikut dihitung di tutup kasir.' : 'Belum ada bayar tunai tamu homestay sejak tutup kasir terakhir.'),
+      (d.kas || []).length > 0 && A.daftarKas(d.kas));
+  }
+
   // ---------- Catatan hari ini ----------
   P.toko = { nama: 'Catatan Toko', grup: 'Toko Tri Putri', urut: 10, role: TOKO, isi: function () {
     return A.api('tokoHariIni').then(function (d) {
@@ -179,6 +232,7 @@
           return h('button', { type: 'button', onclick: function () { formulir(j[0], d); } }, h('span.ikon-tanda.' + (j[2] === '+' ? 'plus' : j[2] === '−' ? 'minus' : 'nol'), { 'aria-hidden': 'true' }, j[2]), j[1]);
         })),
         h('button.utama.lebar', { type: 'button', onclick: function () { A.buka('tokoTutup'); } }, 'Tutup kasir'),
+        laciHomestay(d, 'toko'),
         h('div.alat', h('h2.subjudul', 'Catatan hari berjalan'), d.transaksi.length > 5 && saring), daftar);
     });
   } };

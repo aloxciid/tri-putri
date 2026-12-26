@@ -25,8 +25,8 @@ buatAkun();
 const hs = () => A.staffhomestay.t, hs2 = () => A.staffhomestay2.t, adm = () => A.admin.t;
 const K = {};
 
-cek('akses: staff gym tidak bisa membuka homestay; staff homestay tidak bisa pengaturan', () => {
-  ['hsPapan', 'hsSimpan', 'hsDetail', 'hsBayar'].forEach((a) => tolak(api(a, {}, A.staffgym.t), 'AKSES'));
+cek('akses: staff homestay tidak bisa pengaturan; staff gym hanya melihat homestay lokasi gym', () => {
+  assert.strictEqual(ok(api('hsPapan', {}, A.staffgym.t)).kamar.length, 0); // belum ada kamar lokasi gym
   ['hsRiwayat', 'hsAtur', 'hsSimpanAtur', 'hsFoto'].forEach((a) => tolak(api(a, {}, hs()), 'AKSES'));
 });
 cek('admin membuat kamar; nama dobel ditolak', () => {
@@ -102,7 +102,7 @@ cek('foto kamar: admin saja, maksimal 5, hapus memindahkan file ke sampah', () =
   tolak(api('hsFoto', { kamar: K['101'], foto: jpg() }, hs()), 'AKSES');
   let f; for (let i = 0; i < 5; i++) f = ok(api('hsFoto', { kamar: K['101'], foto: jpg() }, adm())).foto;
   tolak(api('hsFoto', { kamar: K['101'], foto: jpg() }, adm()), '', /5 foto/);
-  ok(api('lihatFoto', { id: f[0] }, hs())); tolak(api('lihatFoto', { id: f[0] }, A.staffgym.t), 'AKSES');
+  ok(api('lihatFoto', { id: f[0] }, hs()));
   const sisa = ok(api('hsFoto', { kamar: K['101'], hapus: f[0] }, adm())).foto; assert.strictEqual(sisa.length, 4);
   assert.ok(Object.values(gas.files).some((x) => /_kamar_/.test(x.name) && x.trashed));
 });
@@ -117,6 +117,11 @@ cek('riwayat bulanan: malam terjual, okupansi, uang masuk', () => {
   assert.strictEqual(r.rekap.malam, 2 + 2 + 2); // Anna 2, Budi 2, Dewi 2
   assert.strictEqual(r.rekap.okupansi, Math.round(6 / (3 * 31) * 1000) / 10);
   assert.ok(r.tamu.find((t) => t.tamu === 'Chen Wei').batal);
+});
+cek('staff gym tidak bisa membuka tamu homestay lokasi toko', () => {
+  const r = tabel('Hs_Reservasi').find((x) => x.tamu === 'Budi');
+  tolak(api('hsCheckin', { id: r.id }, A.staffgym.t), 'AKSES', /lokasi lain/); tolak(api('hsDetail', { grup: r.grup }, A.staffgym.t), 'AKSES');
+  tolak(api('hsSimpan', { kamar: K['103'], tamu: 'X', checkin: '2027-08-20', checkout: '2027-08-21' }, A.staffgym.t), '', /Pilih kamar/);
 });
 cek('arsip: grup selesai pindah, tamu yang masih aktif tetap', () => {
   setJam('2027-09-05T02:00:00+08:00'); ctx.arsipOtomatis();

@@ -104,7 +104,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await det.locator('.hasil-kas').waitFor();
   assert.match(await det.locator('.hasil-kas').innerText(), /SISA Rp1\.450\.000/); // 3+2 malam x 250.000 + 2 hari motor 125cc
   await det.locator('button:text-is("Terima pembayaran")').click(); const by = hp.locator('dialog').last();
-  await by.getByLabel('Jumlah diterima').fill('1000000'); await by.locator('.segmen label:has-text("Transfer")').click();
+  await by.getByLabel('Untuk tagihan homestay').fill('1000000'); await by.locator('.segmen label:has-text("Transfer")').click();
   await by.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pembayaran dicatat.');
   await hp.waitForFunction(() => /SISA Rp450\.000/.test(document.querySelector('dialog .hasil-kas') ? document.querySelector('dialog .hasil-kas').textContent : ''));
   await det.locator('.hasil-kas').scrollIntoViewIfNeeded(); await foto(hp, 'h7-tagihan');

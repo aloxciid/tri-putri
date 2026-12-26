@@ -171,6 +171,9 @@
         })) : h('p.galat', 'Paket 1 hari belum diatur.'),
         h('button.utama.lebar', { type: 'button', onclick: function () { formMember(d); } }, 'Daftar / perpanjang member'),
         d.belum.length > 0 && h('section', h('h2.subjudul', 'Belum bayar'), h('ul.daftar.catatan-daftar', d.belum.map(function (t) { return barisKunjungan(t, d, { tanggal: true }); }))),
+        h('div.tombol-dua', h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: 'gym', unit: 'gym' }); } }, 'Pengeluaran kas'),
+          h('button', { type: 'button', onclick: function () { A.buka('gymTutup'); } }, 'Tutup kasir gym')),
+        d.kas.length > 0 && h('section', h('h2.subjudul', 'Pengeluaran kas (belum tutup kasir)'), A.daftarKas(d.kas)),
         h('h2.subjudul', 'Catatan hari ini'),
         h('ul.daftar.catatan-daftar', d.kunjungan.length ? d.kunjungan.map(function (t) { return barisKunjungan(t, d); }) : h('li', h('p.redup', 'Belum ada tamu hari ini.'))));
     });
@@ -193,7 +196,7 @@
     dlg.classList.add('lebar');
   }
 
-  P.gymMember = { nama: 'Member', grup: GRUP, urut: 21, role: GYM, isi: function () {
+  P.gymMember = { nama: 'Member', grup: GRUP, urut: 22, role: GYM, isi: function () {
     return A.api('gymMember').then(function (d) {
       var cari = h('input', { type: 'search', placeholder: 'Cari nama atau HP', 'aria-label': 'Cari member' }), daftar = h('div');
       var item = function (m) {
@@ -219,7 +222,7 @@
   } };
 
   // ---------- Kasir minuman ----------
-  P.gymMinuman = { nama: 'Kasir Minuman', grup: GRUP, urut: 22, role: GYM, isi: function () {
+  P.gymMinuman = { nama: 'Kasir Minuman', grup: GRUP, urut: 23, role: GYM, isi: function () {
     return A.api('gymHariIni').then(function (d) {
       var keranjang = {}, isiKeranjang = h('div.keranjang'), tombol = {};
       var bayar = A.pilihTombol('bayar-minuman', BAYAR.slice(0, 2), 'tunai');
@@ -266,10 +269,58 @@
     });
   } };
 
-  P.gymStok = { nama: 'Stok Minuman', grup: GRUP, urut: 23, role: GYM, isi: function () { return A.layarStok('gymStok', 'gymOpname'); } };
+  P.gymStok = { nama: 'Stok Minuman', grup: GRUP, urut: 24, role: GYM, isi: function () { return A.layarStok('gymStok', 'gymOpname'); } };
 
   // ---------- Riwayat (admin) ----------
-  P.gymRiwayat = { nama: 'Riwayat Gym', grup: GRUP, urut: 24, role: ADMIN, isi: function () {
+  // ---------- Tutup kasir lokasi gym (gym + homestay dekat gym) ----------
+  function hasilKas(s) {
+    return s === 0 ? h('p.hasil-kas.pas', 'PAS') : h('p.hasil-kas.' + (s < 0 ? 'kurang' : 'lebih'), (s < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(s)));
+  }
+  P.gymTutup = { nama: 'Tutup Kasir Gym', grup: GRUP, urut: 21, role: GYM, isi: function () {
+    return A.api('gymKasir').then(function (d) {
+      var jamKini = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', hour12: false }));
+      var kemarin = geser(d.hariIni, -1), min = d.terakhir ? geser(d.terakhir, 1) : '';
+      if (min && min > d.hariIni) return h('div.sempit', h('p.sapaan', 'Hari ini sudah tutup kasir gym'), h('p', 'Tutup kasir terakhir: ' + A.tglPanjang(d.terakhir) + '. Catatan baru masuk ke tutup kasir berikutnya.'));
+      var tanggal = h('input', { type: 'date', required: true, max: d.hariIni, min: min || undefined, value: jamKini < 6 && (!min || kemarin >= min) ? kemarin : d.hariIni });
+      var fisik = A.uang({ required: true }), setor = A.uang({}, '0'), catatan = h('textarea', { maxlength: 300, rows: 3 }), labelCatatan = A.kolom('Catatan (boleh kosong)', catatan);
+      var seharusnya = d.uangKemarin + d.masuk - d.keluar, hasil = h('div.kotak-hasil', { 'aria-live': 'polite' });
+      var baris = function (k, n) { return h('tr', h('td', k), h('td.angka', A.rp(n))); };
+      function hitung() {
+        var s = fisik.nilai() - seharusnya;
+        A.ganti(hasil, h('div.baris-hasil', h('span', 'Seharusnya'), h('b', A.rp(seharusnya))), h('div.baris-hasil', h('span', 'Uang fisik'), h('b', fisik.value ? A.rp(fisik.nilai()) : '-')),
+          fisik.value ? hasilKas(s) : h('p.redup', 'Isi uang fisik untuk melihat hasilnya.'),
+          fisik.value && h('div.baris-hasil', h('span', 'Sisa di laci untuk besok'), h('b', A.rp(fisik.nilai() - setor.nilai()))));
+        catatan.required = !!fisik.value && s !== 0;
+        labelCatatan.firstChild.textContent = catatan.required ? 'Penjelasan selisih (wajib)' : 'Catatan (boleh kosong)';
+      }
+      [fisik, setor].forEach(function (i) { i.addEventListener('input', hitung); });
+      hitung();
+      return h('div.tutup',
+        h('section.kartu', h('h2', 'Hitung laci gym'), A.form([A.kolom('Tanggal', tanggal), A.kolom('Uang fisik di laci (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor), hasil, labelCatatan], 'Tutup kasir gym', function () {
+          if (setor.nilai() > fisik.nilai()) throw new Error('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
+          var s = fisik.nilai() - seharusnya;
+          return A.yakin('Tutup kasir gym ' + A.tglPanjang(tanggal.value) + '?', (s === 0 ? 'Hasilnya PAS. ' : 'Hasilnya ' + (s < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(s)) + '. ') +
+            'Setelah ditutup, catatan tunai yang sudah dihitung terkunci.', 'Ya, tutup kasir').then(function (ya) {
+            if (!ya) return;
+            return A.api('gymTutup', { tanggal: tanggal.value, fisik: fisik.nilai(), setor: setor.nilai(), catatan: catatan.value, seharusnya: seharusnya }).then(function (r) {
+              var teks = function () {
+                return ['*Tutup kasir The Central Gym*', A.tglPanjang(r.tanggal), 'Hasil: ' + (r.selisih === 0 ? 'PAS' : (r.selisih < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(r.selisih))),
+                  'Pemasukan tunai: ' + A.rp(r.masuk), 'Uang fisik: ' + A.rp(r.fisik), 'Disetor ke bos: ' + A.rp(r.setor), 'Sisa di laci: ' + A.rp(r.sisa), 'Ditutup oleh: ' + A.user.nama, '', 'Rincian lengkap ada di aplikasi Tri Putri.'].join('\n');
+              };
+              A.dialog('Kasir gym sudah ditutup', h('div', hasilKas(r.selisih), h('p', 'Sisa uang di laci untuk besok: ' + A.rp(r.sisa) + '.'),
+                r.waBos ? A.tombolWa('Kabari bos lewat WhatsApp', r.waBos, teks) : h('p.redup', 'Nomor WhatsApp bos belum diisi. Admin bisa mengisinya di Pengaturan Toko.')));
+              A.buka('gym');
+            }, function (e) { if (e.kode === 'BERUBAH') { A.pesan(e.message, true); A.buka(A.kini); } throw e; });
+          });
+        })),
+        h('section.kartu', h('h2', 'Rincian sejak tutup kasir terakhir'), h('div.rincian',
+          h('table', h('caption', 'Masuk laci (tunai)'), h('tbody', baris('Uang kemarin', d.uangKemarin), Object.keys(d.rincian.masuk).map(function (k) { return baris(k, d.rincian.masuk[k]); }))),
+          h('table', h('caption', 'Keluar dari laci'), h('tbody', Object.keys(d.rincian.keluar).length ? Object.keys(d.rincian.keluar).map(function (k) { return baris(k, d.rincian.keluar[k]); }) : h('tr', h('td.redup', 'Tidak ada'))))),
+          h('p.redup', 'Transfer dan QRIS tidak dihitung karena uangnya langsung masuk rekening. Tamu yang belum bayar baru dihitung saat dilunasi tunai.')));
+    });
+  } };
+
+  P.gymRiwayat = { nama: 'Riwayat Gym', grup: GRUP, urut: 25, role: ADMIN, isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
     function detail(x, kat) {
       var dlg = A.dialog(A.tglPanjang(x.tanggal), h('div',
@@ -316,13 +367,28 @@
               h('div.kanan', h('b', A.rp(x.total)), x.belum > 0 && h('span.minus', 'belum ' + A.rp(x.belum))));
           })));
       }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
+      // Tutup kasir lokasi gym bulan ini
+      A.api('gymRiwayatTutup', { bulan: b || undefined }).then(function (t) {
+        A.ganti(tutupWadah, t.tutup.length ? [h('h2.subjudul', 'Tutup kasir gym'), h('ul.daftar', t.tutup.map(function (k) {
+          return h('li', h('div', h('b', A.tglPanjang(k.tanggal)), h('span.redup', 'Masuk tunai ' + A.rp(k.masuk) + ' · keluar ' + A.rp(k.keluar) + ' · setor ' + A.rp(k.setor) + ' · ' + k.olehNama),
+            k.catatan && h('span.redup', k.catatan)),
+            h('div.kanan', h('span.tanda.' + (k.selisih === 0 ? 'baik' : 'awas'), k.selisih === 0 ? 'Pas' : (k.selisih < 0 ? 'Kurang ' : 'Lebih ') + A.rp(Math.abs(k.selisih))),
+              k.terakhir && h('button', { type: 'button', onclick: function () {
+                var alasan = h('input', { required: true, maxlength: 200 });
+                var dlg = A.dialog('Buka ulang tutup kasir gym?', A.form([h('p', 'Catatan tunai yang sudah dihitung kembali menunggu tutup kasir berikutnya.'), A.kolom('Alasan', alasan)], 'Buka ulang', function () {
+                  return A.api('gymBukaUlang', { id: k.id, alasan: alasan.value }).then(function () { dlg.close(); A.pesan('Tutup kasir gym dibuka ulang.'); muat(bulan.value); });
+                }, 'bahaya'));
+              } }, 'Buka ulang')));
+        }))] : []);
+      }, function () {});
     }
+    var tutupWadah = h('div');
     muat();
-    return h('div', A.kolom('Bulan', bulan), wadah);
+    return h('div', A.kolom('Bulan', bulan), tutupWadah, wadah);
   } };
 
   // ---------- Pengaturan (admin) ----------
-  P.gymAtur = { nama: 'Pengaturan Gym', grup: GRUP, urut: 25, role: ADMIN, isi: function () {
+  P.gymAtur = { nama: 'Pengaturan Gym', grup: GRUP, urut: 26, role: ADMIN, isi: function () {
     return A.api('gymAtur').then(function (d) {
       var kat = Object.keys(d.kategori);
       var barisPaket = function (p) {

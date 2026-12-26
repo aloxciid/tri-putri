@@ -123,7 +123,7 @@ function buatBackup_(user) {
 // ---------- Kosongkan data latihan ----------
 // Dipakai sekali sebelum aplikasi dipakai sungguhan. Akun, pengaturan (harga, kamar, paket, layanan), foto, dan log tetap.
 var TABEL_LATIHAN = ['Toko_Transaksi', 'Toko_Tutup', 'Toko_Pelanggan', 'Toko_Supplier', 'Toko_Opname', 'Gym_Kunjungan', 'Gym_Member',
-  'Gym_Penjualan', 'Gym_Opname', 'Hs_Reservasi', 'Hs_Tambahan', 'Hs_Bayar', 'Biaya', 'Rekap_Bulanan'];
+  'Gym_Penjualan', 'Gym_Opname', 'Gym_Tutup', 'Hs_Reservasi', 'Hs_Tambahan', 'Hs_Bayar', 'Kas', 'Biaya', 'Rekap_Bulanan'];
 
 function aksiKosongkanLatihan_(d, sesi) {
   if (String(d.konfirmasi || '').trim() !== 'KOSONGKAN') throw tolak_('Ketik KOSONGKAN (huruf besar) untuk melanjutkan.');
@@ -152,6 +152,7 @@ function aksiKosongkanLatihan_(d, sesi) {
     if (data[t].length) jumlah[t] = data[t].length;
   });
   setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });
+  setAtur_('gym.terakhir', { tanggal: '', sisa: 0, id: '' });
   var total = Object.keys(jumlah).reduce(function (a, t) { return a + jumlah[t]; }, 0);
   catat_(sesi, 'KOSONGKAN_LATIHAN', total + ' baris dipindah ke ' + nama + ': ' + Object.keys(jumlah).map(function (t) { return t + ' ' + jumlah[t]; }).join(', ').slice(0, 220));
   return { total: total, jumlah: jumlah, file: nama };
