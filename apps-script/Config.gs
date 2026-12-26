@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '1.7.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '1.8.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -28,8 +28,8 @@ var UNIT = {
 
 // diam: jam tanpa aktivitas sampai keluar otomatis. maks: umur sesi terlama (jam).
 var ROLE = {
-  superadmin:    { nama: 'Superadmin',     unit: ['toko', 'gym', 'homestay'], diam: 4,  maks: 24 },
-  admin:         { nama: 'Admin',          unit: ['toko', 'gym', 'homestay'], diam: 8,  maks: 72 },
+  superadmin:    { nama: 'Superadmin',     unit: ['toko', 'gym', 'homestay'], diam: 4,  maks: 24, umum: true },
+  admin:         { nama: 'Admin',          unit: ['toko', 'gym', 'homestay'], diam: 8,  maks: 72, umum: true },
   staffgym:      { nama: 'Staff Gym',      unit: ['gym'],                     diam: 12, maks: 168 },
   stafftoko:     { nama: 'Staff Toko',     unit: ['toko'],                    diam: 12, maks: 168 },
   staffhomestay: { nama: 'Staff Homestay', unit: ['homestay'],                diam: 12, maks: 168 }
@@ -67,6 +67,9 @@ var SKEMA = {
   Hs_Tambahan: ['id', 'grup', 'tanggal', 'jenis', 'nama', 'satuan', 'keterangan', 'jumlah', 'harga', 'total', 'arsip', 'oleh', 'olehNama', 'dibuat'],
   Hs_Bayar: ['id', 'grup', 'tanggal', 'jumlah', 'metode', 'catatan', 'arsip', 'oleh', 'olehNama', 'dibuat'],
 
+  // Biaya operasional (gaji, listrik, sewa, dll.). unit: toko, gym, homestay, umum. Dicatat admin.
+  Biaya: ['id', 'tanggal', 'unit', 'kategori', 'keterangan', 'jumlah', 'metode', 'foto', 'oleh', 'olehNama', 'dibuat', 'diubah'],
+
   Rekap_Bulanan: ['bulan', 'unit', 'kunci', 'nilai', 'diubah'],
   Arsip_Index: ['bulan', 'fileId', 'jumlah', 'sidik', 'dibuat']
 };
@@ -84,7 +87,8 @@ var TABEL_BULANAN = {
   Gym_Opname: { kolom: 'tanggal' },
   Hs_Reservasi: { kolom: 'arsip' },
   Hs_Tambahan: { kolom: 'arsip' },
-  Hs_Bayar: { kolom: 'arsip' }
+  Hs_Bayar: { kolom: 'arsip' },
+  Biaya: { kolom: 'tanggal' }
 };
 
 // Dijalankan setelah satu bulan selesai diarsip: fn(bulan, ssArsip). Dipakai untuk menyimpan rekap.

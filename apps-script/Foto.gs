@@ -27,6 +27,6 @@ function aksiLihatFoto_(d, sesi) {
   var id = String(d.id || '');
   var f = /^F[0-9a-f]{16}$/.test(id) && bacaTabel_('Foto').filter(function (x) { return x.id === id; })[0];
   if (!f) throw tolak_('Foto tidak ditemukan.');
-  if (ROLE[sesi.r].unit.indexOf(f.unit) === -1) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
+  if (ROLE[sesi.r].unit.indexOf(f.unit) === -1 && !(f.unit === 'umum' && ROLE[sesi.r].umum)) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
   return { tipe: f.tipe, isi: Utilities.base64Encode(DriveApp.getFileById(f.fileId).getBlob().getBytes()) };
 }

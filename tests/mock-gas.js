@@ -196,7 +196,9 @@ function buatGas(opsi) {
     newBlob: (bytes, tipe, nama) => ({ getBytes: () => bytes.slice(), getContentType: () => tipe, getName: () => nama }),
     base64Encode: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64')
   };
-  const Session = { getScriptTimeZone: () => TZ };
+  const Session = { getScriptTimeZone: () => TZ, getEffectiveUser: () => ({ getEmail: () => 'pemilik@contoh.test' }) };
+  const surat = [];
+  const MailApp = { sendEmail: (o) => { surat.push(o); } };
   const ContentService = { createTextOutput: (s) => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } };
   const MimeType = { PDF: 'application/pdf' };
   const logs = [];
@@ -215,8 +217,8 @@ function buatGas(opsi) {
 
   return {
     global: { SpreadsheetApp, DriveApp, PropertiesService, CacheService, LockService, ScriptApp,
-      Utilities, Session, ContentService, MimeType, console: konsol, Date: FakeDate },
-    files, folders, props, cacheData, triggers, logs, opsi,
+      Utilities, Session, ContentService, MimeType, MailApp, console: konsol, Date: FakeDate },
+    files, folders, props, cacheData, triggers, logs, opsi, surat,
     setSekarang: (iso) => { jamPalsu = new RealDate(iso); }
   };
 }

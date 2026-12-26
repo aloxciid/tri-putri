@@ -108,10 +108,20 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await by.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pembayaran dicatat.');
   await hp.waitForFunction(() => /SISA Rp450\.000/.test(document.querySelector('dialog .hasil-kas') ? document.querySelector('dialog .hasil-kas').textContent : ''));
   await det.locator('.hasil-kas').scrollIntoViewIfNeeded(); await foto(hp, 'h7-tagihan');
+  await hp.evaluate(() => { A.bukaWa = (n, t) => { window._wa = { n, t }; }; });
+  await det.locator('button:text-is("Kirim kwitansi lewat WhatsApp")').click();
+  const wa = await hp.evaluate(() => window._wa); console.log('Kwitansi WA ke ' + wa.n + ':\n' + wa.t.split('\n').slice(0, 6).join('\n'));
+  assert.strictEqual(wa.n, '+49 151 2345'); assert.match(wa.t, /RECEIPT/); assert.match(wa.t, /Balance due: Rp450\.000/); assert.match(wa.t, /Sewa motor 125cc \(DK 4321 XY\)/);
   await det.locator('.dialog-kepala button').click(); await siap(hp);
 
   await nav(hp, 'Kalender Kamar'); await hp.locator('table.kalender').waitFor(); await foto(hp, 'h8-kalender');
   await nav(hp, 'Tamu'); await foto(hp, 'h9-tamu');
+  // Pindah kamar sebelum check-in (Chen)
+  await hp.click('li.klik:has-text("Chen")'); await hp.locator('dialog .hasil-kas').waitFor();
+  await hp.click('dialog button:text-is("Pindah kamar")'); const pd = hp.locator('dialog').last(); await pd.locator('.pilih-kamar button').first().waitFor();
+  await pd.getByLabel('Alasan pindah').fill('Tamu minta kamar lantai bawah'); await foto(hp, 'h16-pindah');
+  await pd.locator('.pilih-kamar button').first().click(); await hp.waitForSelector('text=/Pindah ke kamar 10\\d/');
+  await hp.locator('dialog .dialog-kepala button').first().click(); await siap(hp);
   await hp.click('header .menu'); await foto(hp, 'h10-menu');
 
   // ---------- Admin: kalender dan riwayat di laptop ----------

@@ -181,9 +181,9 @@ function aksiCekKeamanan_() {
     var n = users.filter(function (u) { return u.role === 'superadmin'; }).length;
     return n > 2 ? 'Ada ' + n + ' superadmin. Sebaiknya paling banyak 2.' : '';
   });
-  cek('Arsip dan backup otomatis terpasang', function () {
+  cek('Arsip, backup, dan email laporan otomatis terpasang', function () {
     var ada = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-    return ada.indexOf('arsipOtomatis') === -1 || ada.indexOf('backupMingguan') === -1 ? 'Jalankan setup sekali lagi.' : '';
+    return ['arsipOtomatis', 'backupMingguan', 'laporanBulanan'].some(function (f) { return ada.indexOf(f) === -1; }) ? 'Jalankan setup sekali lagi.' : '';
   });
   return { hasil: hasil };
 }

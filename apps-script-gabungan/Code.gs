@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '1.7.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '1.8.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -31,8 +31,8 @@ var UNIT = {
 
 // diam: jam tanpa aktivitas sampai keluar otomatis. maks: umur sesi terlama (jam).
 var ROLE = {
-  superadmin:    { nama: 'Superadmin',     unit: ['toko', 'gym', 'homestay'], diam: 4,  maks: 24 },
-  admin:         { nama: 'Admin',          unit: ['toko', 'gym', 'homestay'], diam: 8,  maks: 72 },
+  superadmin:    { nama: 'Superadmin',     unit: ['toko', 'gym', 'homestay'], diam: 4,  maks: 24, umum: true },
+  admin:         { nama: 'Admin',          unit: ['toko', 'gym', 'homestay'], diam: 8,  maks: 72, umum: true },
   staffgym:      { nama: 'Staff Gym',      unit: ['gym'],                     diam: 12, maks: 168 },
   stafftoko:     { nama: 'Staff Toko',     unit: ['toko'],                    diam: 12, maks: 168 },
   staffhomestay: { nama: 'Staff Homestay', unit: ['homestay'],                diam: 12, maks: 168 }
@@ -70,6 +70,9 @@ var SKEMA = {
   Hs_Tambahan: ['id', 'grup', 'tanggal', 'jenis', 'nama', 'satuan', 'keterangan', 'jumlah', 'harga', 'total', 'arsip', 'oleh', 'olehNama', 'dibuat'],
   Hs_Bayar: ['id', 'grup', 'tanggal', 'jumlah', 'metode', 'catatan', 'arsip', 'oleh', 'olehNama', 'dibuat'],
 
+  // Biaya operasional (gaji, listrik, sewa, dll.). unit: toko, gym, homestay, umum. Dicatat admin.
+  Biaya: ['id', 'tanggal', 'unit', 'kategori', 'keterangan', 'jumlah', 'metode', 'foto', 'oleh', 'olehNama', 'dibuat', 'diubah'],
+
   Rekap_Bulanan: ['bulan', 'unit', 'kunci', 'nilai', 'diubah'],
   Arsip_Index: ['bulan', 'fileId', 'jumlah', 'sidik', 'dibuat']
 };
@@ -87,7 +90,8 @@ var TABEL_BULANAN = {
   Gym_Opname: { kolom: 'tanggal' },
   Hs_Reservasi: { kolom: 'arsip' },
   Hs_Tambahan: { kolom: 'arsip' },
-  Hs_Bayar: { kolom: 'arsip' }
+  Hs_Bayar: { kolom: 'arsip' },
+  Biaya: { kolom: 'tanggal' }
 };
 
 // Dijalankan setelah satu bulan selesai diarsip: fn(bulan, ssArsip). Dipakai untuk menyimpan rekap.
@@ -104,6 +108,8 @@ function bukaSS_(id) {
   if (!_ssCache[id]) _ssCache[id] = SpreadsheetApp.openById(id);
   return _ssCache[id];
 }
+
+function adminRole_(sesi) { return sesi.r === 'superadmin' || sesi.r === 'admin'; }
 
 var _dbUji = null; // diisi hanya saat ujiBeban berjalan: semua baca/tulis diarahkan ke file uji
 
@@ -266,6 +272,17 @@ function cekTanggal_(v, label) {
 }
 
 function hariIni_() { return sekarangIso_().slice(0, 10); }
+
+/**
+ * Admin yang mengubah atau menghapus catatan orang lain (atau catatan hari sebelumnya) wajib menulis alasan.
+ * milikSendiriHariIni = catatan itu dibuat orang yang sama pada hari ini. Mengembalikan ' (alasan: ...)' untuk log.
+ */
+function alasanAdmin_(d, sesi, milikSendiriHariIni) {
+  if (!adminRole_(sesi) || milikSendiriHariIni) return '';
+  var a = cekTeks_(d.alasan, 'Alasan', 150);
+  if (!a) throw tolak_('Catatan ini dibuat orang lain atau di hari sebelumnya. Tulis alasan perubahannya.', 'ALASAN');
+  return ' (alasan: ' + a + ')';
+}
 
 // ---------- Baca hemat (supaya tetap cepat walau tabel berisi puluhan ribu baris) ----------
 
@@ -1038,9 +1055,9 @@ function aksiCekKeamanan_() {
     var n = users.filter(function (u) { return u.role === 'superadmin'; }).length;
     return n > 2 ? 'Ada ' + n + ' superadmin. Sebaiknya paling banyak 2.' : '';
   });
-  cek('Arsip dan backup otomatis terpasang', function () {
+  cek('Arsip, backup, dan email laporan otomatis terpasang', function () {
     var ada = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-    return ada.indexOf('arsipOtomatis') === -1 || ada.indexOf('backupMingguan') === -1 ? 'Jalankan setup sekali lagi.' : '';
+    return ['arsipOtomatis', 'backupMingguan', 'laporanBulanan'].some(function (f) { return ada.indexOf(f) === -1; }) ? 'Jalankan setup sekali lagi.' : '';
   });
   return { hasil: hasil };
 }
@@ -1075,7 +1092,7 @@ function aksiLihatFoto_(d, sesi) {
   var id = String(d.id || '');
   var f = /^F[0-9a-f]{16}$/.test(id) && bacaTabel_('Foto').filter(function (x) { return x.id === id; })[0];
   if (!f) throw tolak_('Foto tidak ditemukan.');
-  if (ROLE[sesi.r].unit.indexOf(f.unit) === -1) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
+  if (ROLE[sesi.r].unit.indexOf(f.unit) === -1 && !(f.unit === 'umum' && ROLE[sesi.r].umum)) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
   return { tipe: f.tipe, isi: Utilities.base64Encode(DriveApp.getFileById(f.fileId).getBlob().getBytes()) };
 }
 
@@ -1221,7 +1238,6 @@ function ringkasToko_(rows) {
 function sesiToko_(sesi) {
   if (ROLE[sesi.r].unit.indexOf('toko') === -1) throw tolak_('Anda tidak punya akses ke toko.', 'AKSES');
 }
-var adminRole_ = function (sesi) { return sesi.r === 'superadmin' || sesi.r === 'admin'; };
 
 function terakhirToko_() { return ambilAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' }); }
 
@@ -1316,6 +1332,7 @@ function aksiTokoSimpan_(d, sesi) {
     if (!lama) throw tolak_('Catatan tidak ditemukan.');
     if (lama.tutupId) throw tolak_('Catatan ini sudah ditutup kasir. Minta admin membuka ulang tutup kasirnya.');
     if (!adminRole_(sesi) && lama.oleh !== sesi.u) throw tolak_('Anda hanya bisa mengubah catatan Anda sendiri.', 'AKSES');
+    var alasan = alasanAdmin_(d, sesi, lama.oleh === sesi.u);
     if (lama.jenis !== jenis) throw tolak_('Jenis catatan tidak bisa diubah. Hapus lalu buat baru.');
   }
   var t = {
@@ -1386,7 +1403,7 @@ function aksiTokoSimpan_(d, sesi) {
     tambahBaris_('Toko_Supplier', [{ nama: t.nama, dibuat: sekarangIso_() }]);
   }
   catat_(sesi, lama ? 'TOKO_UBAH' : 'TOKO_CATAT', TOKO_JENIS[jenis] + ' ' + rp_(Number(t.nominal)) + (t.nama ? ' ' + t.nama : '') +
-    (lama ? ' (sebelumnya ' + rp_(Number(lama.nominal)) + ')' : ''));
+    (lama ? ' (sebelumnya ' + rp_(Number(lama.nominal)) + ', dicatat ' + lama.olehNama + ')' + alasan : ''));
   return { id: t.id };
 }
 
@@ -1396,9 +1413,10 @@ function aksiTokoHapus_(d, sesi) {
   if (!t) throw tolak_('Catatan tidak ditemukan.');
   if (t.tutupId) throw tolak_('Catatan ini sudah ditutup kasir.');
   if (!adminRole_(sesi) && t.oleh !== sesi.u) throw tolak_('Anda hanya bisa menghapus catatan Anda sendiri.', 'AKSES');
+  var alasan = alasanAdmin_(d, sesi, t.oleh === sesi.u);
   terapkanToko_(t, null);
   hapusBaris_('Toko_Transaksi', [t._row]);
-  catat_(sesi, 'TOKO_HAPUS', TOKO_JENIS[t.jenis] + ' ' + rp_(Number(t.nominal)) + (t.nama ? ' ' + t.nama : '') + ', dicatat ' + t.olehNama);
+  catat_(sesi, 'TOKO_HAPUS', TOKO_JENIS[t.jenis] + ' ' + rp_(Number(t.nominal)) + (t.nama ? ' ' + t.nama : '') + ', dicatat ' + t.olehNama + alasan);
   return {};
 }
 
@@ -1438,7 +1456,7 @@ function aksiTokoTutup_(d, sesi) {
   setAtur_('toko.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: tutup.id });
   tambahRekap_(tanggal.slice(0, 7), 'toko', deltaRekapToko_(tutup, rows), 1);
   catat_(sesi, 'TOKO_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(h.seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
-  return { selisih: selisih, sisa: fisik - setor };
+  return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: h.seharusnya, fisik: fisik, setor: setor, penjualan: penjualan, waBos: ambilAtur_('toko.waBos', '') };
 }
 
 /** Admin membuka ulang tutup kasir terakhir supaya catatannya bisa diperbaiki. */
@@ -1504,6 +1522,19 @@ function aksiTokoDetail_(d, sesi) {
   return o;
 }
 
+/** Cari catatan toko dalam satu bulan (admin). q kosong + semua = untuk unduh CSV. */
+function aksiTokoCari_(d) {
+  var bulan = String(d.bulan || bulanIni_());
+  if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
+  var q = cekTeks_(d.q, 'Kata kunci', 60).toLowerCase(), idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0];
+  var rows = (idx ? bacaTabel_('Toko_Transaksi', bukaSS_(idx.fileId)) : []).concat(bacaTabel_('Toko_Transaksi')).filter(function (t) {
+    return t.tanggal.slice(0, 7) === bulan && (!q || [TOKO_JENIS[t.jenis], t.nama, t.bank, t.catatan, t.olehNama, t.nominal, t.gratis].join(' ').toLowerCase().indexOf(q) !== -1);
+  });
+  var batas = d.semua ? 50000 : 300;
+  return { bulan: bulan, jumlah: rows.length, terpotong: rows.length > batas,
+    transaksi: rows.slice(-batas).reverse().map(function (t) { var o = publikTransaksi_(t, null); o.tanggal = t.tanggal; o.ditutup = t.tutupId !== ''; return o; }) };
+}
+
 // ---------- Bon pelanggan ----------
 
 function aksiTokoBon_(d, sesi) {
@@ -1544,7 +1575,7 @@ function aksiTokoOpname_(d, sesi) { sesiToko_(sesi); return opnameStok_(OPNAME_T
 // ---------- Pengaturan toko (admin) ----------
 
 function aksiTokoAtur_() {
-  return { bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'), terakhir: terakhirToko_() };
+  return { bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'), terakhir: terakhirToko_(), waBos: ambilAtur_('toko.waBos', '') };
 }
 
 function cekDaftar_(v, label) {
@@ -1562,6 +1593,11 @@ function aksiTokoSimpanAtur_(d, sesi) {
   var ubah = [];
   if (d.bank) { setAtur_('toko.bank', cekDaftar_(d.bank, 'bank')); ubah.push('daftar bank'); }
   if (d.nontunai) { setAtur_('toko.nontunai', cekDaftar_(d.nontunai, 'penjualan TF')); ubah.push('daftar penjualan TF'); }
+  if (d.waBos !== undefined) {
+    var wa = cekTeks_(d.waBos, 'Nomor WhatsApp bos', 20);
+    if (wa && !/^[0-9+ ()-]{8,20}$/.test(wa)) throw tolak_('Nomor WhatsApp bos tidak valid.');
+    setAtur_('toko.waBos', wa); ubah.push('nomor WhatsApp bos');
+  }
   if (d.galon) setAtur_('toko.galon', aturBarang_(aturToko_('galon'), d.galon, 'galon/gas', ubah));
   if (d.uangAwal !== undefined && d.uangAwal !== '' && d.uangAwal !== null) {
     var akhir = terakhirToko_();
@@ -1689,6 +1725,7 @@ function aksiGymSimpan_(d, sesi) {
   sesiGym_(sesi);
   var hari = hariIni_(), lama = d.id ? cariKunjungan_(d.id) : null;
   if (lama) { bolehUbahGym_(lama, sesi); pastikanTerakhir_(lama); }
+  var alasan = lama ? alasanAdmin_(d, sesi, lama.oleh === sesi.u && lama.tanggal === hari) : '';
   var kategori = cekPilihan_(d.kategori, Object.keys(GYM_KATEGORI), 'Kategori tamu');
   var p = aturGym_('paket').filter(function (x) { return x.id === String(d.paket); })[0];
   if (!p) throw tolak_('Pilih paket.');
@@ -1736,7 +1773,7 @@ function aksiGymSimpan_(d, sesi) {
   if (memberBaru) tambahBaris_('Gym_Member', [memberBaru]); else if (member) ubahBaris_('Gym_Member', member);
   if (lama) { k._row = lama._row; ubahBaris_('Gym_Kunjungan', k); } else tambahBaris_('Gym_Kunjungan', [k]);
   catat_(sesi, lama ? 'GYM_UBAH' : 'GYM_CATAT', k.paketNama + ' ' + GYM_KATEGORI[kategori] + ' ' + k.nama + ' ' + rp_(Number(k.harga)) +
-    (status === 'belum' ? ' (belum bayar)' : '') + (Number(k.bonus) ? ', bonus ' + k.bonus + ' hari: ' + k.bonusAlasan : '') + (k.memberId ? ', s.d. ' + k.sampai : ''));
+    (status === 'belum' ? ' (belum bayar)' : '') + (Number(k.bonus) ? ', bonus ' + k.bonus + ' hari: ' + k.bonusAlasan : '') + (k.memberId ? ', s.d. ' + k.sampai : '') + (lama && lama.oleh !== sesi.u ? ', dicatat ' + lama.olehNama : '') + alasan);
   return { id: k.id, sampai: k.sampai };
 }
 
@@ -1744,12 +1781,13 @@ function aksiGymHapus_(d, sesi) {
   sesiGym_(sesi);
   var k = cariKunjungan_(d.id);
   bolehUbahGym_(k, sesi); pastikanTerakhir_(k);
+  var alasan = alasanAdmin_(d, sesi, k.oleh === sesi.u && k.tanggal === hariIni_());
   if (k.memberId) {
     var m = cariMember_(k.memberId);
     if (m) { m.sampai = k.sebelum; m.diubah = sekarangIso_(); ubahBaris_('Gym_Member', m); }
   }
   hapusBaris_('Gym_Kunjungan', [k._row]);
-  catat_(sesi, 'GYM_HAPUS', k.paketNama + ' ' + k.nama + ' ' + rp_(Number(k.harga)) + ', dicatat ' + k.olehNama + ' ' + k.tanggal);
+  catat_(sesi, 'GYM_HAPUS', k.paketNama + ' ' + k.nama + ' ' + rp_(Number(k.harga)) + ', dicatat ' + k.olehNama + ' ' + k.tanggal + alasan);
   return {};
 }
 
@@ -1824,6 +1862,7 @@ function aksiGymHapusJual_(d, sesi) {
   var rows = barisCocok_('Gym_Penjualan', 'nota', function (v) { return v === String(d.nota); });
   if (!rows.length) throw tolak_('Penjualan tidak ditemukan.');
   if (!adminRole_(sesi) && (rows[0].oleh !== sesi.u || rows[0].tanggal !== hariIni_())) throw tolak_('Penjualan ini hanya bisa dihapus admin.', 'AKSES');
+  var alasan = alasanAdmin_(d, sesi, rows[0].oleh === sesi.u && rows[0].tanggal === hariIni_());
   var daftar = aturGym_('barang');
   rows.forEach(function (j) {
     var b = daftar.filter(function (y) { return y.id === j.item; })[0];
@@ -1831,7 +1870,7 @@ function aksiGymHapusJual_(d, sesi) {
   });
   setAtur_('gym.barang', daftar);
   hapusBaris_('Gym_Penjualan', rows.map(function (j) { return j._row; }));
-  catat_(sesi, 'GYM_HAPUS_JUAL', rows.map(function (j) { return j.jumlah + ' ' + j.nama; }).join(', ').slice(0, 200) + ', dicatat ' + rows[0].olehNama);
+  catat_(sesi, 'GYM_HAPUS_JUAL', rows.map(function (j) { return j.jumlah + ' ' + j.nama; }).join(', ').slice(0, 200) + ', dicatat ' + rows[0].olehNama + ' ' + rows[0].tanggal + alasan);
   return {};
 }
 
@@ -2146,6 +2185,45 @@ function aksiHsExtend_(d, sesi) {
   return { checkout: sampai, pindah: k.nama };
 }
 
+/**
+ * Pindah kamar di tengah menginap (misalnya AC rusak). Reservasi dipecah: kamar lama sampai tanggal pindah,
+ * kamar baru dari tanggal pindah sampai check-out. Tagihan tetap satu karena grupnya sama.
+ * d.cek = true: hanya kirim daftar kamar kosong untuk tanggal itu.
+ */
+function aksiHsPindah_(d, sesi) {
+  sesiHs_(sesi);
+  var r = cariRes_(d.id), semua = bacaTabel_('Hs_Reservasi'), hari = hariIni_();
+  if (r.status !== 'menginap' && r.status !== 'pesan') throw tolak_('Hanya reservasi yang dipesan atau sedang menginap yang bisa pindah kamar.');
+  var mulai = r.status === 'pesan' ? r.checkin : cekTanggal_(d.mulai || hari, 'Tanggal pindah');
+  if (mulai < r.checkin || mulai >= r.checkout) throw tolak_('Tanggal pindah harus di antara ' + r.checkin + ' dan sehari sebelum ' + r.checkout + '.');
+  var kosong = kamarKosong_(semua, mulai, r.checkout, r.id).filter(function (k) { return k.id !== r.kamar; });
+  if (d.cek) return { kosong: kosong, mulai: mulai, sampai: r.checkout };
+  var k = aturHs_('kamar').filter(function (x) { return x.id === String(d.kamar) && x.aktif !== false; })[0];
+  if (!k || k.id === r.kamar) throw tolak_('Pilih kamar tujuan.');
+  if (bentrok_(semua, k.id, mulai, r.checkout, r.id).length) throw tolak_('Kamar ' + k.nama + ' sudah terisi di tanggal itu. Muat ulang lalu pilih lagi.');
+  var alasan = cekTeks_(d.alasan, 'Alasan pindah', 100, true), harga = d.hargaBaru ? Number(k.harga) : Number(r.harga), dari = r.kamarNama;
+  if (!harga) throw tolak_('Harga kamar ' + k.nama + ' belum diatur.');
+  if (mulai === r.checkin) {
+    // Belum ada malam yang dilewati di kamar lama: cukup ganti kamarnya
+    r.kamar = k.id; r.kamarNama = k.nama; r.harga = String(harga); r.diubah = sekarangIso_();
+    catatRiwayat_(r, 'Pindah dari ' + dari + ' ke ' + k.nama + ': ' + alasan, sesi);
+    ubahBaris_('Hs_Reservasi', r);
+  } else {
+    var baru = { id: 'R' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: r.grup, kamar: k.id, kamarNama: k.nama, tamu: r.tamu, hp: r.hp, asal: r.asal,
+      orang: r.orang, sumber: r.sumber, checkin: mulai, checkout: r.checkout, harga: String(harga), alasanHarga: d.hargaBaru ? '' : r.alasanHarga,
+      status: mulai <= hari ? 'menginap' : 'pesan', catatan: 'Pindah dari ' + dari, riwayat: '', arsip: '', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_(), diubah: '' };
+    catatRiwayat_(baru, 'Pindah dari ' + dari + ': ' + alasan, sesi);
+    r.checkout = mulai; r.diubah = sekarangIso_();
+    if (mulai <= hari) r.status = 'selesai';
+    catatRiwayat_(r, 'Pindah ke ' + k.nama + ' mulai ' + mulai + ': ' + alasan, sesi);
+    ubahBaris_('Hs_Reservasi', r);
+    tambahBaris_('Hs_Reservasi', [baru]);
+  }
+  perbaruiArsip_(r.grup);
+  catat_(sesi, 'HS_PINDAH', r.tamu + ': ' + dari + ' > ' + k.nama + ' mulai ' + mulai + (d.hargaBaru ? ' (harga kamar baru ' + rp_(harga) + ')' : '') + '. Alasan: ' + alasan);
+  return { kamar: k.nama, mulai: mulai };
+}
+
 // ---------- Tambahan dan pembayaran ----------
 
 function grupAda_(grup) {
@@ -2191,9 +2269,10 @@ function aksiHsHapusItem_(d, sesi) {
   var x = bacaTabel_(tabel).filter(function (r) { return r.id === String(d.id); })[0];
   if (!x) throw tolak_('Catatan tidak ditemukan.');
   if (!adminRole_(sesi) && (x.oleh !== sesi.u || x.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
+  var alasan = alasanAdmin_(d, sesi, x.oleh === sesi.u && x.tanggal === hariIni_());
   hapusBaris_(tabel, [x._row]);
   perbaruiArsip_(x.grup);
-  catat_(sesi, 'HS_HAPUS_' + (tabel === 'Hs_Bayar' ? 'BAYAR' : 'TAMBAHAN'), rp_(Number(x.jumlah && tabel === 'Hs_Bayar' ? x.jumlah : x.total)) + ', dicatat ' + x.olehNama + ' ' + x.tanggal);
+  catat_(sesi, 'HS_HAPUS_' + (tabel === 'Hs_Bayar' ? 'BAYAR' : 'TAMBAHAN'), rp_(Number(x.jumlah && tabel === 'Hs_Bayar' ? x.jumlah : x.total)) + ', dicatat ' + x.olehNama + ' ' + x.tanggal + alasan);
   return {};
 }
 
@@ -2334,6 +2413,87 @@ function aksiHsFoto_(d, sesi) {
   return { foto: k.foto };
 }
 
+// ================= Biaya.gs =================
+/**
+ * BIAYA OPERASIONAL (admin dan superadmin)
+ * Gaji, listrik, air, internet, sewa, perbaikan, dan biaya lain per unit, supaya laporan bisa menampilkan laba bersih.
+ * Biaya yang dibayar dari uang kasir toko tetap dicatat juga di Catatan Toko (Pengeluaran lain) supaya kasir cocok;
+ * laporan laba hanya mengambil biaya dari menu ini, jadi tidak terhitung dua kali.
+ */
+
+var BIAYA_UNIT = { toko: 'Toko Tri Putri', gym: 'The Central Gym', homestay: 'Tri Putri Homestay', umum: 'Umum (bersama)' };
+var BIAYA_KATEGORI = ['Gaji', 'Listrik', 'Air', 'Internet', 'Sewa', 'Perawatan & perbaikan', 'Belanja operasional', 'Pajak & retribusi', 'Lainnya'];
+
+function kategoriBiaya_() { return ambilAtur_('biaya.kategori', BIAYA_KATEGORI); }
+
+/** Biaya satu bulan: arsip bulan itu (kalau ada) + database utama. */
+function dataBiayaBulan_(bulan) {
+  var idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0], ss = idx ? bukaSS_(idx.fileId) : null;
+  var dariArsip = ss && ss.getSheetByName('Biaya') ? bacaTabel_('Biaya', ss) : [], ada = {};
+  return dariArsip.concat(bacaTabel_('Biaya')).filter(function (r) {
+    if (r.tanggal.slice(0, 7) !== bulan || ada[r.id]) return false;
+    ada[r.id] = true; return true;
+  });
+}
+
+function rekapBiaya_(rows) {
+  var a = { total: 0 };
+  Object.keys(BIAYA_UNIT).forEach(function (u) { a[u] = 0; });
+  rows.forEach(function (r) { var n = Number(r.jumlah) || 0; a[r.unit] = (a[r.unit] || 0) + n; a.total += n; a['kat_' + r.kategori] = (a['kat_' + r.kategori] || 0) + n; });
+  return a;
+}
+
+SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'biaya', rekapBiaya_(dataBiayaBulan_(bulan))); });
+
+function aksiBiaya_(d) {
+  var bulan = String(d.bulan || bulanIni_());
+  if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
+  var rows = dataBiayaBulan_(bulan), arsip = bacaTabel_('Arsip_Index').some(function (r) { return r.bulan === bulan; });
+  return {
+    bulan: bulan, arsip: arsip, hariIni: hariIni_(), unit: BIAYA_UNIT, kategori: kategoriBiaya_(), rekap: rekapBiaya_(rows),
+    biaya: rows.map(function (r) {
+      return { id: r.id, tanggal: r.tanggal, unit: r.unit, unitNama: BIAYA_UNIT[r.unit] || r.unit, kategori: r.kategori, keterangan: r.keterangan,
+        jumlah: Number(r.jumlah), metode: r.metode, foto: r.foto, olehNama: r.olehNama, bisaUbah: !arsip };
+    }).sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; })
+  };
+}
+
+function aksiBiayaSimpan_(d, sesi) {
+  var lama = d.id ? cariId_('Biaya', d.id) : null;
+  if (d.id && !lama) throw tolak_('Biaya tidak ditemukan. Mungkin bulannya sudah diarsip.');
+  var tanggal = cekTanggal_(d.tanggal, 'Tanggal');
+  if (tanggal > hariIni_()) throw tolak_('Tanggal biaya tidak boleh setelah hari ini.');
+  if (bacaTabel_('Arsip_Index').some(function (r) { return r.bulan === tanggal.slice(0, 7); })) throw tolak_('Bulan ' + tanggal.slice(0, 7) + ' sudah diarsip, jadi biayanya tidak bisa ditambah atau diubah lagi.');
+  var b = lama || { id: 'Y' + Date.now().toString(36) + acakHex_().slice(0, 6), foto: '', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_(), diubah: '' };
+  var sebelum = lama ? rp_(Number(lama.jumlah)) + ' ' + lama.kategori : '';
+  b.tanggal = tanggal;
+  b.unit = cekPilihan_(d.unit, Object.keys(BIAYA_UNIT), 'Unit');
+  b.kategori = cekPilihan_(d.kategori, kategoriBiaya_(), 'Kategori');
+  b.keterangan = cekTeks_(d.keterangan, 'Keterangan', 120, b.kategori === 'Lainnya');
+  b.jumlah = String(cekUang_(d.jumlah, 'Jumlah'));
+  b.metode = cekPilihan_(d.metode || 'tf', ['tf', 'tunai'], 'Cara bayar');
+  if (d.foto) b.foto = simpanFoto_(d.foto, 'umum', 'biaya', sesi);
+  if (lama) { b.diubah = sekarangIso_(); ubahBaris_('Biaya', b); } else tambahBaris_('Biaya', [b]);
+  catat_(sesi, lama ? 'BIAYA_UBAH' : 'BIAYA_CATAT', BIAYA_UNIT[b.unit] + ': ' + b.kategori + (b.keterangan ? ' ' + b.keterangan : '') + ' ' + rp_(Number(b.jumlah)) +
+    ' (' + tanggal + ')' + (lama ? ', sebelumnya ' + sebelum : ''));
+  return { id: b.id };
+}
+
+function aksiBiayaHapus_(d, sesi) {
+  var b = cariId_('Biaya', d.id);
+  if (!b) throw tolak_('Biaya tidak ditemukan.');
+  var alasan = cekTeks_(d.alasan, 'Alasan', 150, true);
+  hapusBaris_('Biaya', [b._row]);
+  catat_(sesi, 'BIAYA_HAPUS', BIAYA_UNIT[b.unit] + ': ' + b.kategori + ' ' + rp_(Number(b.jumlah)) + ' (' + b.tanggal + '), dicatat ' + b.olehNama + '. Alasan: ' + alasan);
+  return {};
+}
+
+function aksiBiayaKategori_(d, sesi) {
+  setAtur_('biaya.kategori', cekDaftar_(d.kategori, 'kategori biaya'));
+  catat_(sesi, 'BIAYA_PENGATURAN', 'daftar kategori biaya');
+  return {};
+}
+
 // ================= Laporan.gs =================
 /**
  * LAPORAN GABUNGAN (admin dan superadmin)
@@ -2351,13 +2511,16 @@ function laporanBulan_(bulan, ringan, arsipSet) {
   var gym = ringan && arsip ? bacaRekap_(bulan, 'gym') : (function () { var x = dataGymBulan_(bulan); return rekapGym_(x.k, x.j); })();
   var hs = ringan && arsip ? bacaRekap_(bulan, 'homestay') : rekapHs_(bulan, dataHsBulan_(bulan));
   var n = function (o, k) { return Number(o[k]) || 0; };
+  var biaya = ringan && arsip ? bacaRekap_(bulan, 'biaya') : rekapBiaya_(dataBiayaBulan_(bulan));
   var labaToko = n(toko, 'laba') + n(toko, 'admin'), breakfast = n(toko, 'breakfast');
+  var laba = labaToko + n(gym, 'total') + n(hs, 'uang') - breakfast;
   return {
-    bulan: bulan, arsip: arsip, toko: toko, gym: gym, homestay: hs,
+    bulan: bulan, arsip: arsip, toko: toko, gym: gym, homestay: hs, biaya: biaya,
     ringkas: {
       omzetToko: n(toko, 'penjualan'), labaToko: labaToko, gym: n(gym, 'total'), homestay: n(hs, 'uang'), breakfast: breakfast,
       homestayBersih: n(hs, 'uang') - breakfast, rumah: n(toko, 'rumah'),
-      laba: labaToko + n(gym, 'total') + n(hs, 'uang') - breakfast,
+      laba: laba, biaya: n(biaya, 'total'), biayaToko: n(biaya, 'toko'), biayaGym: n(biaya, 'gym'), biayaHomestay: n(biaya, 'homestay'), biayaUmum: n(biaya, 'umum'),
+      labaBersih: laba - n(biaya, 'total'),
       uangMasuk: n(toko, 'penjualan') + n(toko, 'admin') + n(gym, 'total') + n(hs, 'uang')
     }
   };
@@ -2399,6 +2562,40 @@ function aksiLaporan_(d) {
     bulan: utama, hariIni: bulan === kini ? laporanHariIni_() : null, sumber: aturHs_('sumber'),
     tahun: daftar.map(function (b) { var x = b ? laporanBulan_(b, true, arsipSet) : utama; return { bulan: x.bulan, ringkas: x.ringkas }; })
   };
+}
+
+function bulanLalu_() { return geserBulan_(bulanIni_(), -1); }
+
+/** Kartu beranda admin: rekap bulan lalu dan keadaan hari ini. */
+function aksiBeranda_() {
+  var arsipSet = {};
+  bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
+  var lalu = laporanBulan_(bulanLalu_(), true, arsipSet);
+  return { lalu: { bulan: lalu.bulan, ringkas: lalu.ringkas, arsip: lalu.arsip }, hariIni: laporanHariIni_() };
+}
+
+function escHtml_(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+/** Pemicu tanggal 1 pukul 08.00: email rekap bulan lalu dan hasil Cek Keamanan ke pemilik akun Google. */
+function laporanBulanan() {
+  var arsipSet = {};
+  bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
+  var bulan = bulanLalu_(), L = laporanBulan_(bulan, false, arsipSet), r = L.ringkas, cek = aksiCekKeamanan_().hasil;
+  var baris = function (k, v) { return '<tr><td style="padding:4px 12px 4px 0">' + escHtml_(k) + '</td><td style="padding:4px 0;text-align:right"><b>' + escHtml_(v) + '</b></td></tr>'; };
+  var masalah = cek.filter(function (x) { return !x.ok; });
+  var html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1c1a15">' +
+    '<h2 style="margin:0 0 4px">Rekap Tri Putri, ' + escHtml_(bulan) + '</h2>' +
+    '<p style="margin:0 0 16px;color:#67625a">Dikirim otomatis setiap tanggal 1. Arsip bulan lalu berjalan otomatis tanggal ' + APP.TANGGAL_ARSIP + '.</p>' +
+    '<table>' + baris('Laba bersih gabungan', rp_(r.labaBersih)) + baris('Laba kotor gabungan', rp_(r.laba)) + baris('Biaya operasional', rp_(r.biaya)) +
+    baris('Toko: laba iPos + admin', rp_(r.labaToko)) + baris('Gym: pendapatan', rp_(r.gym)) + baris('Homestay: uang diterima - breakfast', rp_(r.homestayBersih)) +
+    baris('Barang toko untuk rumah', rp_(r.rumah)) + '</table>' +
+    '<h3 style="margin:20px 0 6px">Cek Keamanan</h3>' +
+    (masalah.length ? '<ul>' + masalah.map(function (x) { return '<li><b>' + escHtml_(x.judul) + '</b>: ' + escHtml_(x.pesan) + '</li>'; }).join('') + '</ul>'
+      : '<p>Semua pemeriksaan aman.</p>') +
+    '<p style="color:#67625a;font-size:13px">Rincian lengkap ada di menu Laporan Gabungan.</p></div>';
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Rekap Tri Putri ' + bulan + (masalah.length ? ' (' + masalah.length + ' hal perlu dicek)' : ''), htmlBody: html });
+  denganKunci_(function () { catat_(SISTEM, 'EMAIL_LAPORAN', bulan + (masalah.length ? ', ' + masalah.length + ' hal perlu dicek' : '')); });
+  return { bulan: bulan, masalah: masalah.length };
 }
 
 // ================= UjiBeban.gs =================
@@ -2533,10 +2730,11 @@ function setup() {
     ss.getSheets().forEach(function (sh) { if (!SKEMA[sh.getName()] && sh.getLastRow() === 0) ss.deleteSheet(sh); });
 
     ScriptApp.getProjectTriggers().forEach(function (t) {
-      if (['arsipOtomatis', 'backupMingguan'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
+      if (['arsipOtomatis', 'backupMingguan', 'laporanBulanan'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
     });
     ScriptApp.newTrigger('arsipOtomatis').timeBased().onMonthDay(APP.TANGGAL_ARSIP).atHour(2).create();
     ScriptApp.newTrigger('backupMingguan').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
+    ScriptApp.newTrigger('laporanBulanan').timeBased().onMonthDay(1).atHour(8).create();
 
     if (!bacaTabel_('Users').length) {
       // Username dibuat acak supaya tidak bisa ditebak ("admin")
@@ -2648,6 +2846,7 @@ function rute_() {
     hsCheckout:    { f: aksiHsCheckout_, role: H, tulis: true },
     hsBatal:       { f: aksiHsBatal_, role: H, tulis: true },
     hsExtend:      { f: aksiHsExtend_, role: H, tulis: true },
+    hsPindah:      { f: aksiHsPindah_, role: H, tulis: true },
     hsTambahan:    { f: aksiHsTambahan_, role: H, tulis: true },
     hsBayar:       { f: aksiHsBayar_, role: H, tulis: true },
     hsHapusItem:   { f: aksiHsHapusItem_, role: H, tulis: true },
@@ -2657,7 +2856,13 @@ function rute_() {
     hsSimpanAtur:  { f: aksiHsSimpanAtur_, role: A, tulis: true },
     hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true },
 
-    laporan:       { f: aksiLaporan_, role: A }
+    laporan:       { f: aksiLaporan_, role: A },
+    beranda:       { f: aksiBeranda_, role: A },
+    tokoCari:      { f: aksiTokoCari_, role: A },
+    biaya:         { f: aksiBiaya_, role: A },
+    biayaSimpan:   { f: aksiBiayaSimpan_, role: A, tulis: true, besar: true },
+    biayaHapus:    { f: aksiBiayaHapus_, role: A, tulis: true },
+    biayaKategori: { f: aksiBiayaKategori_, role: A, tulis: true }
   };
 }
 

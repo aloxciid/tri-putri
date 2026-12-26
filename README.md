@@ -84,6 +84,17 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - **Unduh CSV** (bisa dibuka di Excel) dan **Cetak / simpan PDF**.
 - Angkanya perkiraan: belum termasuk gaji, listrik, sewa, dan biaya operasional lain.
 
+## Tambahan setelah tahap 5
+
+- **Alasan wajib untuk admin:** admin yang mengubah atau menghapus catatan staff lain (atau catatan hari sebelumnya) di toko, gym, atau homestay wajib menulis alasan; alasannya tercatat di Log.
+- **Biaya Operasional** (menu Laporan): gaji, listrik, sewa, dll. per unit atau umum, dengan foto bukti. Laporan menampilkan laba bersih = laba kotor − biaya.
+- **Email tanggal 1 pukul 08.00** ke akun Google pemilik: rekap bulan lalu dan hasil Cek Keamanan. Beranda admin juga menampilkan rekap bulan lalu dan keadaan hari ini.
+- **WhatsApp** (gratis, lewat link wa.me): kwitansi tamu homestay dan member gym (bahasa Inggris untuk tamu asing), pengingat member gym yang habis dalam 3 hari atau baru habis, dan ringkasan tutup kasir ke nomor bos (diisi di Pengaturan Toko).
+- **Pindah kamar kapan saja:** malam sebelum tanggal pindah tetap di kamar lama, tagihan tetap satu, harga lama dipertahankan kecuali dipilih harga kamar baru.
+- **Cari dan unduh CSV** di Riwayat Toko, Riwayat Gym, dan Riwayat Homestay.
+
+Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta izin baru (mengirim email atas nama Anda dan melihat alamat email akun) untuk email laporan bulanan.
+
 ## Kapasitas dan uji beban
 
 Dirancang untuk sampai sekitar 45.000 baris per bulan. Database utama hanya menyimpan bulan berjalan (dan sampai tanggal 5 bulan berikutnya); sisanya pindah ke file arsip bulanan.

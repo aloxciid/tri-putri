@@ -220,6 +220,45 @@ function aksiHsExtend_(d, sesi) {
   return { checkout: sampai, pindah: k.nama };
 }
 
+/**
+ * Pindah kamar di tengah menginap (misalnya AC rusak). Reservasi dipecah: kamar lama sampai tanggal pindah,
+ * kamar baru dari tanggal pindah sampai check-out. Tagihan tetap satu karena grupnya sama.
+ * d.cek = true: hanya kirim daftar kamar kosong untuk tanggal itu.
+ */
+function aksiHsPindah_(d, sesi) {
+  sesiHs_(sesi);
+  var r = cariRes_(d.id), semua = bacaTabel_('Hs_Reservasi'), hari = hariIni_();
+  if (r.status !== 'menginap' && r.status !== 'pesan') throw tolak_('Hanya reservasi yang dipesan atau sedang menginap yang bisa pindah kamar.');
+  var mulai = r.status === 'pesan' ? r.checkin : cekTanggal_(d.mulai || hari, 'Tanggal pindah');
+  if (mulai < r.checkin || mulai >= r.checkout) throw tolak_('Tanggal pindah harus di antara ' + r.checkin + ' dan sehari sebelum ' + r.checkout + '.');
+  var kosong = kamarKosong_(semua, mulai, r.checkout, r.id).filter(function (k) { return k.id !== r.kamar; });
+  if (d.cek) return { kosong: kosong, mulai: mulai, sampai: r.checkout };
+  var k = aturHs_('kamar').filter(function (x) { return x.id === String(d.kamar) && x.aktif !== false; })[0];
+  if (!k || k.id === r.kamar) throw tolak_('Pilih kamar tujuan.');
+  if (bentrok_(semua, k.id, mulai, r.checkout, r.id).length) throw tolak_('Kamar ' + k.nama + ' sudah terisi di tanggal itu. Muat ulang lalu pilih lagi.');
+  var alasan = cekTeks_(d.alasan, 'Alasan pindah', 100, true), harga = d.hargaBaru ? Number(k.harga) : Number(r.harga), dari = r.kamarNama;
+  if (!harga) throw tolak_('Harga kamar ' + k.nama + ' belum diatur.');
+  if (mulai === r.checkin) {
+    // Belum ada malam yang dilewati di kamar lama: cukup ganti kamarnya
+    r.kamar = k.id; r.kamarNama = k.nama; r.harga = String(harga); r.diubah = sekarangIso_();
+    catatRiwayat_(r, 'Pindah dari ' + dari + ' ke ' + k.nama + ': ' + alasan, sesi);
+    ubahBaris_('Hs_Reservasi', r);
+  } else {
+    var baru = { id: 'R' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: r.grup, kamar: k.id, kamarNama: k.nama, tamu: r.tamu, hp: r.hp, asal: r.asal,
+      orang: r.orang, sumber: r.sumber, checkin: mulai, checkout: r.checkout, harga: String(harga), alasanHarga: d.hargaBaru ? '' : r.alasanHarga,
+      status: mulai <= hari ? 'menginap' : 'pesan', catatan: 'Pindah dari ' + dari, riwayat: '', arsip: '', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_(), diubah: '' };
+    catatRiwayat_(baru, 'Pindah dari ' + dari + ': ' + alasan, sesi);
+    r.checkout = mulai; r.diubah = sekarangIso_();
+    if (mulai <= hari) r.status = 'selesai';
+    catatRiwayat_(r, 'Pindah ke ' + k.nama + ' mulai ' + mulai + ': ' + alasan, sesi);
+    ubahBaris_('Hs_Reservasi', r);
+    tambahBaris_('Hs_Reservasi', [baru]);
+  }
+  perbaruiArsip_(r.grup);
+  catat_(sesi, 'HS_PINDAH', r.tamu + ': ' + dari + ' > ' + k.nama + ' mulai ' + mulai + (d.hargaBaru ? ' (harga kamar baru ' + rp_(harga) + ')' : '') + '. Alasan: ' + alasan);
+  return { kamar: k.nama, mulai: mulai };
+}
+
 // ---------- Tambahan dan pembayaran ----------
 
 function grupAda_(grup) {
@@ -265,9 +304,10 @@ function aksiHsHapusItem_(d, sesi) {
   var x = bacaTabel_(tabel).filter(function (r) { return r.id === String(d.id); })[0];
   if (!x) throw tolak_('Catatan tidak ditemukan.');
   if (!adminRole_(sesi) && (x.oleh !== sesi.u || x.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
+  var alasan = alasanAdmin_(d, sesi, x.oleh === sesi.u && x.tanggal === hariIni_());
   hapusBaris_(tabel, [x._row]);
   perbaruiArsip_(x.grup);
-  catat_(sesi, 'HS_HAPUS_' + (tabel === 'Hs_Bayar' ? 'BAYAR' : 'TAMBAHAN'), rp_(Number(x.jumlah && tabel === 'Hs_Bayar' ? x.jumlah : x.total)) + ', dicatat ' + x.olehNama + ' ' + x.tanggal);
+  catat_(sesi, 'HS_HAPUS_' + (tabel === 'Hs_Bayar' ? 'BAYAR' : 'TAMBAHAN'), rp_(Number(x.jumlah && tabel === 'Hs_Bayar' ? x.jumlah : x.total)) + ', dicatat ' + x.olehNama + ' ' + x.tanggal + alasan);
   return {};
 }
 

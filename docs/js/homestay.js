@@ -121,7 +121,8 @@
     var muatUlang = function () { segarkan(); muat(); };
     function muat() {
       A.api('hsDetail', { grup: grup }).then(function (d) {
-        var r0 = d.reservasi[0], wa = (r0.hp || '').replace(/[^0-9]/g, '').replace(/^0/, '62');
+        var r0 = d.reservasi[0], wa = A.nomorWa(r0.hp);
+        A.hariIniHs = d.hariIni;
         dlg.querySelector('h2').textContent = r0.tamu;
         var aksiRes = function (r) {
           var tombol = [];
@@ -134,6 +135,7 @@
             }); } }, 'Check-out'));
           if (r.status === 'pesan' || r.status === 'menginap') {
             tombol.push(h('button', { type: 'button', onclick: function () { formExtend(r, muatUlang); } }, 'Extend'));
+            tombol.push(h('button', { type: 'button', onclick: function () { formPindah(r, muatUlang); } }, 'Pindah kamar'));
             tombol.push(h('button', { type: 'button', onclick: function () { dlg.close(); A.api('hsPapan').then(function (p) { formPesan(p, { ubah: r }); }); } }, 'Ubah'));
             if (r.status === 'pesan' || d.admin) tombol.push(h('button', { type: 'button', onclick: function () {
               var alasan = h('input', { required: true, maxlength: 200 });
@@ -169,6 +171,7 @@
             h('div.baris-hasil', h('span', 'Total tagihan'), h('b', A.rp(d.tagihan))), h('div.baris-hasil', h('span', 'Sudah dibayar'), h('b', A.rp(d.dibayar))),
             h('p.hasil-kas.' + (d.sisa > 0 ? 'kurang' : 'pas'), d.sisa > 0 ? 'SISA ' + A.rp(d.sisa) : d.sisa < 0 ? 'LEBIH BAYAR ' + A.rp(-d.sisa) : 'LUNAS')),
           h('button.utama.lebar', { type: 'button', onclick: function () { formBayar(grup, d.sisa, muatUlang); } }, 'Terima pembayaran'),
+          A.tombolWa('Kirim kwitansi lewat WhatsApp', r0.hp, function () { return kwitansi(d); }),
           h('details', h('summary', 'Riwayat perubahan'), h('ul.riwayat', d.reservasi.map(function (r) {
             return r.riwayat.map(function (x) { return h('li', h('span', A.waktu(x.w) + ' · ' + r.kamarNama + ' · ' + x.a), h('span.redup', x.o)); });
           }))));
@@ -180,6 +183,46 @@
       });
     }
     muat();
+  }
+
+  /** Teks kwitansi untuk WhatsApp. Tamu asing (asal bukan Indonesia) mendapat versi Inggris. */
+  function kwitansi(d) {
+    var r0 = d.reservasi[0], en = r0.asal && !/indonesia|lokal|^wni$/i.test(r0.asal), garis = '------------------------';
+    var L = en ? { j: 'RECEIPT', t: 'Guest', k: 'Room', n: 'night(s)', x: 'Extras', tot: 'Total', bay: 'Paid', sisa: 'Balance due', lunas: 'PAID IN FULL', ty: 'Thank you for staying with us!' }
+      : { j: 'KWITANSI', t: 'Tamu', k: 'Kamar', n: 'malam', x: 'Tambahan', tot: 'Total', bay: 'Dibayar', sisa: 'Sisa tagihan', lunas: 'LUNAS', ty: 'Terima kasih sudah menginap di tempat kami.' };
+    var baris = ['*Tri Putri Homestay*', L.j + ' · ' + A.tglPanjang(d.hariIni), garis, L.t + ': ' + r0.tamu];
+    d.reservasi.filter(function (r) { return r.status !== 'batal'; }).forEach(function (r) {
+      baris.push(L.k + ' ' + r.kamarNama + ': ' + tgl(r.checkin) + ' – ' + tgl(r.checkout) + ', ' + r.malam + ' ' + L.n + ' × ' + A.rp(r.harga) + ' = ' + A.rp(r.malam * r.harga));
+    });
+    d.tambahan.forEach(function (t) { baris.push(L.x + ': ' + t.nama + (t.keterangan ? ' (' + t.keterangan + ')' : '') + ' ' + t.jumlah + ' ' + t.satuan + ' × ' + A.rp(t.harga) + ' = ' + A.rp(t.total)); });
+    baris.push(garis, L.tot + ': ' + A.rp(d.tagihan), L.bay + ': ' + A.rp(d.dibayar), d.sisa > 0 ? '*' + L.sisa + ': ' + A.rp(d.sisa) + '*' : '*' + L.lunas + '*', '', L.ty);
+    return baris.join('\n');
+  }
+
+  function formPindah(r, selesai) {
+    var isi = h('div', A.memuat(1)), dlg = A.dialog('Pindah kamar: ' + r.tamu, isi);
+    var mulai = h('input', { type: 'date', required: true, value: r.status === 'pesan' ? r.checkin : (A.hariIniHs || r.checkin), min: r.checkin, max: geser(r.checkout, -1) });
+    var alasan = h('input', { required: true, maxlength: 100, placeholder: 'Misalnya: AC rusak, permintaan tamu' });
+    var hargaBaru = h('input', { type: 'checkbox' }), pilih = h('div');
+    function cek() {
+      A.ganti(pilih, A.memuat(0));
+      A.api('hsPindah', { id: r.id, mulai: mulai.value, cek: true }).then(function (c) {
+        A.ganti(pilih, c.kosong.length ? h('div.pilih-kamar', c.kosong.map(function (k) {
+          return h('button', { type: 'button', onclick: function () {
+            if (!alasan.value.trim()) { alasan.focus(); A.pesan('Tulis alasan pindah dulu.', true); return; }
+            A.api('hsPindah', { id: r.id, mulai: c.mulai, kamar: k.id, alasan: alasan.value, hargaBaru: hargaBaru.checked }).then(function (x) {
+              dlg.close(); A.pesan('Pindah ke kamar ' + x.kamar + ' mulai ' + tgl(x.mulai) + '.'); selesai();
+            }, function (e) { A.pesan(e.message, true); });
+          } }, h('b', 'Pindah ke ' + k.nama), h('span', (k.tipe ? k.tipe + ' · ' : '') + A.rp(k.harga) + '/malam'));
+        })) : h('p.galat', 'Tidak ada kamar kosong dari ' + tgl(c.mulai) + ' sampai ' + tgl(c.sampai) + '.'));
+      }, function (e) { A.ganti(pilih, h('p.galat', e.message)); });
+    }
+    mulai.addEventListener('change', cek);
+    A.ganti(isi, h('p', 'Kamar ' + r.kamarNama + ', ' + tgl(r.checkin) + ' – ' + tgl(r.checkout) + ' · ' + A.rp(r.harga) + '/malam.'),
+      r.status === 'menginap' ? A.kolom('Mulai pindah tanggal', mulai, 'Malam sebelum tanggal ini tetap dihitung di kamar lama.') : h('p.redup', 'Tamu belum check-in, jadi seluruh pesanan dipindah.'),
+      A.kolom('Alasan pindah', alasan), h('label.centang', hargaBaru, 'Pakai harga kamar baru (biasanya tidak, kalau pindah karena kamar bermasalah)'),
+      h('h3', 'Kamar yang kosong'), pilih);
+    cek();
   }
 
   function formTambahan(d, grup, selesai) {
@@ -344,8 +387,19 @@
             angka('Layanan tambahan', x.layanan, true),
             Object.keys(x).filter(function (k) { return k.indexOf('layanan_') === 0; }).map(function (k) { return angka(k.slice(8), x[k], true); }),
             r.sumber.filter(function (s) { return x['sumber_' + s]; }).map(function (s) { return angka('Dari ' + s, x['sumber_' + s]); })),
+          (function () {
+            var q = h('input', { type: 'search', placeholder: 'Cari nama tamu atau kamar', 'aria-label': 'Cari tamu' });
+            q.addEventListener('input', function () {
+              var k = q.value.trim().toLowerCase();
+              wadah.querySelectorAll('.daftar-tamu > li').forEach(function (li) { li.hidden = !!k && li.textContent.toLowerCase().indexOf(k) === -1; });
+            });
+            return h('div.alat-cari', q, h('button', { type: 'button', onclick: function () {
+              A.unduhCsv('Tamu-Homestay-' + r.bulan + '.csv', [['Tamu', 'Kamar', 'Check-in', 'Check-out', 'Sumber', 'Status', 'Tagihan', 'Dibayar', 'Sisa']]
+                .concat(r.tamu.map(function (t) { return [t.tamu, t.kamar, t.checkin, t.checkout, t.sumber, t.status, t.tagihan, t.dibayar, t.sisa]; })));
+            } }, 'Unduh CSV'));
+          })(),
           h('p.redup', r.tamu.length + ' tamu' + (r.arsip ? ', sebagian dibuka dari arsip' : '')),
-          h('ul.daftar', r.tamu.map(function (t) {
+          h('ul.daftar.daftar-tamu', r.tamu.map(function (t) {
             return h('li', h('div', h('b', t.tamu + (t.batal ? ' (batal)' : '')), h('span.redup', 'Kamar ' + t.kamar + ' · ' + tgl(t.checkin) + ' – ' + tgl(t.checkout) + ' · ' + t.sumber)),
               h('div.kanan', h('b', A.rp(t.tagihan)), t.sisa > 0 ? h('span.minus', 'sisa ' + A.rp(t.sisa)) : h('span.redup', 'lunas')));
           })));

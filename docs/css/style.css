@@ -182,7 +182,8 @@ input[type=search] { margin-bottom: 12px; }
 
 /* ---------- Homestay ---------- */
 .catatan > .aksi-res { flex-basis: 100%; }
-.aksi-res button { flex: 1 1 auto; }
+.catatan .aksi.aksi-res { flex-wrap: wrap; }
+.catatan .aksi.aksi-res button { flex: 1 0 auto; min-width: calc(33% - 6px); white-space: nowrap; }
 .layanan-baris .kolom:first-child { grid-column: 1 / -1; }
 .layanan-baris > button { grid-column: 1 / -1; justify-self: start; }
 .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -247,6 +248,9 @@ input[type=search] { margin-bottom: 12px; }
 .pahlawan { margin: 16px 0; padding: 22px; border-radius: 16px; background: var(--hitam); color: #ddd6c4; }
 .pahlawan .besar { margin: 2px 0 6px; color: var(--emas); font-size: 38px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .pahlawan .redup { color: #b0a894; }
+.pahlawan .besar.rugi { color: #ff9c8a; }
+.pahlawan button { margin-top: 10px; border-color: #4a4128; background: none; color: var(--emas); }
+.alat-cari .lebar-penuh { flex-basis: 100%; }
 .kecil { font-size: 13px; margin-top: 6px; }
 .unit.tiga .kartu, .hari-ini .kartu { border-top: 4px solid var(--garis); }
 .kartu.toko { border-top-color: var(--toko) !important; } .kartu.gym { border-top-color: var(--gym) !important; } .kartu.homestay { border-top-color: var(--homestay) !important; }
@@ -291,6 +295,14 @@ input[type=search] { margin-bottom: 12px; }
   .kartu, .grafik { break-inside: avoid; }
   .tip { display: none !important; }
 }
+
+/* ---------- WhatsApp, cari ---------- */
+.wa { display: inline-flex; align-items: center; gap: 6px; border-color: #b9dcc4; background: #f1faf4; color: #146c3c; font-weight: 600; }
+.wa::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #25a35a; }
+.wa:hover { border-color: #25a35a; }
+.alat-cari { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.alat-cari input[type=search] { flex: 1 1 220px; margin: 0; }
+.beranda-lalu { margin: 6px 0 18px; }
 
 /* ---------- Transaksi ---------- */
 textarea { width: 100%; padding: 10px 12px; border: 1px solid #a39d90; border-radius: 8px; font: inherit; font-weight: 400; resize: vertical; }

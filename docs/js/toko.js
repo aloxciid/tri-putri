@@ -241,7 +241,13 @@
             if (!ya) return;
             return A.api('tokoTutup', { tanggal: tanggal.value, penjualan: penjualan.nilai(), laba: laba.nilai(), fisik: fisik.nilai(), setor: setor.nilai(),
               catatan: catatan.value, seharusnya: seharusnya }).then(function (r) {
-              A.dialog('Kasir sudah ditutup', h('div', hasilSelisih(r.selisih), h('p', 'Sisa uang di kasir untuk besok: ' + A.rp(r.sisa) + '.')));
+              var teksBos = function () {
+                return ['*Tutup kasir Toko Tri Putri*', A.tglPanjang(r.tanggal), 'Hasil: ' + (r.selisih === 0 ? 'PAS' : (r.selisih < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(r.selisih))),
+                  'Penjualan iPos: ' + A.rp(r.penjualan), 'Uang fisik: ' + A.rp(r.fisik), 'Disetor ke bos: ' + A.rp(r.setor), 'Sisa di kasir: ' + A.rp(r.sisa),
+                  'Ditutup oleh: ' + A.user.nama, '', 'Rincian lengkap ada di aplikasi Tri Putri.'].join('\n');
+              };
+              A.dialog('Kasir sudah ditutup', h('div', hasilSelisih(r.selisih), h('p', 'Sisa uang di kasir untuk besok: ' + A.rp(r.sisa) + '.'),
+                r.waBos ? A.tombolWa('Kabari bos lewat WhatsApp', r.waBos, teksBos) : h('p.redup', 'Nomor WhatsApp bos belum diisi. Admin bisa mengisinya di Pengaturan Toko.')));
               A.buka('toko');
             }, function (e) { if (e.kode === 'BERUBAH') { A.pesan(e.message, true); segarkan(); } throw e; });
           });
@@ -360,7 +366,26 @@
       }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
-    return h('div', A.kolom('Bulan', bulan), wadah);
+    // Cari catatan dan unduh CSV sebulan
+    var q = h('input', { type: 'search', placeholder: 'Cari nama, bank, nominal, catatan', 'aria-label': 'Cari catatan toko' }), hasilCari = h('div');
+    var cari = function (semua) {
+      if (!semua && q.value.trim().length < 2) { A.pesan('Ketik minimal 2 huruf.', true); return; }
+      A.ganti(hasilCari, A.memuat(1));
+      A.api('tokoCari', { bulan: bulan.value, q: semua ? '' : q.value, semua: !!semua }).then(function (x) {
+        if (semua) {
+          A.unduhCsv('Catatan-Toko-' + x.bulan + '.csv', [['Tanggal', 'Jenis', 'Nama', 'Bank', 'Nominal', 'Biaya admin', 'Gratis oleh', 'Cara', 'Pengaruh ke kasir', 'Catatan', 'Dicatat', 'Sudah ditutup']]
+            .concat(x.transaksi.slice().reverse().map(function (t) { return [t.tanggal, t.jenisNama, t.nama, t.bank, t.nominal, t.admin, t.gratis, t.metode === 'tf' ? 'Transfer' : 'Tunai', t.efek, t.catatan, t.olehNama, t.ditutup ? 'ya' : 'belum']; })));
+          A.ganti(hasilCari, h('p.redup', x.jumlah + ' catatan diunduh.'));
+          return;
+        }
+        A.ganti(hasilCari, h('p.redup', x.jumlah + ' catatan cocok' + (x.terpotong ? ', yang tampil 300 terbaru' : '') + '.'), h('ul.daftar.catatan-daftar', x.transaksi.map(function (t) {
+          var li = barisCatatan(t, null); li.querySelector('.redup:last-of-type') && li.firstChild.append(h('span.redup', A.tglPanjang(t.tanggal))); return li;
+        })));
+      }, function (e) { A.ganti(hasilCari, h('p.galat', e.message)); });
+    };
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') cari(false); });
+    return h('div', A.kolom('Bulan', bulan), h('div.alat-cari', q, h('button', { type: 'button', onclick: function () { cari(false); } }, 'Cari'),
+      h('button', { type: 'button', onclick: function () { cari(true); } }, 'Unduh CSV bulan ini')), hasilCari, wadah);
   } };
 
   // ---------- Pengaturan toko (admin) ----------
@@ -391,6 +416,10 @@
           } }, 'Tambah jenis')], 'Simpan galon dan gas', function () {
             return simpan({ galon: baris.map(function (b) { return { id: b.id, nama: b.nama.value, harga: b.harga.nilai(), tambah: Number(b.tambah.value) || 0}; }) });
           })),
+        h('section.kartu', h('h2', 'WhatsApp bos'), (function () {
+          var wa = h('input', { type: 'tel', maxlength: 20, value: d.waBos || '', placeholder: '08xx atau +62xx' });
+          return A.form([A.kolom('Nomor WhatsApp yang dikabari setelah tutup kasir', wa, 'Staff menekan tombol setelah tutup kasir; WhatsApp terbuka dengan ringkasannya.')], 'Simpan nomor', function () { return simpan({ waBos: wa.value }); });
+        })()),
         h('section.kartu', h('h2', 'Daftar bank'), A.form([A.kolom('Satu bank per baris', bank)], 'Simpan daftar bank', function () { return simpan({ bank: pecah(bank) }); })),
         h('section.kartu', h('h2', 'Penjualan TF / QRIS'), A.form([A.kolom('Satu nama per baris', nontunai, 'Contoh: Komputer, Rokok Dane.')], 'Simpan daftar', function () { return simpan({ nontunai: pecah(nontunai) }); })),
         !d.terakhir.id && h('section.kartu', h('h2', 'Uang kasir awal'), A.form([h('p', 'Uang di kasir sebelum aplikasi dipakai. Hanya bisa diisi sebelum tutup kasir pertama. Sekarang: ' + A.rp(d.terakhir.sisa) + '.'),

@@ -134,6 +134,12 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.locator('dialog .sandi input').fill('Pohon9Kelapa'); await pc.click('button:text-is("Lanjutkan")');
   await pc.waitForSelector('text=Tutup kasir dibuka ulang');
   await nav(pc, 'Catatan Toko'); await siap(pc); assert.strictEqual(await pc.locator('.catatan-daftar li.catatan').count(), 6);
+  // Admin mengubah catatan staff: wajib alasan
+  await pc.locator('.catatan-daftar li.catatan:has-text("Breakfast") button:text-is("Ubah")').click();
+  await pc.locator('dialog').getByLabel('Harga total').fill('55000'); await pc.locator('dialog button:text-is("Simpan")').click();
+  await pc.waitForSelector('dialog >> text=Tulis alasan'); await foto(pc, 't21-alasan');
+  await pc.locator('dialog').last().getByLabel('Alasan (tercatat di log)').fill('Harga telur naik'); await pc.locator('dialog').last().locator('button:text-is("Lanjutkan")').click();
+  await pc.waitForSelector('text=Tersimpan.'); assert.ok(m.ctx.bacaTabel_('Log').some((l) => /alasan: Harga telur naik/.test(l.rincian)));
   await nav(pc, 'Pengaturan Toko'); await siap(pc); await foto(pc, 't14-pengaturan');
   await nav(pc, 'Tutup Kasir'); await siap(pc); await pc.getByLabel('Total penjualan di iPos').fill('12500000'); await foto(pc, 't15-tutup-pc');
 

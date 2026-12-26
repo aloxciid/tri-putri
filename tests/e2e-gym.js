@@ -77,6 +77,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.waitForSelector('text=Sudah lunas.'); await siap(hp);
   assert.strictEqual(await hp.locator('button:text-is("Lunas")').count(), 0);
   await hp.evaluate(() => scrollTo(0, 0)); await foto(hp, 'g4-kasir-isi');
+  await hp.evaluate(() => { A.bukaWa = (n, t) => { window._wa = { n, t }; }; });
+  await hp.locator('li.catatan:has-text("Anna Schmidt") button:text-is("Kwitansi")').first().click();
+  const wa = await hp.evaluate(() => window._wa); assert.strictEqual(wa.n, '+49 151 2345'); assert.match(wa.t, /RECEIPT/); assert.match(wa.t, /incl\. 2 bonus day/);
 
   // Kasir minuman
   await nav(hp, 'Kasir Minuman');

@@ -14,13 +14,16 @@ function laporanBulan_(bulan, ringan, arsipSet) {
   var gym = ringan && arsip ? bacaRekap_(bulan, 'gym') : (function () { var x = dataGymBulan_(bulan); return rekapGym_(x.k, x.j); })();
   var hs = ringan && arsip ? bacaRekap_(bulan, 'homestay') : rekapHs_(bulan, dataHsBulan_(bulan));
   var n = function (o, k) { return Number(o[k]) || 0; };
+  var biaya = ringan && arsip ? bacaRekap_(bulan, 'biaya') : rekapBiaya_(dataBiayaBulan_(bulan));
   var labaToko = n(toko, 'laba') + n(toko, 'admin'), breakfast = n(toko, 'breakfast');
+  var laba = labaToko + n(gym, 'total') + n(hs, 'uang') - breakfast;
   return {
-    bulan: bulan, arsip: arsip, toko: toko, gym: gym, homestay: hs,
+    bulan: bulan, arsip: arsip, toko: toko, gym: gym, homestay: hs, biaya: biaya,
     ringkas: {
       omzetToko: n(toko, 'penjualan'), labaToko: labaToko, gym: n(gym, 'total'), homestay: n(hs, 'uang'), breakfast: breakfast,
       homestayBersih: n(hs, 'uang') - breakfast, rumah: n(toko, 'rumah'),
-      laba: labaToko + n(gym, 'total') + n(hs, 'uang') - breakfast,
+      laba: laba, biaya: n(biaya, 'total'), biayaToko: n(biaya, 'toko'), biayaGym: n(biaya, 'gym'), biayaHomestay: n(biaya, 'homestay'), biayaUmum: n(biaya, 'umum'),
+      labaBersih: laba - n(biaya, 'total'),
       uangMasuk: n(toko, 'penjualan') + n(toko, 'admin') + n(gym, 'total') + n(hs, 'uang')
     }
   };
@@ -62,4 +65,38 @@ function aksiLaporan_(d) {
     bulan: utama, hariIni: bulan === kini ? laporanHariIni_() : null, sumber: aturHs_('sumber'),
     tahun: daftar.map(function (b) { var x = b ? laporanBulan_(b, true, arsipSet) : utama; return { bulan: x.bulan, ringkas: x.ringkas }; })
   };
+}
+
+function bulanLalu_() { return geserBulan_(bulanIni_(), -1); }
+
+/** Kartu beranda admin: rekap bulan lalu dan keadaan hari ini. */
+function aksiBeranda_() {
+  var arsipSet = {};
+  bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
+  var lalu = laporanBulan_(bulanLalu_(), true, arsipSet);
+  return { lalu: { bulan: lalu.bulan, ringkas: lalu.ringkas, arsip: lalu.arsip }, hariIni: laporanHariIni_() };
+}
+
+function escHtml_(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+/** Pemicu tanggal 1 pukul 08.00: email rekap bulan lalu dan hasil Cek Keamanan ke pemilik akun Google. */
+function laporanBulanan() {
+  var arsipSet = {};
+  bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
+  var bulan = bulanLalu_(), L = laporanBulan_(bulan, false, arsipSet), r = L.ringkas, cek = aksiCekKeamanan_().hasil;
+  var baris = function (k, v) { return '<tr><td style="padding:4px 12px 4px 0">' + escHtml_(k) + '</td><td style="padding:4px 0;text-align:right"><b>' + escHtml_(v) + '</b></td></tr>'; };
+  var masalah = cek.filter(function (x) { return !x.ok; });
+  var html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1c1a15">' +
+    '<h2 style="margin:0 0 4px">Rekap Tri Putri, ' + escHtml_(bulan) + '</h2>' +
+    '<p style="margin:0 0 16px;color:#67625a">Dikirim otomatis setiap tanggal 1. Arsip bulan lalu berjalan otomatis tanggal ' + APP.TANGGAL_ARSIP + '.</p>' +
+    '<table>' + baris('Laba bersih gabungan', rp_(r.labaBersih)) + baris('Laba kotor gabungan', rp_(r.laba)) + baris('Biaya operasional', rp_(r.biaya)) +
+    baris('Toko: laba iPos + admin', rp_(r.labaToko)) + baris('Gym: pendapatan', rp_(r.gym)) + baris('Homestay: uang diterima - breakfast', rp_(r.homestayBersih)) +
+    baris('Barang toko untuk rumah', rp_(r.rumah)) + '</table>' +
+    '<h3 style="margin:20px 0 6px">Cek Keamanan</h3>' +
+    (masalah.length ? '<ul>' + masalah.map(function (x) { return '<li><b>' + escHtml_(x.judul) + '</b>: ' + escHtml_(x.pesan) + '</li>'; }).join('') + '</ul>'
+      : '<p>Semua pemeriksaan aman.</p>') +
+    '<p style="color:#67625a;font-size:13px">Rincian lengkap ada di menu Laporan Gabungan.</p></div>';
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Rekap Tri Putri ' + bulan + (masalah.length ? ' (' + masalah.length + ' hal perlu dicek)' : ''), htmlBody: html });
+  denganKunci_(function () { catat_(SISTEM, 'EMAIL_LAPORAN', bulan + (masalah.length ? ', ' + masalah.length + ' hal perlu dicek' : '')); });
+  return { bulan: bulan, masalah: masalah.length };
 }

@@ -79,7 +79,6 @@ function ringkasToko_(rows) {
 function sesiToko_(sesi) {
   if (ROLE[sesi.r].unit.indexOf('toko') === -1) throw tolak_('Anda tidak punya akses ke toko.', 'AKSES');
 }
-var adminRole_ = function (sesi) { return sesi.r === 'superadmin' || sesi.r === 'admin'; };
 
 function terakhirToko_() { return ambilAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' }); }
 
@@ -174,6 +173,7 @@ function aksiTokoSimpan_(d, sesi) {
     if (!lama) throw tolak_('Catatan tidak ditemukan.');
     if (lama.tutupId) throw tolak_('Catatan ini sudah ditutup kasir. Minta admin membuka ulang tutup kasirnya.');
     if (!adminRole_(sesi) && lama.oleh !== sesi.u) throw tolak_('Anda hanya bisa mengubah catatan Anda sendiri.', 'AKSES');
+    var alasan = alasanAdmin_(d, sesi, lama.oleh === sesi.u);
     if (lama.jenis !== jenis) throw tolak_('Jenis catatan tidak bisa diubah. Hapus lalu buat baru.');
   }
   var t = {
@@ -244,7 +244,7 @@ function aksiTokoSimpan_(d, sesi) {
     tambahBaris_('Toko_Supplier', [{ nama: t.nama, dibuat: sekarangIso_() }]);
   }
   catat_(sesi, lama ? 'TOKO_UBAH' : 'TOKO_CATAT', TOKO_JENIS[jenis] + ' ' + rp_(Number(t.nominal)) + (t.nama ? ' ' + t.nama : '') +
-    (lama ? ' (sebelumnya ' + rp_(Number(lama.nominal)) + ')' : ''));
+    (lama ? ' (sebelumnya ' + rp_(Number(lama.nominal)) + ', dicatat ' + lama.olehNama + ')' + alasan : ''));
   return { id: t.id };
 }
 
@@ -254,9 +254,10 @@ function aksiTokoHapus_(d, sesi) {
   if (!t) throw tolak_('Catatan tidak ditemukan.');
   if (t.tutupId) throw tolak_('Catatan ini sudah ditutup kasir.');
   if (!adminRole_(sesi) && t.oleh !== sesi.u) throw tolak_('Anda hanya bisa menghapus catatan Anda sendiri.', 'AKSES');
+  var alasan = alasanAdmin_(d, sesi, t.oleh === sesi.u);
   terapkanToko_(t, null);
   hapusBaris_('Toko_Transaksi', [t._row]);
-  catat_(sesi, 'TOKO_HAPUS', TOKO_JENIS[t.jenis] + ' ' + rp_(Number(t.nominal)) + (t.nama ? ' ' + t.nama : '') + ', dicatat ' + t.olehNama);
+  catat_(sesi, 'TOKO_HAPUS', TOKO_JENIS[t.jenis] + ' ' + rp_(Number(t.nominal)) + (t.nama ? ' ' + t.nama : '') + ', dicatat ' + t.olehNama + alasan);
   return {};
 }
 
@@ -296,7 +297,7 @@ function aksiTokoTutup_(d, sesi) {
   setAtur_('toko.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: tutup.id });
   tambahRekap_(tanggal.slice(0, 7), 'toko', deltaRekapToko_(tutup, rows), 1);
   catat_(sesi, 'TOKO_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(h.seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
-  return { selisih: selisih, sisa: fisik - setor };
+  return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: h.seharusnya, fisik: fisik, setor: setor, penjualan: penjualan, waBos: ambilAtur_('toko.waBos', '') };
 }
 
 /** Admin membuka ulang tutup kasir terakhir supaya catatannya bisa diperbaiki. */
@@ -362,6 +363,19 @@ function aksiTokoDetail_(d, sesi) {
   return o;
 }
 
+/** Cari catatan toko dalam satu bulan (admin). q kosong + semua = untuk unduh CSV. */
+function aksiTokoCari_(d) {
+  var bulan = String(d.bulan || bulanIni_());
+  if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
+  var q = cekTeks_(d.q, 'Kata kunci', 60).toLowerCase(), idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0];
+  var rows = (idx ? bacaTabel_('Toko_Transaksi', bukaSS_(idx.fileId)) : []).concat(bacaTabel_('Toko_Transaksi')).filter(function (t) {
+    return t.tanggal.slice(0, 7) === bulan && (!q || [TOKO_JENIS[t.jenis], t.nama, t.bank, t.catatan, t.olehNama, t.nominal, t.gratis].join(' ').toLowerCase().indexOf(q) !== -1);
+  });
+  var batas = d.semua ? 50000 : 300;
+  return { bulan: bulan, jumlah: rows.length, terpotong: rows.length > batas,
+    transaksi: rows.slice(-batas).reverse().map(function (t) { var o = publikTransaksi_(t, null); o.tanggal = t.tanggal; o.ditutup = t.tutupId !== ''; return o; }) };
+}
+
 // ---------- Bon pelanggan ----------
 
 function aksiTokoBon_(d, sesi) {
@@ -402,7 +416,7 @@ function aksiTokoOpname_(d, sesi) { sesiToko_(sesi); return opnameStok_(OPNAME_T
 // ---------- Pengaturan toko (admin) ----------
 
 function aksiTokoAtur_() {
-  return { bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'), terakhir: terakhirToko_() };
+  return { bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'), terakhir: terakhirToko_(), waBos: ambilAtur_('toko.waBos', '') };
 }
 
 function cekDaftar_(v, label) {
@@ -420,6 +434,11 @@ function aksiTokoSimpanAtur_(d, sesi) {
   var ubah = [];
   if (d.bank) { setAtur_('toko.bank', cekDaftar_(d.bank, 'bank')); ubah.push('daftar bank'); }
   if (d.nontunai) { setAtur_('toko.nontunai', cekDaftar_(d.nontunai, 'penjualan TF')); ubah.push('daftar penjualan TF'); }
+  if (d.waBos !== undefined) {
+    var wa = cekTeks_(d.waBos, 'Nomor WhatsApp bos', 20);
+    if (wa && !/^[0-9+ ()-]{8,20}$/.test(wa)) throw tolak_('Nomor WhatsApp bos tidak valid.');
+    setAtur_('toko.waBos', wa); ubah.push('nomor WhatsApp bos');
+  }
   if (d.galon) setAtur_('toko.galon', aturBarang_(aturToko_('galon'), d.galon, 'galon/gas', ubah));
   if (d.uangAwal !== undefined && d.uangAwal !== '' && d.uangAwal !== null) {
     var akhir = terakhirToko_();

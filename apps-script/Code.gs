@@ -73,6 +73,7 @@ function rute_() {
     hsCheckout:    { f: aksiHsCheckout_, role: H, tulis: true },
     hsBatal:       { f: aksiHsBatal_, role: H, tulis: true },
     hsExtend:      { f: aksiHsExtend_, role: H, tulis: true },
+    hsPindah:      { f: aksiHsPindah_, role: H, tulis: true },
     hsTambahan:    { f: aksiHsTambahan_, role: H, tulis: true },
     hsBayar:       { f: aksiHsBayar_, role: H, tulis: true },
     hsHapusItem:   { f: aksiHsHapusItem_, role: H, tulis: true },
@@ -82,7 +83,13 @@ function rute_() {
     hsSimpanAtur:  { f: aksiHsSimpanAtur_, role: A, tulis: true },
     hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true },
 
-    laporan:       { f: aksiLaporan_, role: A }
+    laporan:       { f: aksiLaporan_, role: A },
+    beranda:       { f: aksiBeranda_, role: A },
+    tokoCari:      { f: aksiTokoCari_, role: A },
+    biaya:         { f: aksiBiaya_, role: A },
+    biayaSimpan:   { f: aksiBiayaSimpan_, role: A, tulis: true, besar: true },
+    biayaHapus:    { f: aksiBiayaHapus_, role: A, tulis: true },
+    biayaKategori: { f: aksiBiayaKategori_, role: A, tulis: true }
   };
 }
 

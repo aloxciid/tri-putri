@@ -9,6 +9,8 @@ function bukaSS_(id) {
   return _ssCache[id];
 }
 
+function adminRole_(sesi) { return sesi.r === 'superadmin' || sesi.r === 'admin'; }
+
 var _dbUji = null; // diisi hanya saat ujiBeban berjalan: semua baca/tulis diarahkan ke file uji
 
 function dbUtama_() {
@@ -170,6 +172,17 @@ function cekTanggal_(v, label) {
 }
 
 function hariIni_() { return sekarangIso_().slice(0, 10); }
+
+/**
+ * Admin yang mengubah atau menghapus catatan orang lain (atau catatan hari sebelumnya) wajib menulis alasan.
+ * milikSendiriHariIni = catatan itu dibuat orang yang sama pada hari ini. Mengembalikan ' (alasan: ...)' untuk log.
+ */
+function alasanAdmin_(d, sesi, milikSendiriHariIni) {
+  if (!adminRole_(sesi) || milikSendiriHariIni) return '';
+  var a = cekTeks_(d.alasan, 'Alasan', 150);
+  if (!a) throw tolak_('Catatan ini dibuat orang lain atau di hari sebelumnya. Tulis alasan perubahannya.', 'ALASAN');
+  return ' (alasan: ' + a + ')';
+}
 
 // ---------- Baca hemat (supaya tetap cepat walau tabel berisi puluhan ribu baris) ----------
 

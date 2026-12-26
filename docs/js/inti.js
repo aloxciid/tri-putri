@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '1.7.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '1.8.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -176,6 +176,7 @@
     }).then(function (j) {
       if (j.ok) return j.data;
       if (j.kode === 'KONFIRMASI') return A.mintaSandi().then(function () { return A.api(aksi, data, reqId); });
+      if (j.kode === 'ALASAN') return A.mintaAlasan(j.error).then(function (a) { return A.api(aksi, Object.assign({}, data, { alasan: a }), reqId); });
       if (j.kode === 'SESI' && A.user) { A.simpanToken(''); A.user = null; A.mulai(); A.pesan(j.error, true); }
       var e = galat(j.error || 'Terjadi kesalahan.', j.kode); e.data = j.data; throw e;
     });
@@ -190,6 +191,14 @@
         return A.kunciSandi(s.input.value, A.user.username).then(function (k) { return A.api('konfirmasi', { kunci: k }); })
           .then(function () { beres = true; d.close(); ok(); });
       }));
+      d.addEventListener('close', function () { if (!beres) batal(galat('Dibatalkan.', 'BATAL')); });
+    });
+  };
+
+  A.mintaAlasan = function (pesan) {
+    return new Promise(function (ok, batal) {
+      var i = h('input', { required: true, maxlength: 150, autofocus: true, placeholder: 'Misalnya: salah input harga, tamu batal' }), beres = false;
+      var d = A.dialog('Tulis alasan', A.form([h('p', pesan), A.kolom('Alasan (tercatat di log)', i)], 'Lanjutkan', function () { beres = true; d.close(); ok(i.value); }));
       d.addEventListener('close', function () { if (!beres) batal(galat('Dibatalkan.', 'BATAL')); });
     });
   };
@@ -320,5 +329,32 @@
       url = URL.createObjectURL(new Blob([a], { type: r.tipe }));
       A.ganti(isi, h('img', { src: url, alt: judul || 'Foto' }));
     }, function (e) { A.ganti(isi, h('p.galat', e.message)); });
+  };
+})();
+
+/* WhatsApp dan unduh CSV */
+(function () {
+  'use strict';
+  var h = A.h;
+  /** Nomor jadi format internasional: 0812... -> 62812...; +49... tetap. Kosong = pilih kontak di WhatsApp. */
+  A.nomorWa = function (n) {
+    var d = String(n || '').replace(/[^0-9+]/g, '');
+    if (!d) return '';
+    if (d[0] === '+') return d.slice(1).replace(/\D/g, '');
+    return d.replace(/\D/g, '').replace(/^0/, '62');
+  };
+  A.bukaWa = function (nomor, teks) {
+    var a = h('a', { href: 'https://wa.me/' + A.nomorWa(nomor) + '?text=' + encodeURIComponent(teks), target: '_blank', rel: 'noopener noreferrer' });
+    document.body.append(a); a.click(); a.remove();
+  };
+  A.tombolWa = function (label, nomor, teks) {
+    return h('button.wa', { type: 'button', onclick: function (e) { e.stopPropagation(); A.bukaWa(nomor, typeof teks === 'function' ? teks() : teks); } }, label);
+  };
+  /** baris = array of array. Pemisah titik koma (Excel Indonesia), sel diawali = + - @ diberi petik. */
+  A.unduhCsv = function (nama, baris) {
+    var sel = function (v) { var s = String(v === undefined || v === null ? '' : v); return /[";\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"' : s; };
+    var isi = '\ufeff' + baris.map(function (r) { return r.map(sel).join(';'); }).join('\r\n');
+    var url = URL.createObjectURL(new Blob([isi], { type: 'text/csv;charset=utf-8' })), a = h('a', { href: url, download: nama });
+    document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   };
 })();

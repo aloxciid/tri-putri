@@ -35,10 +35,11 @@ function setup() {
     ss.getSheets().forEach(function (sh) { if (!SKEMA[sh.getName()] && sh.getLastRow() === 0) ss.deleteSheet(sh); });
 
     ScriptApp.getProjectTriggers().forEach(function (t) {
-      if (['arsipOtomatis', 'backupMingguan'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
+      if (['arsipOtomatis', 'backupMingguan', 'laporanBulanan'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
     });
     ScriptApp.newTrigger('arsipOtomatis').timeBased().onMonthDay(APP.TANGGAL_ARSIP).atHour(2).create();
     ScriptApp.newTrigger('backupMingguan').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
+    ScriptApp.newTrigger('laporanBulanan').timeBased().onMonthDay(1).atHour(8).create();
 
     if (!bacaTabel_('Users').length) {
       // Username dibuat acak supaya tidak bisa ditebak ("admin")

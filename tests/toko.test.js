@@ -86,7 +86,9 @@ cek('staff hanya mengubah catatannya sendiri; admin boleh semua', () => {
   tolak(simpan({ id: ids.bon, jenis: 'bon', nama: 'Bu Sabar', nominal: 1 }, staf2), 'AKSES');
   tolak(api('tokoHapus', { id: ids.bon }, staf2), 'AKSES');
   assert.strictEqual(hariIni(staf2).transaksi.find((t) => t.id === ids.bon).bolehUbah, false);
-  ok(simpan({ id: ids.bon, jenis: 'bon', nama: 'Bu Sabar', nominal: 7460000, catatan: 'dicek admin' }, adm));
+  tolak(simpan({ id: ids.bon, jenis: 'bon', nama: 'Bu Sabar', nominal: 7460000 }, adm), 'ALASAN');
+  ok(simpan({ id: ids.bon, jenis: 'bon', nama: 'Bu Sabar', nominal: 7460000, catatan: 'dicek admin', alasan: 'cek ulang nota' }, adm));
+  assert.ok(tabel('Log').some((l) => l.aksi === 'TOKO_UBAH' && /alasan: cek ulang nota/.test(l.rincian)));
   tolak(simpan({ id: ids.bon, jenis: 'bayarbon', nama: 'Bu Sabar', nominal: 1, metode: 'tunai' }), '', /tidak bisa diubah/);
 });
 cek('bon: bayar melebihi sisa ditolak, dan saldo tidak rusak bila edit gagal', () => {

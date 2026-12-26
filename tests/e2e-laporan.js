@@ -53,18 +53,34 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     const lebar = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(lebar <= 0, n + ' melebar ' + lebar);
     await p.screenshot({ path: path.join(OUT, n + '.png'), fullPage: !!penuh });
   };
+  const bukaMenu = async (p, nama) => {
+    if (await p.locator('header .menu').isVisible()) await p.click('header .menu');
+    await p.waitForTimeout(250);
+    const x = p.locator(`nav button[data-ke]:text-is("${nama}")`);
+    if (!(await x.isVisible())) await p.locator('nav .grup').filter({ has: p.locator(`button[data-ke]:text-is("${nama}")`) }).locator('.grup-kepala').click();
+    await x.click();
+  };
   const masukLayar = async (p) => { await p.fill('[name=username]', 'budi.admin'); await p.locator('.sandi input').fill('Pohon9Kelapa'); await p.click('button:text-is("Masuk")'); await p.waitForSelector('text=Halo, Budi'); };
 
   const pc = await buat({ viewport: { width: 1366, height: 900 } });
   await masukLayar(pc);
-  await pc.click('nav button[data-ke]:text-is("Laporan Gabungan")'); await siap(pc); await pc.waitForSelector('.pahlawan');
+  await pc.waitForSelector('.beranda-lalu'); await foto(pc, 'l6-beranda-admin');
+  assert.match(await pc.locator('.beranda-lalu').innerText(), /Rekap Maret 2027/);
+  // Catat biaya lewat layar
+  await bukaMenu(pc, 'Biaya Operasional'); await siap(pc);
+  await pc.click('button:text-is("Catat biaya")'); const bd = pc.locator('dialog');
+  await bd.locator('.segmen label:has-text("Toko Tri Putri")').click(); await bd.locator('label.kolom:has(> span:text-is("Kategori")) select').selectOption('Gaji');
+  await bd.getByLabel('Keterangan').fill('Gaji April 3 staff'); await bd.getByLabel('Jumlah').fill('4500000'); await bd.locator('button:text-is("Simpan")').click();
+  await pc.waitForSelector('text=Biaya disimpan.'); await siap(pc); await foto(pc, 'l7-biaya');
+  await bukaMenu(pc, 'Laporan Gabungan'); await siap(pc); await pc.waitForSelector('.pahlawan');
+  assert.match(await pc.locator('.pahlawan').innerText(), /biaya operasional Rp4\.500\.000/);
   assert.match(await pc.locator('.hari-ini .kartu.gym').innerText(), /Rp15\.000/);
   await foto(pc, 'l1-laporan-pc', true);
   await pc.locator('.batang-wadah').first().scrollIntoViewIfNeeded();
   await pc.locator('.grafik.toko .kolom-batang').nth(1).hover(); await pc.locator('.grafik.toko .kolom-batang').nth(1).locator('.tip').waitFor();
   await foto(pc, 'l2-grafik-hover');
   await pc.locator('.grafik.toko .kolom-batang').nth(1).click(); await pc.waitForFunction(() => /Februari 2027/.test(document.querySelector('.pahlawan') ? document.querySelector('.pahlawan').textContent : ''));
-  const feb = await pc.locator('.kartu.toko').last().innerText(); assert.match(feb, /Rp60\.000\.000/); // 5 hari x 12 jt
+  const feb = await pc.locator('.unit.tiga .kartu.toko').innerText(); assert.match(feb, /Rp60\.000\.000/); // 5 hari x 12 jt
   assert.match(await pc.locator('.pahlawan').innerText(), /dibuka dari arsip/);
   const [unduh] = await Promise.all([pc.waitForEvent('download'), pc.click('button:text-is("Unduh CSV (Excel)")')]);
   const csv = fs.readFileSync(await unduh.path(), 'utf8'); assert.match(csv, /Penjualan iPos;60000000/); assert.match(csv, /Februari 2027;/);
@@ -72,8 +88,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.emulateMedia({ media: 'print' }); await foto(pc, 'l3-cetak', true); await pc.emulateMedia({ media: 'screen' });
 
   const hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-  await masukLayar(hp); await hp.click('header .menu'); await hp.waitForTimeout(250);
-  await hp.click('nav button[data-ke]:text-is("Laporan Gabungan")'); await siap(hp); await hp.waitForSelector('.pahlawan');
+  await masukLayar(hp); await bukaMenu(hp, 'Laporan Gabungan'); await siap(hp); await hp.waitForSelector('.pahlawan');
   await foto(hp, 'l4-laporan-hp');
   await hp.locator('.grafik-grid').scrollIntoViewIfNeeded(); await foto(hp, 'l5-grafik-hp');
 
