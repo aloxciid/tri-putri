@@ -118,6 +118,10 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Pemberitahuan di aplikasi** (lonceng di kepala layar): tamu pindah ke lokasi lain, dan reservasi baru yang dimasukkan admin. Dibaca saat aplikasi terbuka (setiap 2 menit); bukan push saat aplikasi tertutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
+## Integritas data
+
+Setiap ubah dan hapus memastikan dulu bahwa baris di sheet memang milik data yang dimaksud (dicocokkan lewat id, atau bulan + unit untuk rekap). Kalau nomor barisnya bergeser, baris yang benar dicari lewat id-nya; kalau datanya sudah tidak ada (misalnya sudah diarsip), perubahan ditolak. Aplikasi tidak pernah menulis ke baris lain. Data bulan yang sudah diarsip tidak bisa diubah dari aplikasi. Lihat `tests/integritas.test.js`.
+
 ## Kapasitas dan uji beban
 
 Dirancang untuk sampai sekitar 45.000 baris per bulan. Database utama hanya menyimpan bulan berjalan (dan sampai tanggal 5 bulan berikutnya); sisanya pindah ke file arsip bulanan.

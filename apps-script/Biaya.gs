@@ -67,7 +67,7 @@ function aksiBiayaHapus_(d, sesi) {
   var b = cariId_('Biaya', d.id);
   if (!b) throw tolak_('Biaya tidak ditemukan.');
   var alasan = cekTeks_(d.alasan, 'Alasan', 150, true);
-  hapusBaris_('Biaya', [b._row]);
+  hapusBaris_('Biaya', [b]);
   catat_(sesi, 'BIAYA_HAPUS', BIAYA_UNIT[b.unit] + ': ' + b.kategori + ' ' + rp_(Number(b.jumlah)) + ' (' + b.tanggal + '), dicatat ' + b.olehNama + '. Alasan: ' + alasan);
   return {};
 }

@@ -72,7 +72,7 @@ function aksiKasHapus_(d, sesi) {
   if (!adminRole_(sesi) && (k.oleh !== sesi.u || k.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, k.oleh === sesi.u && k.tanggal === hariIni_());
   if (k.item) { var ps = {}; ps[k.item] = -Number(k.qty); ubahStokGym_(ps); }
-  hapusBaris_('Kas', [k._row]);
+  hapusBaris_('Kas', [k]);
   catat_(sesi, 'KAS_HAPUS', k.lokasi + ': ' + k.kategori + ' ' + rp_(Number(k.jumlah)) + ', dicatat ' + k.olehNama + alasan);
   return {};
 }
@@ -154,7 +154,7 @@ function aksiGymBukaUlang_(d, sesi) {
   var k = bacaTabel_('Gym_Tutup').filter(function (x) { return x.id === akhir.id; })[0];
   if (!k || k.id !== String(d.id)) throw tolak_('Hanya tutup kasir terakhir yang bisa dibuka ulang.');
   lepasTutup_(k.id);
-  hapusBaris_('Gym_Tutup', [k._row]);
+  hapusBaris_('Gym_Tutup', [k]);
   setAtur_('gym.terakhir', JSON.parse(k.sebelum || '{}'));
   catat_(sesi, 'GYM_BUKA_ULANG', k.tanggal + ', dulu ditutup ' + k.olehNama + '. Alasan: ' + alasan);
   return {};

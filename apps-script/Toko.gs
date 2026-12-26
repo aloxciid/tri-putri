@@ -312,7 +312,7 @@ function aksiTokoHapus_(d, sesi) {
   if (!adminRole_(sesi) && t.oleh !== sesi.u) throw tolak_('Anda hanya bisa menghapus catatan Anda sendiri.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, t.oleh === sesi.u);
   terapkanToko_(t, null);
-  hapusBaris_('Toko_Transaksi', [t._row]);
+  hapusBaris_('Toko_Transaksi', [t]);
   catat_(sesi, 'TOKO_HAPUS', TOKO_JENIS[t.jenis] + ' ' + rp_(Number(t.nominal)) + (t.nama ? ' ' + t.nama : '') + ', dicatat ' + t.olehNama + alasan);
   return {};
 }
@@ -368,7 +368,7 @@ function aksiTokoBukaUlang_(d, sesi) {
   rows.forEach(function (t) { t.tutupId = ''; });
   ubahBanyak_('Toko_Transaksi', rows);
   lepasTutup_(k.id);
-  hapusBaris_('Toko_Tutup', [k._row]);
+  hapusBaris_('Toko_Tutup', [k]);
   setAtur_('toko.terakhir', JSON.parse(k.sebelum || '{}'));
   catat_(sesi, 'TOKO_BUKA_ULANG', k.tanggal + ', dulu ditutup ' + k.olehNama + '. Alasan: ' + alasan);
   return {};

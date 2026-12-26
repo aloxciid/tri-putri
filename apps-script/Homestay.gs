@@ -383,7 +383,7 @@ function aksiHsHapusItem_(d, sesi) {
   if (tabel === 'Hs_Bayar' && x.tutup && x.tutup !== '-') throw tolak_('Pembayaran ini sudah ikut tutup kasir. Admin bisa membuka ulang tutup kasir terakhir.');
   if (!adminRole_(sesi) && (x.oleh !== sesi.u || x.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, x.oleh === sesi.u && x.tanggal === hariIni_());
-  hapusBaris_(tabel, [x._row]);
+  hapusBaris_(tabel, [x]);
   perbaruiArsip_(x.grup);
   catat_(sesi, 'HS_HAPUS_' + (tabel === 'Hs_Bayar' ? 'BAYAR' : 'TAMBAHAN'), rp_(Number(x.jumlah && tabel === 'Hs_Bayar' ? x.jumlah : x.total)) + ', dicatat ' + x.olehNama + ' ' + x.tanggal + alasan);
   return {};

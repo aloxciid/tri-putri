@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.3.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.3.1',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -203,11 +203,56 @@ function tambahBaris_(nama, objs, ss) {
   tulisBaris_(sh, sh.getLastRow() + 1, nama, objs);
 }
 
-function ubahBaris_(nama, o, ss) { tulisBaris_(sheet_(nama, ss), o._row, nama, [o]); }
+/*
+ * PENGAMAN BARIS
+ * Mengubah atau menghapus selalu memastikan dulu bahwa baris di sheet itu memang milik data yang dimaksud
+ * (dicocokkan lewat kolom kunci, biasanya id). Kalau nomor barisnya sudah bergeser, baris yang benar dicari
+ * lewat kuncinya; kalau tidak ketemu (misalnya sudah pindah ke arsip), perubahan DITOLAK. Tidak pernah
+ * menulis ke baris lain.
+ */
+var KUNCI_BARIS = { Rekap_Bulanan: 2 }; // jumlah kolom awal yang bersama-sama unik (selain itu kolom pertama)
 
-function hapusBaris_(nama, rows, ss) {
-  if (!rows.length) return;
+function kunciDari_(nama, nilai) {
+  return SKEMA[nama].slice(0, KUNCI_BARIS[nama] || 1).map(function (k, j) {
+    var v = nilai[j];
+    if (v instanceof Date) v = Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm:ss");
+    return v === null || v === undefined ? '' : String(v).replace(/^'/, '');
+  }).join('|');
+}
+function kunciObjek_(nama, o) { return SKEMA[nama].slice(0, KUNCI_BARIS[nama] || 1).map(function (k) { return String(o[k] === undefined ? '' : o[k]); }).join('|'); }
+
+/** Pastikan _row setiap objek menunjuk ke barisnya sendiri. Membetulkan _row yang bergeser, atau menolak. */
+function pastikanBaris_(sh, nama, objs) {
+  var n = sh.getLastRow(), lebar = KUNCI_BARIS[nama] || 1, semua = null;
+  objs.forEach(function (o) {
+    var kunci = kunciObjek_(nama, o);
+    if (!kunci.replace(/\|/g, '')) throw tolak_('Data tanpa kunci tidak bisa diubah.');
+    if (o._row >= 2 && o._row <= n && kunciDari_(nama, sh.getRange(o._row, 1, 1, lebar).getValues()[0]) === kunci) return;
+    // Bergeser: cari ulang lewat kuncinya (sekali baca kolom kunci untuk semua objek yang bergeser)
+    if (!semua) {
+      semua = {};
+      if (n >= 2) sh.getRange(2, 1, n - 1, lebar).getValues().forEach(function (v, i) { var k = kunciDari_(nama, v); if (!(k in semua)) semua[k] = i + 2; else semua[k] = -1; });
+    }
+    var baris = semua[kunci];
+    if (baris === -1) throw tolak_('Ada dua data dengan kunci yang sama di ' + nama + '. Perubahan dibatalkan; lapor ke superadmin.', 'BERUBAH');
+    if (!baris) throw tolak_('Data yang mau diubah sudah tidak ada di sini (mungkin sudah diarsip atau dihapus orang lain). Muat ulang halaman.', 'BERUBAH');
+    o._row = baris;
+  });
+}
+
+function ubahBaris_(nama, o, ss) {
   var sh = sheet_(nama, ss);
+  pastikanBaris_(sh, nama, [o]);
+  tulisBaris_(sh, o._row, nama, [o]);
+}
+
+/** Hapus baris milik objek-objek ini (bukan nomor baris mentah), setelah dipastikan lewat kuncinya. */
+function hapusBaris_(nama, objs, ss) {
+  if (!objs.length) return;
+  if (objs.some(function (o) { return typeof o !== 'object'; })) throw new Error('hapusBaris_ butuh objek data, bukan nomor baris.');
+  var sh = sheet_(nama, ss);
+  pastikanBaris_(sh, nama, objs);
+  var rows = objs.map(function (o) { return o._row; });
   // Sheets menolak menghapus semua baris yang tidak dibekukan
   if (sh.getMaxRows() - rows.length < 2) sh.insertRowsAfter(sh.getMaxRows(), 5);
   var urut = rows.slice().sort(function (a, b) { return b - a; });
@@ -265,7 +310,7 @@ function setAtur_(kunci, nilai) {
 /** Tulis ulang angka rekap satu bulan untuk satu unit. */
 function simpanRekap_(bulan, unit, angka) {
   var ada = bacaTabel_('Rekap_Bulanan').filter(function (r) { return r.bulan === bulan && r.unit === unit; });
-  hapusBaris_('Rekap_Bulanan', ada.map(function (r) { return r._row; }));
+  hapusBaris_('Rekap_Bulanan', ada);
   tambahBaris_('Rekap_Bulanan', Object.keys(angka).map(function (k) {
     return { bulan: bulan, unit: unit, kunci: k, nilai: String(angka[k]), diubah: sekarangIso_() };
   }));
@@ -382,7 +427,10 @@ function barisCocok_(nama, kolom, cocok, ss) {
 
 /** Tulis banyak baris yang sudah ada sekaligus (baris berurutan digabung jadi satu penulisan). */
 function ubahBanyak_(nama, objs, ss) {
-  var sh = sheet_(nama, ss), urut = objs.slice().sort(function (a, b) { return a._row - b._row; });
+  if (!objs.length) return;
+  var sh = sheet_(nama, ss);
+  pastikanBaris_(sh, nama, objs);
+  var urut = objs.slice().sort(function (a, b) { return a._row - b._row; });
   for (var i = 0; i < urut.length;) {
     var j = i;
     while (j + 1 < urut.length && urut[j + 1]._row === urut[j]._row + 1) j++;
@@ -1003,7 +1051,7 @@ function arsipkanBulan_(bulan) {
   idx.sidik = sidikArsip_(ss);
   ubahBaris_('Arsip_Index', idx);
   if (hapus.Log && hapus.Log.length) props_().setProperty('LOG_ARSIP', hapus.Log[hapus.Log.length - 1].hash);
-  Object.keys(hapus).forEach(function (t) { hapusBaris_(t, hapus[t].map(function (r) { return r._row; })); });
+  Object.keys(hapus).forEach(function (t) { hapusBaris_(t, hapus[t]); });
   return { bulan: bulan, jumlah: total };
 }
 
@@ -1064,7 +1112,7 @@ function aksiKosongkanLatihan_(d, sesi) {
     if (bacaTabel_(t, ss).length !== data[t].length) throw new Error('Salinan ' + t + ' tidak lengkap. Data utama tidak dikosongkan.');
   });
   TABEL_LATIHAN.forEach(function (t) {
-    hapusBaris_(t, data[t].map(function (r) { return r._row; }));
+    hapusBaris_(t, data[t]);
     if (data[t].length) jumlah[t] = data[t].length;
   });
   setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });
@@ -1556,7 +1604,7 @@ function aksiTokoHapus_(d, sesi) {
   if (!adminRole_(sesi) && t.oleh !== sesi.u) throw tolak_('Anda hanya bisa menghapus catatan Anda sendiri.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, t.oleh === sesi.u);
   terapkanToko_(t, null);
-  hapusBaris_('Toko_Transaksi', [t._row]);
+  hapusBaris_('Toko_Transaksi', [t]);
   catat_(sesi, 'TOKO_HAPUS', TOKO_JENIS[t.jenis] + ' ' + rp_(Number(t.nominal)) + (t.nama ? ' ' + t.nama : '') + ', dicatat ' + t.olehNama + alasan);
   return {};
 }
@@ -1612,7 +1660,7 @@ function aksiTokoBukaUlang_(d, sesi) {
   rows.forEach(function (t) { t.tutupId = ''; });
   ubahBanyak_('Toko_Transaksi', rows);
   lepasTutup_(k.id);
-  hapusBaris_('Toko_Tutup', [k._row]);
+  hapusBaris_('Toko_Tutup', [k]);
   setAtur_('toko.terakhir', JSON.parse(k.sebelum || '{}'));
   catat_(sesi, 'TOKO_BUKA_ULANG', k.tanggal + ', dulu ditutup ' + k.olehNama + '. Alasan: ' + alasan);
   return {};
@@ -1933,7 +1981,7 @@ function aksiGymHapus_(d, sesi) {
     var m = cariMember_(k.memberId);
     if (m) { m.sampai = k.sebelum; m.diubah = sekarangIso_(); ubahBaris_('Gym_Member', m); }
   }
-  hapusBaris_('Gym_Kunjungan', [k._row]);
+  hapusBaris_('Gym_Kunjungan', [k]);
   catat_(sesi, 'GYM_HAPUS', k.paketNama + ' ' + k.nama + ' ' + rp_(Number(k.harga)) + ', dicatat ' + k.olehNama + ' ' + k.tanggal + alasan);
   return {};
 }
@@ -2022,7 +2070,7 @@ function aksiGymHapusJual_(d, sesi) {
     if (b && b.pakaiStok !== false) b.stok = Number(b.stok) + Number(j.jumlah);
   });
   setAtur_('gym.barang', daftar);
-  hapusBaris_('Gym_Penjualan', rows.map(function (j) { return j._row; }));
+  hapusBaris_('Gym_Penjualan', rows);
   catat_(sesi, 'GYM_HAPUS_JUAL', rows.map(function (j) { return j.jumlah + ' ' + j.nama; }).join(', ').slice(0, 200) + ', dicatat ' + rows[0].olehNama + ' ' + rows[0].tanggal + alasan);
   return {};
 }
@@ -2539,7 +2587,7 @@ function aksiHsHapusItem_(d, sesi) {
   if (tabel === 'Hs_Bayar' && x.tutup && x.tutup !== '-') throw tolak_('Pembayaran ini sudah ikut tutup kasir. Admin bisa membuka ulang tutup kasir terakhir.');
   if (!adminRole_(sesi) && (x.oleh !== sesi.u || x.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, x.oleh === sesi.u && x.tanggal === hariIni_());
-  hapusBaris_(tabel, [x._row]);
+  hapusBaris_(tabel, [x]);
   perbaruiArsip_(x.grup);
   catat_(sesi, 'HS_HAPUS_' + (tabel === 'Hs_Bayar' ? 'BAYAR' : 'TAMBAHAN'), rp_(Number(x.jumlah && tabel === 'Hs_Bayar' ? x.jumlah : x.total)) + ', dicatat ' + x.olehNama + ' ' + x.tanggal + alasan);
   return {};
@@ -2770,7 +2818,7 @@ function aksiKasHapus_(d, sesi) {
   if (!adminRole_(sesi) && (k.oleh !== sesi.u || k.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, k.oleh === sesi.u && k.tanggal === hariIni_());
   if (k.item) { var ps = {}; ps[k.item] = -Number(k.qty); ubahStokGym_(ps); }
-  hapusBaris_('Kas', [k._row]);
+  hapusBaris_('Kas', [k]);
   catat_(sesi, 'KAS_HAPUS', k.lokasi + ': ' + k.kategori + ' ' + rp_(Number(k.jumlah)) + ', dicatat ' + k.olehNama + alasan);
   return {};
 }
@@ -2852,7 +2900,7 @@ function aksiGymBukaUlang_(d, sesi) {
   var k = bacaTabel_('Gym_Tutup').filter(function (x) { return x.id === akhir.id; })[0];
   if (!k || k.id !== String(d.id)) throw tolak_('Hanya tutup kasir terakhir yang bisa dibuka ulang.');
   lepasTutup_(k.id);
-  hapusBaris_('Gym_Tutup', [k._row]);
+  hapusBaris_('Gym_Tutup', [k]);
   setAtur_('gym.terakhir', JSON.parse(k.sebelum || '{}'));
   catat_(sesi, 'GYM_BUKA_ULANG', k.tanggal + ', dulu ditutup ' + k.olehNama + '. Alasan: ' + alasan);
   return {};
@@ -2957,7 +3005,7 @@ function aksiBiayaHapus_(d, sesi) {
   var b = cariId_('Biaya', d.id);
   if (!b) throw tolak_('Biaya tidak ditemukan.');
   var alasan = cekTeks_(d.alasan, 'Alasan', 150, true);
-  hapusBaris_('Biaya', [b._row]);
+  hapusBaris_('Biaya', [b]);
   catat_(sesi, 'BIAYA_HAPUS', BIAYA_UNIT[b.unit] + ': ' + b.kategori + ' ' + rp_(Number(b.jumlah)) + ' (' + b.tanggal + '), dicatat ' + b.olehNama + '. Alasan: ' + alasan);
   return {};
 }

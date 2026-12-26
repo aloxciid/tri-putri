@@ -90,11 +90,56 @@ function tambahBaris_(nama, objs, ss) {
   tulisBaris_(sh, sh.getLastRow() + 1, nama, objs);
 }
 
-function ubahBaris_(nama, o, ss) { tulisBaris_(sheet_(nama, ss), o._row, nama, [o]); }
+/*
+ * PENGAMAN BARIS
+ * Mengubah atau menghapus selalu memastikan dulu bahwa baris di sheet itu memang milik data yang dimaksud
+ * (dicocokkan lewat kolom kunci, biasanya id). Kalau nomor barisnya sudah bergeser, baris yang benar dicari
+ * lewat kuncinya; kalau tidak ketemu (misalnya sudah pindah ke arsip), perubahan DITOLAK. Tidak pernah
+ * menulis ke baris lain.
+ */
+var KUNCI_BARIS = { Rekap_Bulanan: 2 }; // jumlah kolom awal yang bersama-sama unik (selain itu kolom pertama)
 
-function hapusBaris_(nama, rows, ss) {
-  if (!rows.length) return;
+function kunciDari_(nama, nilai) {
+  return SKEMA[nama].slice(0, KUNCI_BARIS[nama] || 1).map(function (k, j) {
+    var v = nilai[j];
+    if (v instanceof Date) v = Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm:ss");
+    return v === null || v === undefined ? '' : String(v).replace(/^'/, '');
+  }).join('|');
+}
+function kunciObjek_(nama, o) { return SKEMA[nama].slice(0, KUNCI_BARIS[nama] || 1).map(function (k) { return String(o[k] === undefined ? '' : o[k]); }).join('|'); }
+
+/** Pastikan _row setiap objek menunjuk ke barisnya sendiri. Membetulkan _row yang bergeser, atau menolak. */
+function pastikanBaris_(sh, nama, objs) {
+  var n = sh.getLastRow(), lebar = KUNCI_BARIS[nama] || 1, semua = null;
+  objs.forEach(function (o) {
+    var kunci = kunciObjek_(nama, o);
+    if (!kunci.replace(/\|/g, '')) throw tolak_('Data tanpa kunci tidak bisa diubah.');
+    if (o._row >= 2 && o._row <= n && kunciDari_(nama, sh.getRange(o._row, 1, 1, lebar).getValues()[0]) === kunci) return;
+    // Bergeser: cari ulang lewat kuncinya (sekali baca kolom kunci untuk semua objek yang bergeser)
+    if (!semua) {
+      semua = {};
+      if (n >= 2) sh.getRange(2, 1, n - 1, lebar).getValues().forEach(function (v, i) { var k = kunciDari_(nama, v); if (!(k in semua)) semua[k] = i + 2; else semua[k] = -1; });
+    }
+    var baris = semua[kunci];
+    if (baris === -1) throw tolak_('Ada dua data dengan kunci yang sama di ' + nama + '. Perubahan dibatalkan; lapor ke superadmin.', 'BERUBAH');
+    if (!baris) throw tolak_('Data yang mau diubah sudah tidak ada di sini (mungkin sudah diarsip atau dihapus orang lain). Muat ulang halaman.', 'BERUBAH');
+    o._row = baris;
+  });
+}
+
+function ubahBaris_(nama, o, ss) {
   var sh = sheet_(nama, ss);
+  pastikanBaris_(sh, nama, [o]);
+  tulisBaris_(sh, o._row, nama, [o]);
+}
+
+/** Hapus baris milik objek-objek ini (bukan nomor baris mentah), setelah dipastikan lewat kuncinya. */
+function hapusBaris_(nama, objs, ss) {
+  if (!objs.length) return;
+  if (objs.some(function (o) { return typeof o !== 'object'; })) throw new Error('hapusBaris_ butuh objek data, bukan nomor baris.');
+  var sh = sheet_(nama, ss);
+  pastikanBaris_(sh, nama, objs);
+  var rows = objs.map(function (o) { return o._row; });
   // Sheets menolak menghapus semua baris yang tidak dibekukan
   if (sh.getMaxRows() - rows.length < 2) sh.insertRowsAfter(sh.getMaxRows(), 5);
   var urut = rows.slice().sort(function (a, b) { return b - a; });
@@ -152,7 +197,7 @@ function setAtur_(kunci, nilai) {
 /** Tulis ulang angka rekap satu bulan untuk satu unit. */
 function simpanRekap_(bulan, unit, angka) {
   var ada = bacaTabel_('Rekap_Bulanan').filter(function (r) { return r.bulan === bulan && r.unit === unit; });
-  hapusBaris_('Rekap_Bulanan', ada.map(function (r) { return r._row; }));
+  hapusBaris_('Rekap_Bulanan', ada);
   tambahBaris_('Rekap_Bulanan', Object.keys(angka).map(function (k) {
     return { bulan: bulan, unit: unit, kunci: k, nilai: String(angka[k]), diubah: sekarangIso_() };
   }));
@@ -269,7 +314,10 @@ function barisCocok_(nama, kolom, cocok, ss) {
 
 /** Tulis banyak baris yang sudah ada sekaligus (baris berurutan digabung jadi satu penulisan). */
 function ubahBanyak_(nama, objs, ss) {
-  var sh = sheet_(nama, ss), urut = objs.slice().sort(function (a, b) { return a._row - b._row; });
+  if (!objs.length) return;
+  var sh = sheet_(nama, ss);
+  pastikanBaris_(sh, nama, objs);
+  var urut = objs.slice().sort(function (a, b) { return a._row - b._row; });
   for (var i = 0; i < urut.length;) {
     var j = i;
     while (j + 1 < urut.length && urut[j + 1]._row === urut[j]._row + 1) j++;

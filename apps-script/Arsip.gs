@@ -87,7 +87,7 @@ function arsipkanBulan_(bulan) {
   idx.sidik = sidikArsip_(ss);
   ubahBaris_('Arsip_Index', idx);
   if (hapus.Log && hapus.Log.length) props_().setProperty('LOG_ARSIP', hapus.Log[hapus.Log.length - 1].hash);
-  Object.keys(hapus).forEach(function (t) { hapusBaris_(t, hapus[t].map(function (r) { return r._row; })); });
+  Object.keys(hapus).forEach(function (t) { hapusBaris_(t, hapus[t]); });
   return { bulan: bulan, jumlah: total };
 }
 
@@ -148,7 +148,7 @@ function aksiKosongkanLatihan_(d, sesi) {
     if (bacaTabel_(t, ss).length !== data[t].length) throw new Error('Salinan ' + t + ' tidak lengkap. Data utama tidak dikosongkan.');
   });
   TABEL_LATIHAN.forEach(function (t) {
-    hapusBaris_(t, data[t].map(function (r) { return r._row; }));
+    hapusBaris_(t, data[t]);
     if (data[t].length) jumlah[t] = data[t].length;
   });
   setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });

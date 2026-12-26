@@ -177,7 +177,7 @@ function aksiGymHapus_(d, sesi) {
     var m = cariMember_(k.memberId);
     if (m) { m.sampai = k.sebelum; m.diubah = sekarangIso_(); ubahBaris_('Gym_Member', m); }
   }
-  hapusBaris_('Gym_Kunjungan', [k._row]);
+  hapusBaris_('Gym_Kunjungan', [k]);
   catat_(sesi, 'GYM_HAPUS', k.paketNama + ' ' + k.nama + ' ' + rp_(Number(k.harga)) + ', dicatat ' + k.olehNama + ' ' + k.tanggal + alasan);
   return {};
 }
@@ -266,7 +266,7 @@ function aksiGymHapusJual_(d, sesi) {
     if (b && b.pakaiStok !== false) b.stok = Number(b.stok) + Number(j.jumlah);
   });
   setAtur_('gym.barang', daftar);
-  hapusBaris_('Gym_Penjualan', rows.map(function (j) { return j._row; }));
+  hapusBaris_('Gym_Penjualan', rows);
   catat_(sesi, 'GYM_HAPUS_JUAL', rows.map(function (j) { return j.jumlah + ' ' + j.nama; }).join(', ').slice(0, 200) + ', dicatat ' + rows[0].olehNama + ' ' + rows[0].tanggal + alasan);
   return {};
 }
