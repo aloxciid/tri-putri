@@ -119,6 +119,17 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Pemberitahuan di aplikasi** (lonceng di kepala layar): tamu pindah ke lokasi lain, dan reservasi baru yang dimasukkan admin. Dibaca saat aplikasi terbuka (setiap 2 menit); bukan push saat aplikasi tertutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
+## Rental motor
+
+Menu sendiri (Homestay → Rental motor), dipegang staff homestay sesuai lokasi motornya.
+
+- **Daftar motor** (admin, Pengaturan Homestay → Rental motor): nama, plat, harga per hari, lokasi, aktif. Motor yang sedang disewa tidak bisa dihapus, dinonaktifkan, atau dipindah lokasinya.
+- **Sewa**: penyewa tamu homestay (biaya masuk tagihan kamarnya) atau orang luar (tagihan sendiri, bisa DP/lunas saat sewa). Harga bisa didiskon dengan alasan. Jaminan dicatat jenisnya.
+- **Papan motor**: tersedia, disewa, kembali hari ini/terlambat (merah). Perpanjang, ubah, batal (sebelum ada pembayaran).
+- **Motor kembali**: hari dihitung dari tanggal ambil sampai tanggal kembali (minimal 1 hari; terlambat otomatis bertambah), plus biaya lain (denda, kerusakan) dengan keterangan.
+- Uang tunai masuk laci lokasi motor dan ikut tutup kasir; pendapatan rental termasuk uang homestay dan tampil terpisah di Riwayat Homestay dan Laporan.
+- Laundry dan layanan lain tetap di **Tambah biaya** pada detail tamu.
+
 ## Integritas data
 
 Setiap ubah dan hapus memastikan dulu bahwa baris di sheet memang milik data yang dimaksud (dicocokkan lewat id, atau bulan + unit untuk rekap). Kalau nomor barisnya bergeser, baris yang benar dicari lewat id-nya; kalau datanya sudah tidak ada (misalnya sudah diarsip), perubahan ditolak. Aplikasi tidak pernah menulis ke baris lain. Data bulan yang sudah diarsip tidak bisa diubah dari aplikasi. Lihat `tests/integritas.test.js`.

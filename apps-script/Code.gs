@@ -89,6 +89,13 @@ function rute_() {
     hsDetail:      { f: aksiHsDetail_, role: H },
     hsRiwayat:     { f: aksiHsRiwayat_, role: A },
     hsAtur:        { f: aksiHsAtur_, role: A },
+    rentalPapan:   { f: aksiRentalPapan_, role: H },
+    rentalDetail:  { f: aksiRentalDetail_, role: H },
+    rentalSimpan:  { f: aksiRentalSimpan_, role: H, tulis: true },
+    rentalPerpanjang: { f: aksiRentalPerpanjang_, role: H, tulis: true },
+    rentalKembali: { f: aksiRentalKembali_, role: H, tulis: true },
+    rentalBatal:   { f: aksiRentalBatal_, role: H, tulis: true },
+    rentalBayar:   { f: aksiRentalBayar_, role: H, tulis: true },
     hsSimpanAtur:  { f: aksiHsSimpanAtur_, role: A, tulis: true },
     hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true },
 

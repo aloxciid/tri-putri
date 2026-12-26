@@ -41,11 +41,11 @@ function laporanHariIni_() {
   var hari = hariIni_(), akhir = terakhirToko_(), buka = transaksiTerbuka_();
   var lewat = function (x) { return x.tanggal < hari; };
   var k = bacaEkor_('Gym_Kunjungan', lewat).filter(function (x) { return x.tanggal === hari; }), j = bacaEkor_('Gym_Penjualan', lewat).filter(function (x) { return x.tanggal === hari; });
-  var g = rekapGym_(k, j), res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar');
+  var g = rekapGym_(k, j), res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar'), rental = bacaTabel_('Hs_Rental');
   var kamar = aturHs_('kamar').filter(function (x) { return x.aktif !== false; }), terisi = {}, sisa = 0, grup = {};
   res.forEach(function (r) {
     if (r.status === 'menginap' || (r.status === 'pesan' && r.checkin <= hari && hari < r.checkout)) terisi[r.kamar] = true;
-    if ((r.status === 'menginap' || r.status === 'selesai') && !grup[r.grup]) { grup[r.grup] = true; var s = infoGrup_(r.grup, res, tambah, bayar).sisa; if (s > 0) sisa += s; }
+    if ((r.status === 'menginap' || r.status === 'selesai') && !grup[r.grup]) { grup[r.grup] = true; var s = infoGrup_(r.grup, res, tambah, bayar, rental).sisa; if (s > 0) sisa += s; }
   });
   return {
     tanggal: hari,

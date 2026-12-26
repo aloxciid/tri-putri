@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.4.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.5.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -71,6 +71,9 @@ var SKEMA = {
   Hs_Reservasi: ['id', 'grup', 'kamar', 'kamarNama', 'tamu', 'hp', 'asal', 'orang', 'sumber', 'checkin', 'checkout', 'harga', 'alasanHarga', 'status',
                  'catatan', 'riwayat', 'arsip', 'oleh', 'olehNama', 'dibuat', 'diubah'],
   Hs_Tambahan: ['id', 'grup', 'tanggal', 'jenis', 'nama', 'satuan', 'keterangan', 'jumlah', 'harga', 'total', 'arsip', 'oleh', 'olehNama', 'dibuat'],
+  // Rental motor. grup: grup tamu homestay (ditagihkan ke kamar, diawali G) atau grup sendiri untuk penyewa luar (diawali M)
+  Hs_Rental: ['id', 'grup', 'motor', 'motorNama', 'plat', 'lokasi', 'penyewa', 'hp', 'asal', 'jaminan', 'mulai', 'sampai', 'kembali', 'harga', 'hargaNormal',
+              'alasanHarga', 'biayaLain', 'ketBiayaLain', 'total', 'status', 'catatan', 'riwayat', 'arsip', 'oleh', 'olehNama', 'dibuat', 'diubah'],
   Hs_Bayar: ['id', 'grup', 'tanggal', 'jumlah', 'metode', 'catatan', 'arsip', 'oleh', 'olehNama', 'dibuat', 'lokasi', 'tutup'],
 
   // Pengeluaran kas oleh staff dari laci lokasinya. lokasi: toko / gym. unit: gym / homestay.
@@ -101,6 +104,7 @@ var TABEL_BULANAN = {
   Gym_Opname: { kolom: 'tanggal' },
   Hs_Reservasi: { kolom: 'arsip' },
   Hs_Tambahan: { kolom: 'arsip' },
+  Hs_Rental: { kolom: 'arsip' },
   Hs_Bayar: { kolom: 'arsip', syarat: function (r) { return r.metode !== 'tunai' || r.tutup !== ''; } },
   Biaya: { kolom: 'tanggal' }
 };

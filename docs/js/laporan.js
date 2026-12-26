@@ -87,6 +87,7 @@
               baris('Belum bayar', A.rp(g.belum || 0), g.belum ? 'minus' : '')),
             h('section.kartu.homestay', h('h2', 'Tri Putri Homestay'), h('p.angka-unit', A.rp(r.homestayBersih)), h('p.redup', 'uang diterima − breakfast − pengeluaran kas'),
               baris('Uang diterima', A.rp(r.homestay)), baris('· lokasi toko', A.rp(r.homestayToko || 0)), baris('· lokasi gym', A.rp(r.homestayGym || 0)),
+              (L.bulan.homestay.rental || 0) > 0 && baris('· rental motor (' + L.bulan.homestay.rentalJumlah + ' kali)', A.rp(L.bulan.homestay.rental)),
               baris('Breakfast dari toko', '−' + A.rp(r.breakfast)), baris('Pengeluaran kas', '−' + A.rp(r.kasHomestay || 0)), baris('Layanan tambahan', A.rp(hs.layanan || 0)),
               baris('Okupansi', (hs.okupansi || 0) + '%'), baris('Malam terjual', String(hs.malam || 0)), baris('Tamu check-in', String(hs.tamu || 0)))),
           h('section.kartu.antar', h('h2', 'Antar unit'),

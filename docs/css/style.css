@@ -146,6 +146,9 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
   color: var(--redup); font-size: 30px; line-height: 1; text-decoration: none; }
 .dialog-kepala .tutup-x:hover { background: #f0ece2; color: var(--tinta); }
 .catatan-tutup { margin: 4px 0 8px; text-align: center; }
+.kamar.mati { opacity: .55; }
+.motor-baris { grid-template-columns: 1fr 1fr; }
+@media (min-width: 860px) { .galon-baris.motor-baris { grid-template-columns: 2fr 1.2fr 1fr 1fr auto; align-items: end; } .motor-baris .kolom:first-child { grid-column: auto; } }
 .akses-tambahan { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--garis); border-radius: 10px; }
 /* Lonceng pemberitahuan di kepala layar */
 header .lonceng { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 44px; margin-left: auto; padding: 0;
@@ -530,3 +533,10 @@ nav .grup-kepala:hover { background: #1d1a12; color: var(--emas); }
 .kolom-stok { display: grid; gap: 12px; }
 @media (min-width: 860px) { .galon-baris.barang-gym { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 859px) { header .lonceng { color: var(--emas); } }
+/* Pilihan dengan teks panjang tidak boleh melebarkan formulir */
+select { max-width: 100%; text-overflow: ellipsis; }
+form > *, .kolom, .dua > * { min-width: 0; }
+/* Tombol aksi di dialog turun baris kalau tidak muat */
+.aksi.aksi-res { flex-wrap: wrap; margin: 12px 0; }
+.aksi.aksi-res button { flex: 1 0 auto; min-width: calc(33% - 6px); }
+input[type=date], input[type=month] { min-width: 0; max-width: 100%; }

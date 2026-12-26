@@ -9,13 +9,11 @@
 
 var HS_BAWAAN = {
   kamar: [],
-  // Layanan tambahan. harga 0 = staff mengisi harganya sendiri. satuan: hari, jam, kg, kali.
+  // Layanan tambahan. harga 0 = staff mengisi harganya sendiri. satuan: hari, jam, kg, kali. Rental motor punya menu sendiri.
   layanan: [
-    { id: 'motor110', nama: 'Sewa motor 110cc', satuan: 'hari', harga: 80000 },
-    { id: 'motor150', nama: 'Sewa motor 150cc', satuan: 'hari', harga: 150000 },
-    { id: 'mobil', nama: 'Sewa mobil', satuan: 'hari', harga: 0 },
     { id: 'laundry', nama: 'Laundry', satuan: 'kg', harga: 15000 }
   ],
+  motor: [], // rental motor: { id, nama, plat, harga, lokasi, aktif }
   sumber: ['Langsung', 'Booking.com', 'Traveloka', 'Agoda', 'Airbnb', 'Lainnya']
 };
 var HS_SATUAN = ['hari', 'jam', 'kg', 'kali'];
@@ -82,20 +80,24 @@ function pesanBentrok_(b) {
 
 // ---------- Tagihan grup ----------
 
-function infoGrup_(grup, res, tambah, bayar) {
+function infoGrup_(grup, res, tambah, bayar, rental) {
+  if (!rental) rental = bacaTabel_('Hs_Rental');
   var seg = res.filter(function (r) { return r.grup === grup; }), t = tambah.filter(function (x) { return x.grup === grup; });
-  var b = bayar.filter(function (x) { return x.grup === grup; });
+  var b = bayar.filter(function (x) { return x.grup === grup; }), v = rental.filter(function (x) { return x.grup === grup; });
   var kamar = seg.filter(function (r) { return r.status !== 'batal'; }).reduce(function (a, r) { return a + malam_(r.checkin, r.checkout) * Number(r.harga); }, 0);
   var tambahan = t.reduce(function (a, x) { return a + Number(x.total); }, 0), dibayar = b.reduce(function (a, x) { return a + Number(x.jumlah); }, 0);
-  return { seg: seg, tambah: t, bayar: b, kamar: kamar, tambahan: tambahan, tagihan: kamar + tambahan, dibayar: dibayar, sisa: kamar + tambahan - dibayar,
-    selesai: seg.length > 0 && seg.every(function (r) { return r.status === 'selesai' || r.status === 'batal'; }) };
+  var sewa = v.reduce(function (a, x) { return a + totalRental_(x); }, 0), tagihan = kamar + tambahan + sewa;
+  // Selesai: semua menginap/rental sudah berakhir (grup rental penyewa luar tidak punya reservasi)
+  var selesai = (seg.length > 0 || v.length > 0) && seg.every(function (r) { return r.status === 'selesai' || r.status === 'batal'; }) &&
+    v.every(function (x) { return x.status !== 'sewa'; });
+  return { seg: seg, tambah: t, bayar: b, rental: v, kamar: kamar, tambahan: tambahan, sewaMotor: sewa, tagihan: tagihan, dibayar: dibayar, sisa: tagihan - dibayar, selesai: selesai };
 }
 
 /** Grup yang sudah selesai dan lunas diberi tanggal arsip; kalau dibuka lagi atau ada sisa, tanggalnya dikosongkan. */
 function perbaruiArsip_(grup) {
   var res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar'), g = infoGrup_(grup, res, tambah, bayar);
-  var tanggal = g.selesai && g.sisa <= 0 ? (g.seg.filter(function (r) { return r.arsip; })[0] || {}).arsip || hariIni_() : '';
-  [['Hs_Reservasi', g.seg], ['Hs_Tambahan', g.tambah], ['Hs_Bayar', g.bayar]].forEach(function (x) {
+  var tanggal = g.selesai && g.sisa <= 0 ? (g.seg.concat(g.rental).filter(function (r) { return r.arsip; })[0] || {}).arsip || hariIni_() : '';
+  [['Hs_Reservasi', g.seg], ['Hs_Tambahan', g.tambah], ['Hs_Rental', g.rental], ['Hs_Bayar', g.bayar]].forEach(function (x) {
     x[1].forEach(function (r) { if (r.arsip !== tanggal) { r.arsip = tanggal; ubahBaris_(x[0], r); } });
   });
 }
@@ -111,7 +113,8 @@ function publikRes_(r) {
 function aksiHsPapan_(d, sesi) {
   sesiHs_(sesi);
   var hari = hariIni_(), res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar'), sisa = {};
-  res.forEach(function (r) { if (sisa[r.grup] === undefined) sisa[r.grup] = infoGrup_(r.grup, res, tambah, bayar).sisa; });
+  var rental = bacaTabel_('Hs_Rental');
+  res.forEach(function (r) { if (sisa[r.grup] === undefined) sisa[r.grup] = infoGrup_(r.grup, res, tambah, bayar, rental).sisa; });
   var akhir = geserHari_(hari, 45), awal = geserHari_(hari, -7);
   return {
     hariIni: hari, admin: adminRole_(sesi), sumber: aturHs_('sumber'), layanan: aturHs_('layanan'),
@@ -383,7 +386,11 @@ function aksiHsHapusItem_(d, sesi) {
   if (!tabel) throw tolak_('Jenis tidak valid.');
   var x = bacaTabel_(tabel).filter(function (r) { return r.id === String(d.id); })[0];
   if (!x) throw tolak_('Catatan tidak ditemukan.');
-  grupAda_(x.grup);
+  if (x.grup.charAt(0) === 'M') {
+    // Pembayaran rental penyewa luar
+    var v = bacaTabel_('Hs_Rental').filter(function (r) { return r.grup === x.grup; })[0];
+    if (!v || _lokasiHs.indexOf(v.lokasi) === -1) throw tolak_('Catatan ini ada di lokasi lain.', 'AKSES');
+  } else grupAda_(x.grup);
   if (tabel === 'Hs_Bayar' && x.tutup && x.tutup !== '-') throw tolak_('Pembayaran ini sudah ikut tutup kasir. Admin bisa membuka ulang tutup kasir terakhir.');
   if (!adminRole_(sesi) && (x.oleh !== sesi.u || x.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, x.oleh === sesi.u && x.tanggal === hariIni_());
@@ -406,6 +413,7 @@ function aksiHsDetail_(d, sesi) {
     tambahan: g.tambah.map(function (x) { return { id: x.id, tanggal: x.tanggal, jenis: x.jenis, nama: x.nama || x.jenis, satuan: x.satuan || '', keterangan: x.keterangan,
       jumlah: Number(x.jumlah), harga: Number(x.harga), total: Number(x.total), olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
     bayar: g.bayar.map(function (x) { return { id: x.id, tanggal: x.tanggal, jumlah: Number(x.jumlah), metode: x.metode, catatan: x.catatan, olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
+    rental: g.rental.map(function (v) { return publikRental_(v, [], hari); }), sewaMotor: g.sewaMotor,
     kamar: g.kamar, tambahanTotal: g.tambahan, tagihan: g.tagihan, dibayar: g.dibayar, sisa: g.sisa, selesai: g.selesai, lokasi: lokasi,
     bonToko: bon ? { nama: bon.nama, saldo: Number(bon.saldo), riwayat: barisCocok_('Toko_Transaksi', 'nama', function (v) { return v === bon.nama; }).map(function (t) {
       return { tanggal: t.tanggal, jenis: t.jenis, nominal: Number(t.nominal), metode: t.metode, catatan: t.catatan };
@@ -419,16 +427,17 @@ function geserBulan_(b, n) { var y = Number(b.slice(0, 4)), m = Number(b.slice(5
 
 /** Data satu bulan: database utama + arsip bulan itu dan bulan berikutnya (tamu yang selesai bulan depan ikut arsip bulan depan). */
 function dataHsBulan_(bulan) {
-  var o = { res: bacaTabel_('Hs_Reservasi'), tambah: bacaTabel_('Hs_Tambahan'), bayar: bacaTabel_('Hs_Bayar'), arsip: false };
+  var o = { res: bacaTabel_('Hs_Reservasi'), tambah: bacaTabel_('Hs_Tambahan'), bayar: bacaTabel_('Hs_Bayar'), rental: bacaTabel_('Hs_Rental'), arsip: false };
   bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan || r.bulan === geserBulan_(bulan, 1); }).forEach(function (idx) {
     var ss = bukaSS_(idx.fileId);
     if (idx.bulan === bulan) o.arsip = true;
     if (!ss.getSheetByName('Hs_Reservasi')) return;
     o.res = o.res.concat(bacaTabel_('Hs_Reservasi', ss)); o.tambah = o.tambah.concat(bacaTabel_('Hs_Tambahan', ss)); o.bayar = o.bayar.concat(bacaTabel_('Hs_Bayar', ss));
+    if (ss.getSheetByName('Hs_Rental')) o.rental = o.rental.concat(bacaTabel_('Hs_Rental', ss));
   });
   // Saat pengarsipan berjalan, baris sempat ada di database utama dan di arsip sekaligus
   var unik = function (a) { var ada = {}; return a.filter(function (r) { if (ada[r.id]) return false; ada[r.id] = true; return true; }); };
-  o.res = unik(o.res); o.tambah = unik(o.tambah); o.bayar = unik(o.bayar);
+  o.res = unik(o.res); o.tambah = unik(o.tambah); o.bayar = unik(o.bayar); o.rental = unik(o.rental);
   return o;
 }
 
@@ -453,6 +462,12 @@ function rekapHs_(bulan, data) {
     var k = 'layanan_' + (t.nama || t.jenis);
     a[k] = (a[k] || 0) + Number(t.total); a.layanan += Number(t.total);
   });
+  // Rental motor: dihitung pada bulan motornya kembali
+  a.rental = 0; a.rentalJumlah = 0; a.rentalHari = 0;
+  (data.rental || []).forEach(function (v) {
+    if (v.status !== 'selesai' || v.kembali.slice(0, 7) !== bulan) return;
+    a.rental += totalRental_(v); a.rentalJumlah++; a.rentalHari += hariSewa_(v.mulai, v.kembali);
+  });
   a.uang = a.uangTunai + a.uangTf;
   a.okupansi = a.kamarAktif ? Math.round(a.malam / (a.kamarAktif * hariBulan) * 1000) / 10 : 0;
   return a;
@@ -468,7 +483,7 @@ function aksiHsRiwayat_(d, sesi) {
   return {
     bulan: bulan, arsip: data.arsip, rekap: rekapHs_(bulan, data), sumber: aturHs_('sumber'),
     tamu: Object.keys(grup).map(function (g) {
-      var i = infoGrup_(g, data.res, data.tambah, data.bayar), seg = i.seg.slice().sort(function (a, b) { return a.checkin < b.checkin ? -1 : 1; });
+      var i = infoGrup_(g, data.res, data.tambah, data.bayar, data.rental), seg = i.seg.slice().sort(function (a, b) { return a.checkin < b.checkin ? -1 : 1; });
       var hidup = seg.filter(function (r) { return r.status !== 'batal'; });
       return { grup: g, tamu: seg[0].tamu, sumber: seg[0].sumber, kamar: hidup.map(function (r) { return r.kamarNama; }).join(' > ') || seg[0].kamarNama,
         checkin: (hidup[0] || seg[0]).checkin, checkout: (hidup[hidup.length - 1] || seg[0]).checkout, batal: !hidup.length,
@@ -480,7 +495,7 @@ function aksiHsRiwayat_(d, sesi) {
 
 // ---------- Pengaturan dan foto kamar (admin) ----------
 
-function aksiHsAtur_() { return { lokasi: HS_LOKASI, kamar: aturHs_('kamar').map(function (k) { k.lokasi = lokasiKamar_(k); return k; }), layanan: aturHs_('layanan'), satuan: HS_SATUAN, sumber: aturHs_('sumber') }; }
+function aksiHsAtur_() { return { motor: motorSemua_().map(function (m) { m.lokasi = lokasiMotor_(m); return m; }), lokasi: HS_LOKASI, kamar: aturHs_('kamar').map(function (k) { k.lokasi = lokasiKamar_(k); return k; }), layanan: aturHs_('layanan'), satuan: HS_SATUAN, sumber: aturHs_('sumber') }; }
 
 function aksiHsSimpanAtur_(d, sesi) {
   var ubah = [];
@@ -520,6 +535,7 @@ function aksiHsSimpanAtur_(d, sesi) {
     ubah.push('daftar layanan');
   }
   if (d.sumber) { setAtur_('homestay.sumber', cekDaftar_(d.sumber, 'sumber')); ubah.push('daftar sumber'); }
+  if (d.motor) setAtur_('homestay.motor', aturMotor_(d.motor, ubah));
   catat_(sesi, 'HS_PENGATURAN', ubah.join(', ').slice(0, 300) || 'tanpa perubahan');
   return {};
 }

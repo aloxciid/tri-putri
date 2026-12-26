@@ -44,7 +44,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.click('button:text-is("Tambah layanan")'); await pc.locator('.layanan-baris').last().getByLabel('Nama layanan').fill('Sewa motor 125cc');
   await pc.locator('.layanan-baris').last().getByLabel('Harga layanan').fill('100000'); await pc.click('button:text-is("Simpan layanan")');
   await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
-  await pc.waitForFunction(() => document.querySelectorAll('.layanan-baris').length === 5, null, { timeout: 5000 });
+  await pc.waitForFunction(() => document.querySelectorAll('.layanan-baris').length === 2, null, { timeout: 5000 });
   // foto kamar 101
   const gambar = Buffer.from(await pc.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 2400; c.height = 1800; const x = c.getContext('2d');
@@ -125,12 +125,40 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pd.getByLabel('Alasan pindah').fill('Tamu minta kamar lantai bawah'); await foto(hp, 'h16-pindah');
   await pd.locator('.pilih-kamar button').first().click(); await hp.waitForSelector('text=/Pindah ke kamar 10\\d/');
   await hp.locator('dialog .dialog-kepala button').first().click(); await siap(hp);
-  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, 'h10-menu');
+  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, 'h10-menu'); await hp.goBack(); await hp.waitForTimeout(300);
+
+  // ---------- Rental motor ----------
+  const admT = ok(api('masuk', { username: 'budi.admin', kunci: kunci('Pohon9Kelapa', 'budi.admin') })).token;
+  ok(api('hsSimpanAtur', { motor: [{ nama: 'Vario 125cc', plat: 'DR 2839 GX', harga: 200000, lokasi: 'toko' }, { nama: 'Scoopy 110cc', plat: 'DR 1111 AA', harga: 100000, lokasi: 'toko' }] }, admT));
+  await hp.locator('nav.bawah button:has-text("Motor")').click(); await siap(hp); await hp.waitForSelector('h1:text-is("Rental Motor")');
+  assert.strictEqual(await hp.locator('.papan-motor .kamar.kosong').count(), 2); await foto(hp, 'h20-rental-papan');
+  await hp.click('.papan-motor .kamar:has-text("Vario 125cc")'); const sw = hp.locator('dialog');
+  await sw.locator('.segmen label:has-text("Orang luar")').click();
+  await sw.getByLabel('Nama penyewa').fill('Marco Rossi'); await sw.getByLabel('Nomor HP / WA').fill('+39 333 1234'); await sw.getByLabel('Asal / negara').fill('Italy');
+  const rk = sw.getByLabel('Rencana kembali'); await rk.fill(geser(hari, 3)); await rk.dispatchEvent('change');
+  await sw.getByLabel('Harga per hari').fill('180000'); assert.ok(await sw.getByLabel('Alasan diskon / harga khusus').isVisible());
+  await sw.getByLabel('Alasan diskon / harga khusus').fill('sewa 3 hari'); await sw.getByLabel('Jaminan (boleh kosong)').fill('Paspor');
+  assert.match(await sw.locator('.kotak-hasil').innerText(), /3 hari × Rp180\.000\s*Rp540\.000/);
+  await sw.locator('.bayar-pesan .segmen label:has-text("Bayar sebagian")').click(); await sw.getByLabel('Jumlah yang sudah dibayar').fill('200000');
+  assert.match(await sw.locator('.kotak-hasil').innerText(), /Sisa yang harus ditagih\s*Rp340\.000/); await foto(hp, 'h21-rental-sewa');
+  await sw.locator('button:text-is("Simpan sewa")').click(); await sw.waitFor({ state: 'detached' }); await siap(hp);
+  const kartu = hp.locator('.papan-motor .kamar:has-text("Vario 125cc")'); assert.match(await kartu.innerText(), /Marco Rossi[\s\S]*Sisa Rp340\.000/);
+  await kartu.click(); const dt = hp.locator('dialog'); await dt.locator('.hasil-kas').first().waitFor(); await foto(hp, 'h22-rental-detail');
+  assert.match(await dt.innerText(), /DR 2839 GX/); assert.match(await dt.innerText(), /normal Rp200\.000/);
+  await dt.locator('button:text-is("Motor kembali")').click(); const kb = hp.locator('dialog').last();
+  await kb.getByLabel('Biaya lain (boleh kosong)').fill('50000'); await kb.getByLabel('Keterangan biaya lain').fill('spion pecah');
+  assert.match(await kb.innerText(), /Jangan lupa kembalikan jaminan: Paspor/);
+  await kb.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=/Motor sudah kembali/');
+  // dikembalikan di hari yang sama: 1 hari × 180.000 + 50.000 − DP 200.000 = 30.000
+  const dt2 = hp.locator('dialog'); await dt2.locator('text=Sudah kembali').first().waitFor(); assert.match(await dt2.innerText(), /SISA Rp30\.000/);
+  await hp.locator('dialog .dialog-kepala button').first().click(); await siap(hp);
+  assert.strictEqual(await hp.locator('.papan-motor .kamar.kosong').count(), 2);
+
 
   // ---------- Admin: kalender dan riwayat di laptop ----------
   await nav(pc, 'Kalender Kamar'); await pc.locator('table.kalender').waitFor(); await foto(pc, 'h11-kalender-pc');
   await nav(pc, 'Riwayat Homestay'); await pc.waitForSelector('.angka-grid'); await foto(pc, 'h12-riwayat');
-  assert.match(await pc.locator('.angka-kartu:has-text("Uang diterima")').innerText(), /Rp1\.000\.000/);
+  assert.match(await pc.locator('.angka-kartu:has-text("Uang diterima")').innerText(), /Rp1\.200\.000/); // termasuk DP rental motor Rp200.000
   await nav(pc, 'Papan Kamar'); await foto(pc, 'h13-papan-pc');
 
   // ---------- Admin memasukkan booking Traveloka yang sudah lunas: staff mendapat pemberitahuan ----------

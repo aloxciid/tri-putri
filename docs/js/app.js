@@ -157,7 +157,7 @@
   var PINTAS = {
     stafftoko: [['toko', 'Catatan', 'catatan'], ['tokoBon', 'Bon', 'orang'], ['homestay', 'Kamar', 'kasur']],
     staffgym: [['gym', 'Kasir', 'kasir'], ['gymMinuman', 'Minuman', 'gelas'], ['homestay', 'Kamar', 'kasur']],
-    staffhomestay: [['homestay', 'Kamar', 'kasur'], ['hsKalender', 'Kalender', 'kalender'], ['hsTamu', 'Tamu', 'orang']],
+    staffhomestay: [['homestay', 'Kamar', 'kasur'], ['rental', 'Motor', 'motor'], ['hsTamu', 'Tamu', 'orang']],
     admin: [['beranda', 'Beranda', 'beranda'], ['laporan', 'Laporan', 'grafik'], ['homestay', 'Kamar', 'kasur']]
   };
   function pintasan() {

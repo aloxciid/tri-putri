@@ -152,7 +152,8 @@
           if (r.status === 'pesan') tombol.push(h('button.utama', { type: 'button', onclick: function () {
             A.api('hsCheckin', { id: r.id }).then(function () { A.pesan('Check-in tercatat.'); muatUlang(); }, function (e) { A.pesan(e.message, true); }); } }, 'Check-in'));
           if (r.status === 'menginap') tombol.push(h('button.utama', { type: 'button', onclick: function () {
-            var pesan = (d.sisa > 0 ? 'Masih ada sisa tagihan ' + A.rp(d.sisa) + '. ' : '') + (d.bonToko && d.bonToko.saldo > 0 ? 'Bon toko ' + A.rp(d.bonToko.saldo) + ' belum dilunasi. ' : '') + (r.checkout > d.hariIni ? 'Tamu pulang lebih awal: malamnya dihitung sampai hari ini. ' : '') + 'Kamar ' + r.kamarNama + ' akan menjadi kosong.';
+            var pesan = (d.sisa > 0 ? 'Masih ada sisa tagihan ' + A.rp(d.sisa) + '. ' : '') + (d.bonToko && d.bonToko.saldo > 0 ? 'Bon toko ' + A.rp(d.bonToko.saldo) + ' belum dilunasi. ' : '') + (r.checkout > d.hariIni ? 'Tamu pulang lebih awal: malamnya dihitung sampai hari ini. ' : '') +
+              (d.rental.some(function (v) { return v.status === 'sewa'; }) ? 'Motor sewaan belum dikembalikan. ' : '') + 'Kamar ' + r.kamarNama + ' akan menjadi kosong.';
             A.yakin('Check-out ' + r.tamu + '?', pesan, 'Check-out').then(function (ya) {
               if (ya) A.api('hsCheckout', { id: r.id }).then(function () { A.pesan('Check-out tercatat.'); muatUlang(); }, function (e) { A.pesan(e.message, true); });
             }); } }, 'Check-out'));
@@ -183,7 +184,12 @@
           d.tambahan.length ? h('ul.daftar.catatan-daftar', d.tambahan.map(function (t) {
             return h('li.catatan', h('div', h('b', t.nama), t.keterangan && h('span', t.keterangan), h('span.redup', t.jumlah + ' ' + t.satuan + ' × ' + A.rp(t.harga) + ' · ' + tgl(t.tanggal) + ' · ' + t.olehNama)),
               h('div.kanan', h('b.nominal', A.rp(t.total)), t.bolehHapus && h('button', { type: 'button', onclick: function () { hapusItem('tambahan', t.id); } }, 'Hapus')));
-          })) : h('p.redup', 'Belum ada sewa kendaraan, laundry, atau biaya lain.'),
+          })) : h('p.redup', 'Belum ada laundry atau biaya lain.'),
+          d.rental.length > 0 && h('h3', 'Rental motor'),
+          d.rental.length > 0 && h('ul.daftar.catatan-daftar', d.rental.map(function (v) {
+            return h('li.catatan', h('div', h('b', v.motorNama + ' · ' + v.plat), h('span.redup', tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ', ' + v.hari + ' hari × ' + A.rp(v.harga) +
+              (v.status === 'sewa' ? ' · belum kembali' : v.status === 'batal' ? ' · batal' : ''))), h('div.kanan', h('b.nominal' + (v.status === 'batal' ? '.nol' : ''), A.rp(v.total))));
+          })),
           h('button', { type: 'button', onclick: function () { formTambahan(d, grup, muatUlang); } }, 'Tambah biaya'),
           h('h3', 'Pembayaran'),
           d.bayar.length ? h('ul.daftar.catatan-daftar', d.bayar.map(function (b) {
@@ -191,6 +197,7 @@
               h('div.kanan', h('b.nominal.plus', A.rp(b.jumlah)), b.bolehHapus && h('button', { type: 'button', onclick: function () { hapusItem('bayar', b.id); } }, 'Hapus')));
           })) : h('p.redup', 'Belum ada pembayaran.'),
           h('div.kotak-hasil', h('div.baris-hasil', h('span', 'Kamar'), h('b', A.rp(d.kamar))), h('div.baris-hasil', h('span', 'Tambahan'), h('b', A.rp(d.tambahanTotal))),
+            d.sewaMotor > 0 && h('div.baris-hasil', h('span', 'Rental motor'), h('b', A.rp(d.sewaMotor))),
             h('div.baris-hasil', h('span', 'Total tagihan'), h('b', A.rp(d.tagihan))), h('div.baris-hasil', h('span', 'Sudah dibayar'), h('b', A.rp(d.dibayar))),
             h('p.hasil-kas.' + (d.sisa > 0 ? 'kurang' : 'pas'), d.sisa > 0 ? 'SISA ' + A.rp(d.sisa) : d.sisa < 0 ? 'LEBIH BAYAR ' + A.rp(-d.sisa) : 'LUNAS')),
           d.bonToko && h('section.bon-tamu', h('h3', 'Bon toko'), h('div.baris-hasil', h('span', d.bonToko.nama), h('b' + (d.bonToko.saldo > 0 ? '.minus' : ''), d.bonToko.saldo > 0 ? 'Sisa ' + A.rp(d.bonToko.saldo) : 'Lunas')),
@@ -220,6 +227,10 @@
       baris.push(L.k + ' ' + r.kamarNama + ': ' + tgl(r.checkin) + ' – ' + tgl(r.checkout) + ', ' + r.malam + ' ' + L.n + ' × ' + A.rp(r.harga) + ' = ' + A.rp(r.malam * r.harga));
     });
     d.tambahan.forEach(function (t) { baris.push(L.x + ': ' + t.nama + (t.keterangan ? ' (' + t.keterangan + ')' : '') + ' ' + t.jumlah + ' ' + t.satuan + ' × ' + A.rp(t.harga) + ' = ' + A.rp(t.total)); });
+    d.rental.filter(function (v) { return v.status !== 'batal'; }).forEach(function (v) {
+      baris.push((en ? 'Motorbike ' : 'Rental motor ') + v.motorNama + ' (' + v.plat + '): ' + tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ', ' + v.hari + (en ? ' day(s)' : ' hari') + ' × ' + A.rp(v.harga) +
+        (v.biayaLain ? ' + ' + v.ketBiayaLain + ' ' + A.rp(v.biayaLain) : '') + ' = ' + A.rp(v.total));
+    });
     if (d.bonToko) {
       var belanja = d.bonToko.riwayat.filter(function (t) { return t.jenis === 'bon'; }).reduce(function (a, t) { return a + t.nominal; }, 0);
       baris.push((en ? 'Shop purchases' : 'Belanja toko') + ': ' + A.rp(belanja) + (d.bonToko.saldo > 0 ? (en ? ' (unpaid ' : ' (belum dibayar ') + A.rp(d.bonToko.saldo) + ')' : (en ? ' (paid)' : ' (lunas)')));
@@ -464,7 +475,7 @@
         A.ganti(wadah,
           h('div.angka-grid', angka('Uang diterima', x.uang, true), angka('Tunai', x.uangTunai, true), angka('Transfer / QRIS', x.uangTf, true),
             angka('Okupansi', x.okupansi + '%'), angka('Malam terjual', x.malam), angka('Tamu check-in', x.tamu),
-            angka('Layanan tambahan', x.layanan, true),
+            angka('Layanan tambahan', x.layanan, true), angka('Rental motor', x.rental, true), angka('Motor disewa (kali)', x.rentalJumlah), angka('Hari sewa motor', x.rentalHari),
             Object.keys(x).filter(function (k) { return k.indexOf('layanan_') === 0; }).map(function (k) { return angka(k.slice(8), x[k], true); }),
             r.sumber.filter(function (s) { return x['sumber_' + s]; }).map(function (s) { return angka('Dari ' + s, x['sumber_' + s]); })),
           (function () {
@@ -528,13 +539,27 @@
       var hargaMassal = A.uang({ 'aria-label': 'Harga kamar baru' }, 250000), barisL = [], wadahL = h('div.galon-atur');
       var buatLayanan = function (l) {
         l = l || { id: '', nama: '', satuan: 'hari', harga: '' };
-        var o = { id: l.id, nama: h('input', { required: true, maxlength: 40, value: l.nama, 'aria-label': 'Nama layanan', placeholder: 'Misalnya: Sewa motor 125cc' }),
+        var o = { id: l.id, nama: h('input', { required: true, maxlength: 40, value: l.nama, 'aria-label': 'Nama layanan', placeholder: 'Misalnya: Laundry, antar jemput' }),
           satuan: A.pilihan({ 'aria-label': 'Satuan' }, d.satuan.map(function (s) { return [s, 'per ' + s]; }), l.satuan), harga: A.uang({ 'aria-label': 'Harga layanan' }, l.harga) };
         o.el = h('div.galon-baris.layanan-baris', A.kolom('Nama layanan', o.nama), A.kolom('Satuan', o.satuan), A.kolom('Harga (0 = isi saat mencatat)', o.harga),
           h('button', { type: 'button', onclick: function () { barisL.splice(barisL.indexOf(o), 1); o.el.remove(); } }, 'Hapus'));
         barisL.push(o); wadahL.append(o.el);
       };
       d.layanan.forEach(buatLayanan);
+      // Rental motor: daftar unit, plat, harga per hari, lokasi
+      var barisM = [], wadahM = h('div.galon-atur');
+      var buatMotor = function (m) {
+        m = m || { id: '', nama: '', plat: '', harga: '', lokasi: lokasiMassal.value, aktif: true };
+        var o = { id: m.id, nama: h('input', { required: true, maxlength: 40, value: m.nama, 'aria-label': 'Nama motor', placeholder: 'Misalnya: Vario 125cc' }),
+          plat: h('input', { required: true, maxlength: 15, value: m.plat, 'aria-label': 'Plat nomor', placeholder: 'DR 2839 GX', autocapitalize: 'characters' }),
+          harga: A.uang({ required: true, 'aria-label': 'Harga per hari' }, m.harga), lokasi: A.pilihan({ 'aria-label': 'Lokasi motor' }, [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']], m.lokasi || 'toko'),
+          aktif: h('input', { type: 'checkbox' }) };
+        o.aktif.checked = m.aktif !== false;
+        o.el = h('div.galon-baris.motor-baris', A.kolom('Motor', o.nama), A.kolom('Plat', o.plat), A.kolom('Harga / hari', o.harga), A.kolom('Lokasi', o.lokasi),
+          h('div.kamar-tombol', h('label.centang', o.aktif, 'Aktif'), h('button', { type: 'button', onclick: function () { barisM.splice(barisM.indexOf(o), 1); o.el.remove(); } }, 'Hapus')));
+        barisM.push(o); wadahM.append(o.el);
+      };
+      (d.motor || []).forEach(buatMotor);
       var sumber = h('textarea', { rows: d.sumber.length + 1, required: true }, d.sumber.join('\n'));
       var simpan = function (data) { return A.api('hsSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
       return h('div',
@@ -549,8 +574,12 @@
             h('button', { type: 'button', onclick: function () { buatBaris(); } }, 'Tambah satu kamar')], 'Simpan kamar', function () {
             return simpan({ kamar: baris.map(function (o) { return { id: o.k.id, nama: o.nama.value, tipe: o.tipe.value, harga: o.harga.nilai(), aktif: o.aktif.checked, lokasi: o.lokasi.value }; }) });
           })),
+        h('section.kartu', h('h2', 'Rental motor'), h('p.redup', 'Daftar motor untuk menu Rental Motor. Harga per hari bisa didiskon staff saat menyewakan (dengan alasan). Motor yang sedang disewa tidak bisa dihapus, dinonaktifkan, atau dipindah lokasinya.'),
+          A.form([wadahM, h('button', { type: 'button', onclick: function () { buatMotor(); } }, 'Tambah motor')], 'Simpan daftar motor', function () {
+            return simpan({ motor: barisM.map(function (o) { return { id: o.id, nama: o.nama.value, plat: o.plat.value, harga: o.harga.nilai(), lokasi: o.lokasi.value, aktif: o.aktif.checked }; }) });
+          })),
         h('div.unit',
-          h('section.kartu', h('h2', 'Sewa dan layanan'), h('p.redup', 'Misalnya motor per cc, mobil, laundry, antar jemput. Harga bisa diubah staff saat mencatat.'),
+          h('section.kartu', h('h2', 'Layanan tambahan'), h('p.redup', 'Misalnya laundry, antar jemput, sewa mobil. Rental motor punya menu sendiri. Harga bisa diubah staff saat mencatat.'),
             A.form([wadahL, h('button', { type: 'button', onclick: function () { buatLayanan(); } }, 'Tambah layanan')], 'Simpan layanan', function () {
               return simpan({ layanan: barisL.map(function (o) { return { id: o.id, nama: o.nama.value, satuan: o.satuan.value, harga: o.harga.nilai() }; }) });
             })),
