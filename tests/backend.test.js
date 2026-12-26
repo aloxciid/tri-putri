@@ -21,7 +21,7 @@ cek('TOTP cocok dengan contoh resmi RFC 6238', () => {
 });
 cek('setup aman diulang; tidak ada password bawaan', () => {
   ctx.setup();
-  assert.strictEqual(tabel('Users').length, 1); assert.strictEqual(gas.triggers.length, 3);
+  assert.strictEqual(tabel('Users').length, 1); assert.strictEqual(gas.triggers.length, 4); // arsip, backup, email laporan, pengingat tutup kasir
   assert.strictEqual(tabel('Users')[0].hash, '');
   tolak(api('masuk', { username: bos.user, kunci: K }));
 });

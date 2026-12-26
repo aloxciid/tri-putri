@@ -63,7 +63,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.locator('section.pengunjung').scrollIntoViewIfNeeded(); assert.strictEqual(await pc.locator('section.pengunjung figure.grafik').count(), 3); await foto(pc, 'l11-pengunjung-pc');
   assert.ok(await pc.locator('h2.subjudul:text-is("Rekap Maret 2027")').isVisible());
   // Kartu statistik membuka halamannya
-  assert.strictEqual(await pc.locator('button.stat-kartu').count(), 10);
+  // 10 kartu statistik, ditambah kartu pengingat tutup kasir kalau ada kasir yang belum ditutup
+  assert.strictEqual(await pc.locator('button.stat-kartu').count() - await pc.locator('section.pengingat-tutup button.stat-kartu').count(), 10);
   await pc.locator('button.stat-kartu:has-text("Biaya")').click(); await pc.waitForSelector('h1:text-is("Biaya Operasional")'); await siap(pc);
   await pc.goBack(); await pc.waitForSelector('.beranda-lalu'); await pc.click('.beranda-lalu'); await pc.waitForSelector('h1:text-is("Laporan Gabungan")'); await siap(pc);
   // Catat biaya lewat layar

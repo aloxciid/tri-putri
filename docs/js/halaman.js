@@ -50,7 +50,14 @@
       var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
       var tglPendek = function (x) { return Number(x.slice(8, 10)) + ' ' + BLN[Number(x.slice(5, 7)) - 1]; };
       var tutupTeks = t.terakhir ? 'tutup terakhir ' + tglPendek(t.terakhir) : 'belum pernah tutup kasir';
+      // Pengingat: kasir yang belum ditutup (hari ini belum dihitung)
+      var tt = H.tutup || {}, telat = [['toko', 'Kasir toko', 'tokoTutup', 'toko'], ['gym', 'Kasir gym', 'gymTutup', 'gym']].filter(function (x) { return tt[x[0]] && tt[x[0]].telat > 0; });
       return h('div', sapa,
+        telat.length > 0 && h('section.pengingat-tutup', h('h2.subjudul', 'Perlu tutup kasir'),
+          h('div.stat-grid', telat.map(function (x) {
+            var s = tt[x[0]];
+            return kartuStat('.' + x[3] + '.awas', x[1] + ' belum ditutup', s.telat + ' hari', (s.terakhir ? 'terakhir ' + tglPendek(s.terakhir) : 'belum pernah') + ' · ditutup satu per satu', x[2], 'kasir');
+          }))),
         h('h2.subjudul', 'Hari ini'),
         h('div.stat-grid.tiga',
           kartuStat('.toko', 'Kasir toko', A.rp(t.kas), 'di luar iPos · ' + tutupTeks, 'toko', 'toko'),

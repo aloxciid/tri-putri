@@ -278,9 +278,12 @@
   P.gymTutup = { nama: 'Tutup Kasir Gym', label: 'Tutup kasir', grup: GRUP, urut: 22, role: ADMIN, isi: function () {
     return A.api('gymKasir').then(function (d) {
       var jamKini = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', hour12: false }));
-      var kemarin = geser(d.hariIni, -1), min = d.terakhir ? geser(d.terakhir, 1) : '';
+      var kemarin = geser(d.hariIni, -1), min = d.terakhir ? geser(d.terakhir, 1) : '', infoSusulan = h('div');
       if (min && min > d.hariIni) return h('div.sempit', h('p.sapaan', 'Hari ini sudah tutup kasir gym'), h('p', 'Tutup kasir terakhir: ' + A.tglPanjang(d.terakhir) + '. Catatan baru masuk ke tutup kasir berikutnya.'));
-      var tanggal = h('input', { type: 'date', required: true, max: d.hariIni, min: min || undefined, value: jamKini < 6 && (!min || kemarin >= min) ? kemarin : d.hariIni });
+      var bawaan = jamKini < 6 && (!min || kemarin >= min) ? kemarin : d.hariIni;
+      if (min && min < bawaan) bawaan = min; // hari yang terlewat ditutup satu per satu
+      if (!min && d.tertua && d.tertua < bawaan) bawaan = d.tertua;
+      var tanggal = h('input', { type: 'date', required: true, max: d.hariIni, min: min || undefined, value: bawaan });
       var fisik = A.uang({ required: true }), setor = A.uang({}, '0'), catatan = h('textarea', { maxlength: 300, rows: 3 }), labelCatatan = A.kolom('Catatan (boleh kosong)', catatan);
       var seharusnya = d.uangKemarin + d.masuk - d.keluar, hasil = h('div.kotak-hasil', { 'aria-live': 'polite' });
       var baris = function (k, n) { return h('tr', h('td', k), h('td.angka', A.rp(n))); };
@@ -293,9 +296,26 @@
         labelCatatan.firstChild.textContent = catatan.required ? 'Penjelasan selisih (wajib)' : 'Catatan (boleh kosong)';
       }
       [fisik, setor].forEach(function (i) { i.addEventListener('input', hitung); });
-      hitung();
+      var rincianWadah = h('div');
+      var gambarRincian = function () {
+        A.ganti(rincianWadah, h('table', h('caption', 'Masuk laci (tunai)'), h('tbody', baris('Uang kemarin', d.uangKemarin), Object.keys(d.rincian.masuk).map(function (k) { return baris(k, d.rincian.masuk[k]); }))),
+          h('table', h('caption', 'Keluar dari laci'), h('tbody', Object.keys(d.rincian.keluar).length ? Object.keys(d.rincian.keluar).map(function (k) { return baris(k, d.rincian.keluar[k]); }) : h('tr', h('td.redup', 'Tidak ada')))));
+      };
+      var muatTanggal = function () {
+        var t = tanggal.value;
+        if (!t) return;
+        A.api('gymKasir', t < d.hariIni ? { sampai: t } : {}).then(function (x) {
+          if (tanggal.value !== t) return;
+          d = x; seharusnya = d.uangKemarin + d.masuk - d.keluar; hitung(); gambarRincian();
+          A.ganti(infoSusulan, t < d.hariIni && h('p.catatan-susulan', 'Tutup susulan ' + A.tglPanjang(t) + ': hanya catatan hari itu (termasuk sebelum jam 06.00 besoknya). ' +
+            (d.sesudahnya ? d.sesudahnya + ' catatan sesudahnya tetap terbuka. ' : '') + 'Isi uang fisik untuk tanggal itu.'));
+        }, function (e) { A.pesan(e.message, true); });
+      };
+      tanggal.addEventListener('change', muatTanggal);
+      hitung(); gambarRincian();
+      if (bawaan < d.hariIni) muatTanggal();
       return h('div.tutup',
-        h('section.kartu', h('h2', 'Hitung laci gym'), A.form([A.kolom('Tanggal', tanggal), A.kolom('Uang fisik di laci (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor), hasil, labelCatatan], 'Tutup kasir gym', function () {
+        h('section.kartu', h('h2', 'Hitung laci gym'), A.form([A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam (sampai jam 06.00) masuk ke tanggal sebelumnya.'), infoSusulan, A.kolom('Uang fisik di laci (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor), hasil, labelCatatan], 'Tutup kasir gym', function () {
           if (setor.nilai() > fisik.nilai()) throw new Error('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
           var s = fisik.nilai() - seharusnya;
           return A.yakin('Tutup kasir gym ' + A.tglPanjang(tanggal.value) + '?', (s === 0 ? 'Hasilnya PAS. ' : 'Hasilnya ' + (s < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(s)) + '. ') +
@@ -312,9 +332,7 @@
             }, function (e) { if (e.kode === 'BERUBAH') { A.pesan(e.message, true); A.buka(A.kini); } throw e; });
           });
         })),
-        h('section.kartu', h('h2', 'Rincian sejak tutup kasir terakhir'), h('div.rincian',
-          h('table', h('caption', 'Masuk laci (tunai)'), h('tbody', baris('Uang kemarin', d.uangKemarin), Object.keys(d.rincian.masuk).map(function (k) { return baris(k, d.rincian.masuk[k]); }))),
-          h('table', h('caption', 'Keluar dari laci'), h('tbody', Object.keys(d.rincian.keluar).length ? Object.keys(d.rincian.keluar).map(function (k) { return baris(k, d.rincian.keluar[k]); }) : h('tr', h('td.redup', 'Tidak ada'))))),
+        h('section.kartu', h('h2', 'Rincian untuk tanggal ini'), h('div.rincian', rincianWadah),
           h('p.redup', 'Transfer dan QRIS tidak dihitung karena uangnya langsung masuk rekening. Tamu yang belum bayar baru dihitung saat dilunasi tunai.')));
     });
   } };

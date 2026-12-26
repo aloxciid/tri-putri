@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.6.1',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.7.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -157,6 +157,23 @@ function dbUtama_() {
 function tz_() { return Session.getScriptTimeZone() || 'Asia/Makassar'; }
 function sekarangIso_() { return Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'HH:mm:ss"); }
 function bulanIni_() { return sekarangIso_().slice(0, 7); }
+
+/**
+ * Hari usaha sebuah catatan: tanggal waktu dibuat, tapi yang dibuat sebelum jam 06.00 masuk hari sebelumnya
+ * (shift malam lewat tengah malam). Dipakai tutup kasir susulan supaya tiap hari ditutup terpisah.
+ */
+var JAM_GANTI_HARI = 6;
+function hariUsaha_(iso) {
+  iso = String(iso || '');
+  if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return '';
+  var tgl = iso.slice(0, 10), jam = Number(iso.slice(11, 13)) || 0;
+  return jam < JAM_GANTI_HARI ? geserHari_(tgl, -1) : tgl;
+}
+/** Catatan yang ikut tutup kasir tanggal ini: hari usahanya sampai tanggal itu (tanpa tanggal: semua). */
+function sampaiTanggal_(rows, sampai, fn) {
+  if (!sampai) return rows;
+  return rows.filter(function (x) { var t = (fn || function (y) { return hariUsaha_(y.dibuat); })(x); return !t || t <= sampai; });
+}
 
 /**
  * Cegah "formula injection": teks yang diawali = + - @ diberi tanda petik,
@@ -1222,9 +1239,9 @@ function aksiCekKeamanan_() {
     var n = users.filter(function (u) { return u.role === 'superadmin'; }).length;
     return n > 2 ? 'Ada ' + n + ' superadmin. Sebaiknya paling banyak 2.' : '';
   });
-  cek('Arsip, backup, dan email laporan otomatis terpasang', function () {
+  cek('Arsip, backup, email laporan, dan pengingat tutup kasir otomatis terpasang', function () {
     var ada = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-    return ['arsipOtomatis', 'backupMingguan', 'laporanBulanan'].some(function (f) { return ada.indexOf(f) === -1; }) ? 'Jalankan setup sekali lagi.' : '';
+    return ['arsipOtomatis', 'backupMingguan', 'laporanBulanan', 'pengingatTutupKasir'].some(function (f) { return ada.indexOf(f) === -1; }) ? 'Jalankan setup sekali lagi.' : '';
   });
   return { hasil: hasil };
 }
@@ -1387,9 +1404,9 @@ function efekKas_(t) {
 
 /** Rincian untuk layar tutup kasir. Yang tidak memengaruhi kas masuk ke "info". */
 /** Uang tunai homestay lokasi toko dan pengeluaran kas yang belum ikut tutup kasir (satu laci dengan toko). */
-function ekstraLaci_(lokasi) {
-  var tamu = barisCocok_('Hs_Bayar', 'tutup', function (v) { return v === ''; }).filter(function (b) { return b.metode === 'tunai' && (b.lokasi || 'toko') === lokasi; });
-  var kas = barisCocok_('Kas', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.lokasi === lokasi; });
+function ekstraLaci_(lokasi, sampai) {
+  var tamu = sampaiTanggal_(barisCocok_('Hs_Bayar', 'tutup', function (v) { return v === ''; }).filter(function (b) { return b.metode === 'tunai' && (b.lokasi || 'toko') === lokasi; }), sampai);
+  var kas = sampaiTanggal_(barisCocok_('Kas', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.lokasi === lokasi; }), sampai);
   var jml = function (a, k) { return a.reduce(function (s, x) { return s + Number(x[k]); }, 0); };
   return { tamu: tamu, kas: kas, masuk: jml(tamu, 'jumlah'), keluar: jml(kas, 'jumlah') };
 }
@@ -1442,7 +1459,9 @@ function publikTransaksi_(t, sesi) {
 
 function aksiTokoHariIni_(d, sesi) {
   sesiToko_(sesi);
-  var rows = transaksiTerbuka_(), akhir = terakhirToko_(), ekstra = ekstraLaci_('toko'), hari = hariIni_();
+  // d.sampai: pratinjau tutup susulan (hanya catatan sampai hari usaha itu)
+  var sampai = d.sampai ? cekTanggal_(d.sampai, 'Tanggal') : '', semua = transaksiTerbuka_(), rows = sampaiTanggal_(semua, sampai);
+  var akhir = terakhirToko_(), ekstra = ekstraLaci_('toko', sampai), hari = hariIni_();
   var kamarToko = {};
   aturHs_('kamar').forEach(function (k) { if (lokasiKamar_(k) === 'toko') kamarToko[k.id] = k.nama; });
   return {
@@ -1451,7 +1470,9 @@ function aksiTokoHariIni_(d, sesi) {
     barangGym: daftarMinumanGym_(),
     tamuHomestay: bacaTabel_('Hs_Reservasi').filter(function (r) { return kamarToko[r.kamar] && (r.status === 'menginap' || (r.status === 'pesan' && r.checkin <= hari)); })
       .map(function (r) { return { grup: r.grup, tamu: r.tamu, kamar: kamarToko[r.kamar] }; }),
-    ringkasan: ringkasToko_(rows, ekstra), uangKemarin: akhir.sisa, terakhir: akhir.tanggal, hariIni: hariIni_(),
+    ringkasan: ringkasToko_(rows, ekstra), uangKemarin: akhir.sisa, terakhir: akhir.tanggal, hariIni: hariIni_(), sampai: sampai,
+    tertua: semua.map(function (t) { return hariUsaha_(t.dibuat); }).filter(Boolean).sort()[0] || '', // hari usaha catatan terbuka paling lama
+    sesudahnya: semua.length - rows.length + (sampai ? ekstraLaci_('toko').tamu.length + ekstraLaci_('toko').kas.length - ekstra.tamu.length - ekstra.kas.length : 0),
     bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'),
     pelanggan: bacaTabel_('Toko_Pelanggan').map(function (p) { return { id: p.id, nama: p.nama, saldo: Number(p.saldo) }; })
       .sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }),
@@ -1668,7 +1689,8 @@ function aksiTokoTutup_(d, sesi) {
   var penjualan = cekUang_(d.penjualan, 'Penjualan iPos', true), laba = cekUang_(d.laba, 'Laba iPos', true);
   var fisik = cekUang_(d.fisik, 'Uang fisik', true), setor = cekUang_(d.setor, 'Setor ke bos', true);
   if (setor > fisik) throw tolak_('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
-  var rows = transaksiTerbuka_(), ekstra = ekstraLaci_('toko'), h = hitungTutup_(rows, Number(akhir.sisa) || 0, penjualan, ekstra), selisih = fisik - h.seharusnya;
+  // Tutup susulan: hanya catatan sampai hari usaha tanggal ini; yang sesudahnya tetap terbuka untuk tutup kasir berikutnya
+  var rows = sampaiTanggal_(transaksiTerbuka_(), tanggal), ekstra = ekstraLaci_('toko', tanggal), h = hitungTutup_(rows, Number(akhir.sisa) || 0, penjualan, ekstra), selisih = fisik - h.seharusnya;
   if (Number(d.seharusnya) !== h.seharusnya) throw tolak_('Ada catatan yang berubah sejak layar ini dibuka. Periksa lagi angkanya.', 'BERUBAH');
   var catatan = cekTeks_(d.catatan, 'Catatan', 300, selisih !== 0);
   var tutup = {
@@ -3176,10 +3198,12 @@ SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'kas', rekapKas_(dataK
 
 function terakhirGym_() { return ambilAtur_('gym.terakhir', { tanggal: '', sisa: 0, id: '' }); }
 
-function ekstraGym_() {
-  var e = ekstraLaci_('gym');
-  e.kunjungan = barisCocok_('Gym_Kunjungan', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.status === 'lunas' && k.metode === 'tunai'; });
-  e.jual = barisCocok_('Gym_Penjualan', 'tutup', function (v) { return v === ''; }).filter(function (j) { return j.metode === 'tunai'; });
+function ekstraGym_(sampai) {
+  var e = ekstraLaci_('gym', sampai);
+  // Dilunasi belakangan: uangnya masuk pada hari pelunasan
+  e.kunjungan = sampaiTanggal_(barisCocok_('Gym_Kunjungan', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.status === 'lunas' && k.metode === 'tunai'; }), sampai,
+    function (k) { return k.dibayar && k.dibayar > k.tanggal ? k.dibayar : hariUsaha_(k.dibuat); });
+  e.jual = sampaiTanggal_(barisCocok_('Gym_Penjualan', 'tutup', function (v) { return v === ''; }).filter(function (j) { return j.metode === 'tunai'; }), sampai);
   var jml = function (a, k) { return a.reduce(function (s, x) { return s + Number(x[k]); }, 0); };
   e.paket = jml(e.kunjungan, 'harga'); e.minuman = jml(e.jual, 'total');
   e.rincian = { masuk: {}, keluar: {} };
@@ -3193,8 +3217,11 @@ function ekstraGym_() {
 
 function aksiGymKasir_(d, sesi) {
   sesiGym_(sesi);
-  var e = ekstraGym_(), akhir = terakhirGym_();
+  var sampai = d.sampai ? cekTanggal_(d.sampai, 'Tanggal') : '', e = ekstraGym_(sampai), akhir = terakhirGym_();
+  var semua = sampai ? ekstraGym_('') : e, hitungBaris = function (x) { return x.kunjungan.length + x.jual.length + x.tamu.length + x.kas.length; };
   return { hariIni: hariIni_(), uangKemarin: Number(akhir.sisa) || 0, terakhir: akhir.tanggal, rincian: e.rincian, masuk: e.totalMasuk, keluar: e.keluar,
+    sampai: sampai, sesudahnya: hitungBaris(semua) - hitungBaris(e),
+    tertua: semua.kunjungan.concat(semua.jual).map(function (x) { return hariUsaha_(x.dibuat); }).filter(Boolean).sort()[0] || '',
     kas: e.kas.map(function (k) { return publikKas_(k, sesi); }), kategoriKas: KAS_KATEGORI, barangGym: daftarMinumanGym_() };
 }
 
@@ -3205,7 +3232,7 @@ function aksiGymTutup_(d, sesi) {
   if (akhir.tanggal && tanggal <= akhir.tanggal) throw tolak_('Tanggal ' + tanggal + ' sudah ditutup. Tutup kasir terakhir: ' + akhir.tanggal + '.');
   var fisik = cekUang_(d.fisik, 'Uang fisik', true), setor = cekUang_(d.setor, 'Setor ke bos', true);
   if (setor > fisik) throw tolak_('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
-  var e = ekstraGym_(), kemarin = Number(akhir.sisa) || 0, seharusnya = kemarin + e.totalMasuk - e.keluar, selisih = fisik - seharusnya;
+  var e = ekstraGym_(tanggal), kemarin = Number(akhir.sisa) || 0, seharusnya = kemarin + e.totalMasuk - e.keluar, selisih = fisik - seharusnya;
   if (Number(d.seharusnya) !== seharusnya) throw tolak_('Ada catatan yang berubah sejak layar ini dibuka. Periksa lagi angkanya.', 'BERUBAH');
   var k = { id: 'G' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: tanggal, uangKemarin: String(kemarin), masuk: String(e.totalMasuk), keluar: String(e.keluar),
     seharusnya: String(seharusnya), fisik: String(fisik), selisih: String(selisih), setor: String(setor), sisa: String(fisik - setor),
@@ -3216,6 +3243,35 @@ function aksiGymTutup_(d, sesi) {
   setAtur_('gym.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: k.id });
   catat_(sesi, 'GYM_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
   return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: seharusnya, fisik: fisik, setor: setor, masuk: e.totalMasuk, waBos: ambilAtur_('toko.waBos', '') };
+}
+
+// ---------- Pengingat tutup kasir ----------
+
+/** Keadaan tutup kasir: tanggal terakhir, dan berapa hari yang sudah lewat tapi belum ditutup (hari ini belum dihitung). */
+function keadaanTutup_() {
+  var kemarin = geserHari_(hariIni_(), -1);
+  var hitung = function (terakhir, adaTerbuka, tertua) {
+    if (terakhir) return { terakhir: terakhir, telat: terakhir < kemarin ? malam_(terakhir, kemarin) : 0 };
+    // Belum pernah tutup kasir: baru dihitung telat kalau sudah ada catatan dari hari yang sudah lewat
+    return { terakhir: '', telat: adaTerbuka && tertua && tertua <= kemarin ? malam_(tertua, kemarin) + 1 : 0 };
+  };
+  var toko = transaksiTerbuka_(), tTua = toko.map(function (t) { return hariUsaha_(t.dibuat); }).sort()[0];
+  var g = ekstraGym_(''), gTua = g.kunjungan.concat(g.jual).map(function (x) { return hariUsaha_(x.dibuat); }).sort()[0];
+  return { toko: hitung(terakhirToko_().tanggal, toko.length > 0, tTua), gym: hitung(terakhirGym_().tanggal, g.kunjungan.length + g.jual.length > 0, gTua) };
+}
+
+/** Pemicu harian jam 07.00 WITA: beri tahu admin kalau kasir kemarin belum ditutup. */
+function pengingatTutupKasir() {
+  denganKunci_(function () {
+    var k = keadaanTutup_(), hari = hariIni_(), sistem = { u: 'SISTEM', n: 'Pengingat otomatis' };
+    var sudah = bacaEkor_('Notif', function (x) { return x.waktu.slice(0, 10) < hari; }).filter(function (x) { return x.lokasi === 'admin'; }).map(function (x) { return x.judul; });
+    [['toko', 'Kasir toko'], ['gym', 'Kasir gym']].forEach(function (x) {
+      var s = k[x[0]], judul = x[1] + ' belum ditutup';
+      if (!s.telat || sudah.indexOf(judul) !== -1) return;
+      kirimNotif_('admin', judul, (s.terakhir ? 'Tutup kasir terakhir ' + tglPendek_(s.terakhir) + '. ' : 'Belum pernah tutup kasir. ') + s.telat + ' hari belum ditutup, termasuk kemarin (' +
+        tglPendek_(geserHari_(hari, -1)) + '). Buka menu Tutup Kasir: tanggal yang terlewat bisa ditutup satu per satu.', '', sistem);
+    });
+  });
 }
 
 function aksiGymRiwayatTutup_(d) {
@@ -3259,6 +3315,7 @@ function aksiNotif_(d, sesi) {
   var lokasi = lokasiSesi_(sesi), batas = new Date(Date.now() - 14 * 864e5).toISOString();
   if (adminRole_(sesi) || peranSesi_(sesi).some(function (p) { return PERAN_STAFF.indexOf(p) !== -1; })) {
     var rows = bacaEkor_('Notif', function (x) { return x.waktu < batas; }, null, 200);
+    if (adminRole_(sesi)) lokasi = lokasi.concat(['admin']); // pemberitahuan khusus admin (misalnya pengingat tutup kasir)
     return { notif: rows.filter(function (x) { return lokasi.indexOf(x.lokasi) !== -1 && x.oleh !== sesi.u; }).reverse().slice(0, 50).map(function (x) {
       return { id: x.id, waktu: x.waktu, lokasi: x.lokasi, judul: x.judul, isi: x.isi, grup: x.grup, olehNama: x.olehNama };
     }) };
@@ -3398,7 +3455,7 @@ function laporanHariIni_() {
     if ((r.status === 'menginap' || r.status === 'selesai') && !grup[r.grup]) { grup[r.grup] = true; var s = infoGrup_(r.grup, res, tambah, bayar, rental).sisa; if (s > 0) sisa += s; }
   });
   return {
-    tanggal: hari,
+    tanggal: hari, tutup: keadaanTutup_(),
     toko: { terakhir: akhir.tanggal, catatan: buka.length, kas: (Number(akhir.sisa) || 0) + buka.reduce(function (a, t) { return a + efekKas_(t); }, 0) },
     gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum'; }).reduce(function (a, x) { return a + Number(x.harga); }, 0) },
     homestay: { terisi: Object.keys(terisi).length, kamar: kamar.length, sisa: sisa,
@@ -3599,11 +3656,12 @@ function setup() {
     ss.getSheets().forEach(function (sh) { if (!SKEMA[sh.getName()] && sh.getLastRow() === 0) ss.deleteSheet(sh); });
 
     ScriptApp.getProjectTriggers().forEach(function (t) {
-      if (['arsipOtomatis', 'backupMingguan', 'laporanBulanan'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
+      if (['arsipOtomatis', 'backupMingguan', 'laporanBulanan', 'pengingatTutupKasir'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
     });
     ScriptApp.newTrigger('arsipOtomatis').timeBased().onMonthDay(APP.TANGGAL_ARSIP).atHour(2).create();
     ScriptApp.newTrigger('backupMingguan').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
     ScriptApp.newTrigger('laporanBulanan').timeBased().onMonthDay(1).atHour(8).create();
+    ScriptApp.newTrigger('pengingatTutupKasir').timeBased().everyDays(1).atHour(7).create();
 
     // Sekali saja (v2.6): Staff Gym tidak lagi otomatis memegang homestay gym. Supaya kerja hari ini tidak berubah,
     // akun Staff Gym yang sudah ada diberi akses tambahan Staff Homestay lokasi gym. Superadmin bisa mencabutnya nanti.

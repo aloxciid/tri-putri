@@ -195,6 +195,14 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await nav(pc, 'Pengaturan Toko'); await siap(pc); await foto(pc, 't14-pengaturan');
   await nav(pc, 'Tutup Kasir'); await siap(pc); await pc.getByLabel('Total penjualan di iPos').fill('12500000'); await foto(pc, 't15-tutup-pc');
 
+  // ---------- Lupa tutup kasir: jam dimajukan 2 hari ----------
+  m.gas.setSekarang(new Date(Date.now() + 2 * 86400000).toISOString());
+  const stafT = ok(api('masuk', { username: 'ani.toko', kunci: kunci('Kerang8Pantai', 'ani.toko') })).token;
+  ok(api('tokoSimpan', { jenis: 'transfer', nominal: 100000, bank: 'BRI', admin: 0, gratis: 'bos' }, stafT));
+  await pc.reload(); await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('section.pengingat-tutup');
+  assert.match(await pc.locator('section.pengingat-tutup').innerText(), /Kasir toko belum ditutup\s*2 hari\s*belum pernah/); await foto(pc, 't23-pengingat-tutup');
+  await pc.locator('section.pengingat-tutup button.stat-kartu').first().click(); await pc.waitForSelector('h1:text-is("Tutup Kasir Toko")');
+  await pc.waitForSelector('.catatan-susulan'); assert.match(await pc.locator('.catatan-susulan').innerText(), /Tutup susulan/); await foto(pc, 't24-tutup-susulan');
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e toko lulus');
 })().catch((e) => { console.error(e); process.exit(1); });

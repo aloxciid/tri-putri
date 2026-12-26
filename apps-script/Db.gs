@@ -41,6 +41,23 @@ function sekarangIso_() { return Utilities.formatDate(new Date(), tz_(), "yyyy-M
 function bulanIni_() { return sekarangIso_().slice(0, 7); }
 
 /**
+ * Hari usaha sebuah catatan: tanggal waktu dibuat, tapi yang dibuat sebelum jam 06.00 masuk hari sebelumnya
+ * (shift malam lewat tengah malam). Dipakai tutup kasir susulan supaya tiap hari ditutup terpisah.
+ */
+var JAM_GANTI_HARI = 6;
+function hariUsaha_(iso) {
+  iso = String(iso || '');
+  if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return '';
+  var tgl = iso.slice(0, 10), jam = Number(iso.slice(11, 13)) || 0;
+  return jam < JAM_GANTI_HARI ? geserHari_(tgl, -1) : tgl;
+}
+/** Catatan yang ikut tutup kasir tanggal ini: hari usahanya sampai tanggal itu (tanpa tanggal: semua). */
+function sampaiTanggal_(rows, sampai, fn) {
+  if (!sampai) return rows;
+  return rows.filter(function (x) { var t = (fn || function (y) { return hariUsaha_(y.dibuat); })(x); return !t || t <= sampai; });
+}
+
+/**
  * Cegah "formula injection": teks yang diawali = + - @ diberi tanda petik,
  * sehingga Sheets menyimpannya sebagai teks biasa dan tidak menjalankannya.
  */

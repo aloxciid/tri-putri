@@ -100,10 +100,12 @@ SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'kas', rekapKas_(dataK
 
 function terakhirGym_() { return ambilAtur_('gym.terakhir', { tanggal: '', sisa: 0, id: '' }); }
 
-function ekstraGym_() {
-  var e = ekstraLaci_('gym');
-  e.kunjungan = barisCocok_('Gym_Kunjungan', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.status === 'lunas' && k.metode === 'tunai'; });
-  e.jual = barisCocok_('Gym_Penjualan', 'tutup', function (v) { return v === ''; }).filter(function (j) { return j.metode === 'tunai'; });
+function ekstraGym_(sampai) {
+  var e = ekstraLaci_('gym', sampai);
+  // Dilunasi belakangan: uangnya masuk pada hari pelunasan
+  e.kunjungan = sampaiTanggal_(barisCocok_('Gym_Kunjungan', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.status === 'lunas' && k.metode === 'tunai'; }), sampai,
+    function (k) { return k.dibayar && k.dibayar > k.tanggal ? k.dibayar : hariUsaha_(k.dibuat); });
+  e.jual = sampaiTanggal_(barisCocok_('Gym_Penjualan', 'tutup', function (v) { return v === ''; }).filter(function (j) { return j.metode === 'tunai'; }), sampai);
   var jml = function (a, k) { return a.reduce(function (s, x) { return s + Number(x[k]); }, 0); };
   e.paket = jml(e.kunjungan, 'harga'); e.minuman = jml(e.jual, 'total');
   e.rincian = { masuk: {}, keluar: {} };
@@ -117,8 +119,11 @@ function ekstraGym_() {
 
 function aksiGymKasir_(d, sesi) {
   sesiGym_(sesi);
-  var e = ekstraGym_(), akhir = terakhirGym_();
+  var sampai = d.sampai ? cekTanggal_(d.sampai, 'Tanggal') : '', e = ekstraGym_(sampai), akhir = terakhirGym_();
+  var semua = sampai ? ekstraGym_('') : e, hitungBaris = function (x) { return x.kunjungan.length + x.jual.length + x.tamu.length + x.kas.length; };
   return { hariIni: hariIni_(), uangKemarin: Number(akhir.sisa) || 0, terakhir: akhir.tanggal, rincian: e.rincian, masuk: e.totalMasuk, keluar: e.keluar,
+    sampai: sampai, sesudahnya: hitungBaris(semua) - hitungBaris(e),
+    tertua: semua.kunjungan.concat(semua.jual).map(function (x) { return hariUsaha_(x.dibuat); }).filter(Boolean).sort()[0] || '',
     kas: e.kas.map(function (k) { return publikKas_(k, sesi); }), kategoriKas: KAS_KATEGORI, barangGym: daftarMinumanGym_() };
 }
 
@@ -129,7 +134,7 @@ function aksiGymTutup_(d, sesi) {
   if (akhir.tanggal && tanggal <= akhir.tanggal) throw tolak_('Tanggal ' + tanggal + ' sudah ditutup. Tutup kasir terakhir: ' + akhir.tanggal + '.');
   var fisik = cekUang_(d.fisik, 'Uang fisik', true), setor = cekUang_(d.setor, 'Setor ke bos', true);
   if (setor > fisik) throw tolak_('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
-  var e = ekstraGym_(), kemarin = Number(akhir.sisa) || 0, seharusnya = kemarin + e.totalMasuk - e.keluar, selisih = fisik - seharusnya;
+  var e = ekstraGym_(tanggal), kemarin = Number(akhir.sisa) || 0, seharusnya = kemarin + e.totalMasuk - e.keluar, selisih = fisik - seharusnya;
   if (Number(d.seharusnya) !== seharusnya) throw tolak_('Ada catatan yang berubah sejak layar ini dibuka. Periksa lagi angkanya.', 'BERUBAH');
   var k = { id: 'G' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: tanggal, uangKemarin: String(kemarin), masuk: String(e.totalMasuk), keluar: String(e.keluar),
     seharusnya: String(seharusnya), fisik: String(fisik), selisih: String(selisih), setor: String(setor), sisa: String(fisik - setor),
@@ -140,6 +145,35 @@ function aksiGymTutup_(d, sesi) {
   setAtur_('gym.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: k.id });
   catat_(sesi, 'GYM_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
   return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: seharusnya, fisik: fisik, setor: setor, masuk: e.totalMasuk, waBos: ambilAtur_('toko.waBos', '') };
+}
+
+// ---------- Pengingat tutup kasir ----------
+
+/** Keadaan tutup kasir: tanggal terakhir, dan berapa hari yang sudah lewat tapi belum ditutup (hari ini belum dihitung). */
+function keadaanTutup_() {
+  var kemarin = geserHari_(hariIni_(), -1);
+  var hitung = function (terakhir, adaTerbuka, tertua) {
+    if (terakhir) return { terakhir: terakhir, telat: terakhir < kemarin ? malam_(terakhir, kemarin) : 0 };
+    // Belum pernah tutup kasir: baru dihitung telat kalau sudah ada catatan dari hari yang sudah lewat
+    return { terakhir: '', telat: adaTerbuka && tertua && tertua <= kemarin ? malam_(tertua, kemarin) + 1 : 0 };
+  };
+  var toko = transaksiTerbuka_(), tTua = toko.map(function (t) { return hariUsaha_(t.dibuat); }).sort()[0];
+  var g = ekstraGym_(''), gTua = g.kunjungan.concat(g.jual).map(function (x) { return hariUsaha_(x.dibuat); }).sort()[0];
+  return { toko: hitung(terakhirToko_().tanggal, toko.length > 0, tTua), gym: hitung(terakhirGym_().tanggal, g.kunjungan.length + g.jual.length > 0, gTua) };
+}
+
+/** Pemicu harian jam 07.00 WITA: beri tahu admin kalau kasir kemarin belum ditutup. */
+function pengingatTutupKasir() {
+  denganKunci_(function () {
+    var k = keadaanTutup_(), hari = hariIni_(), sistem = { u: 'SISTEM', n: 'Pengingat otomatis' };
+    var sudah = bacaEkor_('Notif', function (x) { return x.waktu.slice(0, 10) < hari; }).filter(function (x) { return x.lokasi === 'admin'; }).map(function (x) { return x.judul; });
+    [['toko', 'Kasir toko'], ['gym', 'Kasir gym']].forEach(function (x) {
+      var s = k[x[0]], judul = x[1] + ' belum ditutup';
+      if (!s.telat || sudah.indexOf(judul) !== -1) return;
+      kirimNotif_('admin', judul, (s.terakhir ? 'Tutup kasir terakhir ' + tglPendek_(s.terakhir) + '. ' : 'Belum pernah tutup kasir. ') + s.telat + ' hari belum ditutup, termasuk kemarin (' +
+        tglPendek_(geserHari_(hari, -1)) + '). Buka menu Tutup Kasir: tanggal yang terlewat bisa ditutup satu per satu.', '', sistem);
+    });
+  });
 }
 
 function aksiGymRiwayatTutup_(d) {

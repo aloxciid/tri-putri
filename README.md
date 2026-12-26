@@ -118,6 +118,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Reservasi**: staff hanya membuat reservasi **Langsung** (menu Reservasi langsung); booking aplikasi (Traveloka, Booking.com) dimasukkan admin. Saat pesan bisa dicatat pembayarannya: belum bayar, lunas, atau sebagian, tunai/transfer/lewat aplikasi. Pembayaran lewat aplikasi tidak masuk laci.
 - **Pindah kamar lintas homestay**: tamu boleh dipindah ke kamar kosong di homestay lokasi lain; setelah itu tamu dan sisa tagihannya diurus staff lokasi tujuan.
 - **Pemberitahuan di aplikasi** (lonceng di kepala layar): tamu pindah ke lokasi lain, dan reservasi baru yang dimasukkan admin. Dibaca saat aplikasi terbuka (setiap 2 menit); bukan push saat aplikasi tertutup.
+- **Lupa tutup kasir**: Beranda admin menampilkan kartu merah "Kasir toko/gym belum ditutup", dan setiap pagi jam 07.00 WITA admin mendapat pemberitahuan di lonceng. Halaman Tutup Kasir langsung membuka hari pertama yang terlewat; **tutup susulan** hanya memuat catatan hari itu (catatan sebelum jam 06.00 masuk hari sebelumnya, pelunasan gym belakangan masuk hari pelunasannya), sehingga tiap hari tetap ditutup terpisah. Memilih tanggal hari ini tetap memuat semua yang belum ditutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
 ## Rental motor

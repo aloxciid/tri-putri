@@ -301,12 +301,27 @@
       var kemarin = new Date(Date.parse(d.hariIni + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
       var min = d.terakhir ? new Date(Date.parse(d.terakhir + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10) : '';
       var bawaan = Number(jamKini) < 6 && (!min || kemarin >= min) ? kemarin : d.hariIni;
+      // Ada hari yang terlewat: mulai dari hari pertama yang belum ditutup (tutup susulan satu per satu)
+      if (min && min < bawaan) bawaan = min;
+      if (!min && d.tertua && d.tertua < bawaan) bawaan = d.tertua; // belum pernah tutup kasir: mulai dari catatan paling lama
       if (min && min > d.hariIni) return h('div.sempit', h('p.sapaan', 'Hari ini sudah tutup kasir'), h('p', 'Tutup kasir terakhir: ' + A.tglPanjang(d.terakhir) + '. Catatan baru akan masuk ke tutup kasir berikutnya.'));
-      var tanggal = h('input', { type: 'date', required: true, value: bawaan, max: d.hariIni, min: min || undefined });
+      var tanggal = h('input', { type: 'date', required: true, value: bawaan, max: d.hariIni, min: min || undefined }), infoSusulan = h('div');
       var penjualan = A.uang({ required: true }), laba = A.uang({ required: true }), fisik = A.uang({ required: true }), setor = A.uang({}, '0');
       var catatan = h('textarea', { maxlength: 300, rows: 3 });
       var hasil = h('div.kotak-hasil', { 'aria-live': 'polite' }), rincian = h('div');
       var seharusnya = 0;
+      // Pratinjau sesuai tanggal: tanggal yang sudah lewat hanya memuat catatan hari itu
+      var muatTanggal = function () {
+        var t = tanggal.value;
+        if (!t) return;
+        return A.api('tokoHariIni', t < d.hariIni ? { sampai: t } : {}).then(function (x) {
+          if (tanggal.value !== t) return;
+          d = x; hitung();
+          A.ganti(infoSusulan, t < d.hariIni && h('p.catatan-susulan', 'Tutup susulan ' + A.tglPanjang(t) + ': hanya catatan hari itu (termasuk yang dicatat sebelum jam 06.00 besoknya). ' +
+            (d.sesudahnya ? d.sesudahnya + ' catatan sesudahnya tetap terbuka untuk tutup kasir berikutnya. ' : '') + 'Isi penjualan iPos dan uang fisik untuk tanggal itu.'));
+        }, function (e) { A.pesan(e.message, true); });
+      };
+      tanggal.addEventListener('change', muatTanggal);
       var hitung = function () {
         seharusnya = d.uangKemarin + penjualan.nilai() + d.ringkasan.kas;
         A.ganti(rincian, tabelRincian(d, d.uangKemarin, penjualan.nilai()));
@@ -321,8 +336,9 @@
       var catatanLabel = A.kolom('Catatan', catatan);
       [penjualan, laba, fisik, setor].forEach(function (i) { i.addEventListener('input', hitung); });
       hitung();
+      if (bawaan < d.hariIni) muatTanggal();
       return h('div.tutup', h('section.kartu', h('h2', 'Hitung kasir'), A.form([
-          A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam tetap masuk ke tanggal ini.'),
+          A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam (sampai jam 06.00) masuk ke tanggal sebelumnya.'), infoSusulan,
           A.kolom('Total penjualan di iPos', penjualan), A.kolom('Laba di iPos', laba),
           A.kolom('Uang fisik di kasir (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor),
           hasil, catatanLabel

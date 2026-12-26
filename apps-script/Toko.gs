@@ -56,9 +56,9 @@ function efekKas_(t) {
 
 /** Rincian untuk layar tutup kasir. Yang tidak memengaruhi kas masuk ke "info". */
 /** Uang tunai homestay lokasi toko dan pengeluaran kas yang belum ikut tutup kasir (satu laci dengan toko). */
-function ekstraLaci_(lokasi) {
-  var tamu = barisCocok_('Hs_Bayar', 'tutup', function (v) { return v === ''; }).filter(function (b) { return b.metode === 'tunai' && (b.lokasi || 'toko') === lokasi; });
-  var kas = barisCocok_('Kas', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.lokasi === lokasi; });
+function ekstraLaci_(lokasi, sampai) {
+  var tamu = sampaiTanggal_(barisCocok_('Hs_Bayar', 'tutup', function (v) { return v === ''; }).filter(function (b) { return b.metode === 'tunai' && (b.lokasi || 'toko') === lokasi; }), sampai);
+  var kas = sampaiTanggal_(barisCocok_('Kas', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.lokasi === lokasi; }), sampai);
   var jml = function (a, k) { return a.reduce(function (s, x) { return s + Number(x[k]); }, 0); };
   return { tamu: tamu, kas: kas, masuk: jml(tamu, 'jumlah'), keluar: jml(kas, 'jumlah') };
 }
@@ -111,7 +111,9 @@ function publikTransaksi_(t, sesi) {
 
 function aksiTokoHariIni_(d, sesi) {
   sesiToko_(sesi);
-  var rows = transaksiTerbuka_(), akhir = terakhirToko_(), ekstra = ekstraLaci_('toko'), hari = hariIni_();
+  // d.sampai: pratinjau tutup susulan (hanya catatan sampai hari usaha itu)
+  var sampai = d.sampai ? cekTanggal_(d.sampai, 'Tanggal') : '', semua = transaksiTerbuka_(), rows = sampaiTanggal_(semua, sampai);
+  var akhir = terakhirToko_(), ekstra = ekstraLaci_('toko', sampai), hari = hariIni_();
   var kamarToko = {};
   aturHs_('kamar').forEach(function (k) { if (lokasiKamar_(k) === 'toko') kamarToko[k.id] = k.nama; });
   return {
@@ -120,7 +122,9 @@ function aksiTokoHariIni_(d, sesi) {
     barangGym: daftarMinumanGym_(),
     tamuHomestay: bacaTabel_('Hs_Reservasi').filter(function (r) { return kamarToko[r.kamar] && (r.status === 'menginap' || (r.status === 'pesan' && r.checkin <= hari)); })
       .map(function (r) { return { grup: r.grup, tamu: r.tamu, kamar: kamarToko[r.kamar] }; }),
-    ringkasan: ringkasToko_(rows, ekstra), uangKemarin: akhir.sisa, terakhir: akhir.tanggal, hariIni: hariIni_(),
+    ringkasan: ringkasToko_(rows, ekstra), uangKemarin: akhir.sisa, terakhir: akhir.tanggal, hariIni: hariIni_(), sampai: sampai,
+    tertua: semua.map(function (t) { return hariUsaha_(t.dibuat); }).filter(Boolean).sort()[0] || '', // hari usaha catatan terbuka paling lama
+    sesudahnya: semua.length - rows.length + (sampai ? ekstraLaci_('toko').tamu.length + ekstraLaci_('toko').kas.length - ekstra.tamu.length - ekstra.kas.length : 0),
     bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'),
     pelanggan: bacaTabel_('Toko_Pelanggan').map(function (p) { return { id: p.id, nama: p.nama, saldo: Number(p.saldo) }; })
       .sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }),
@@ -337,7 +341,8 @@ function aksiTokoTutup_(d, sesi) {
   var penjualan = cekUang_(d.penjualan, 'Penjualan iPos', true), laba = cekUang_(d.laba, 'Laba iPos', true);
   var fisik = cekUang_(d.fisik, 'Uang fisik', true), setor = cekUang_(d.setor, 'Setor ke bos', true);
   if (setor > fisik) throw tolak_('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
-  var rows = transaksiTerbuka_(), ekstra = ekstraLaci_('toko'), h = hitungTutup_(rows, Number(akhir.sisa) || 0, penjualan, ekstra), selisih = fisik - h.seharusnya;
+  // Tutup susulan: hanya catatan sampai hari usaha tanggal ini; yang sesudahnya tetap terbuka untuk tutup kasir berikutnya
+  var rows = sampaiTanggal_(transaksiTerbuka_(), tanggal), ekstra = ekstraLaci_('toko', tanggal), h = hitungTutup_(rows, Number(akhir.sisa) || 0, penjualan, ekstra), selisih = fisik - h.seharusnya;
   if (Number(d.seharusnya) !== h.seharusnya) throw tolak_('Ada catatan yang berubah sejak layar ini dibuka. Periksa lagi angkanya.', 'BERUBAH');
   var catatan = cekTeks_(d.catatan, 'Catatan', 300, selisih !== 0);
   var tutup = {
