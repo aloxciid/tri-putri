@@ -13,7 +13,7 @@
   };
   var segarkan = function () { A.buka(A.kini); };
 
-  P.beranda = { nama: 'Beranda', urut: 0, isi: function () {
+  P.beranda = { nama: 'Beranda', ikon: 'beranda', urut: 0, isi: function () {
     var admin = ['superadmin', 'admin'].indexOf(A.user.role) !== -1, ringkas = h('div');
     if (admin) {
       A.ganti(ringkas, A.memuat(1));
@@ -67,10 +67,10 @@
     }, 'bahaya'));
   }
 
-  P.akun = { nama: 'Kelola Akun', grup: 'Sistem', urut: 50, role: ['superadmin'], isi: function () {
+  P.akun = { nama: 'Kelola Akun', label: 'Kelola akun', grup: 'Sistem', urut: 70, role: ['superadmin'], isi: function () {
     return A.api('daftarAkun').then(function (r) {
       return h('div', h('div.alat', h('p.redup', r.akun.length + ' akun'), h('button.utama', { type: 'button', onclick: function () { formAkun(); } }, 'Tambah akun')),
-        h('ul.daftar', r.akun.map(function (u) {
+        A.daftarCari({ data: r.akun, per: 15, placeholder: 'Cari nama, username, atau role', cari: function (u) { return u.nama + ' ' + u.username + ' ' + u.roleNama; }, baris: function (u) {
           var status = !u.aktif ? ['Nonaktif', 'mati'] : u.terkunci ? ['Terkunci sementara', 'awas'] : u.status === 'menunggu' ? ['Menunggu aktivasi', 'awas'] :
             u.status === 'kedaluwarsa' ? ['Kode kedaluwarsa', 'awas'] : ['Aktif', 'baik'];
           return h('li', h('div', h('b', u.nama), h('span.redup', u.username + ' · ' + u.roleNama),
@@ -78,21 +78,23 @@
           h('span.tanda.' + status[1], status[0]),
           u.id !== A.user.id && h('div.aksi', h('button', { type: 'button', onclick: function () { formAkun(u); } }, 'Ubah'),
             h('button', { type: 'button', onclick: function () { resetAkun(u); } }, 'Reset')));
-        })));
+        } }));
     });
   } };
 
   // ---------- Log ----------
-  P.log = { nama: 'Log Aktivitas', grup: 'Sistem', urut: 51, role: ['superadmin'], isi: function () {
+  P.log = { nama: 'Log Aktivitas', label: 'Log aktivitas', grup: 'Sistem', urut: 71, role: ['superadmin'], isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
     function muat(b) {
       A.ganti(wadah, A.memuat(4));
       return A.api('lihatLog', b ? { bulan: b } : {}).then(function (r) {
         bulan.value = r.bulan;
         A.ganti(wadah, h('p.redup', r.total + ' catatan' + (r.arsip ? ', dibuka dari arsip' : '') + (r.total > 300 ? '. Yang tampil 300 terbaru.' : '')),
-          r.log.length ? h('div.log', tabel(['Waktu', 'Akun', 'Kejadian', 'Rincian'], r.log.map(function (x) {
-            return h('tr', h('td', A.waktu(x.waktu)), h('td', x.username), h('td.kejadian', x.aksi.replace(/_/g, ' ').toLowerCase()), h('td', x.rincian));
-          }))) : h('p', 'Tidak ada catatan di bulan ini.'));
+          A.daftarCari({ data: r.log, kelas: 'ul.daftar.log-daftar', per: 20, placeholder: 'Cari kejadian, akun, atau rincian', kosong: 'Tidak ada catatan di bulan ini.',
+            cari: function (x) { return x.aksi.replace(/_/g, ' ') + ' ' + x.username + ' ' + x.rincian + ' ' + A.waktu(x.waktu); }, baris: function (x) {
+              return h('li', h('div', h('b.kejadian', x.aksi.replace(/_/g, ' ').toLowerCase()), x.rincian && h('span', x.rincian),
+                h('span.redup', A.waktu(x.waktu) + ' · ' + x.username)));
+            } }));
       }).catch(function (e) { A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
@@ -100,7 +102,7 @@
   } };
 
   // ---------- Arsip ----------
-  P.arsip = { nama: 'Arsip & Backup', grup: 'Sistem', urut: 52, role: ['superadmin'], isi: function () {
+  P.arsip = { nama: 'Arsip & Backup', label: 'Arsip & backup', grup: 'Sistem', urut: 72, role: ['superadmin'], isi: function () {
     return A.api('daftarArsip').then(function (r) {
       var tombol = function (teks, aksi, beres) {
         return A.form([], teks, function () { return A.api(aksi).then(function (x) { A.pesan(beres(x)); segarkan(); }); });
@@ -139,7 +141,7 @@
       }, 'bahaya'));
   }
 
-  P.keamanan = { nama: 'Cek Keamanan', grup: 'Sistem', urut: 53, role: ['superadmin'], isi: function () {
+  P.keamanan = { nama: 'Cek Keamanan', label: 'Cek keamanan', grup: 'Sistem', urut: 73, role: ['superadmin'], isi: function () {
     return A.api('cekKeamanan').then(function (r) {
       var n = r.hasil.filter(function (x) { return !x.ok; }).length;
       return h('div', h('p.sapaan', n ? n + ' hal perlu diperhatikan' : 'Semua pemeriksaan aman'), h('ul.daftar', r.hasil.map(function (x) {
@@ -149,7 +151,7 @@
   } };
 
   // ---------- Akun saya ----------
-  P.saya = { nama: 'Akun Saya', grup: 'Akun', urut: 90, isi: function () {
+  P.saya = { nama: 'Akun Saya', sembunyi: true, urut: 90, isi: function () {
     return A.api('akunSaya').then(function (r) {
       var lama = A.sandi({ autocomplete: 'current-password' }), baru = A.isianSandiBaru();
       var nama = h('input', { required: true, maxlength: 40, value: r.user.nama, autocomplete: 'name' });

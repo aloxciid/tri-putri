@@ -2,6 +2,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { mulai } = require('./server');
+const { bukaHalaman } = require('./menu');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -22,13 +23,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     p.setDefaultTimeout(10000); await p.goto(URL_); return p;
   };
   const siap = (p) => p.waitForFunction(() => !/Memuat…/.test(document.getElementById('isi').textContent));
-  const nav = async (p, nama) => {
-    if (await p.locator('header .menu').isVisible()) await p.click('header .menu');
-    await p.waitForTimeout(250);
-    const x = p.locator(`nav button[data-ke]:text-is("${nama}")`);
-    if (!(await x.isVisible())) await p.locator('nav .grup').filter({ has: p.locator(`button[data-ke]:text-is("${nama}")`) }).locator('.grup-kepala').click();
-    await x.click(); await siap(p);
-  };
+  const nav = async (p, nama) => { await bukaHalaman(p, nama); await siap(p); };
   const foto = async (p, n) => {
     await p.waitForTimeout(250);
     const lebar = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(lebar <= 0, n + ' melebar ' + lebar);
@@ -47,8 +42,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.click('button:text-is("Simpan kamar")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
   // Layanan: tambah sewa motor 125cc
   await pc.click('button:text-is("Tambah layanan")'); await pc.locator('.layanan-baris').last().getByLabel('Nama layanan').fill('Sewa motor 125cc');
-  await pc.locator('.layanan-baris').last().getByLabel('Harga layanan').fill('100000'); await pc.click('button:text-is("Simpan layanan")'); await siap(pc);
-  assert.strictEqual(await pc.locator('.layanan-baris').count(), 5);
+  await pc.locator('.layanan-baris').last().getByLabel('Harga layanan').fill('100000'); await pc.click('button:text-is("Simpan layanan")');
+  await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
+  await pc.waitForFunction(() => document.querySelectorAll('.layanan-baris').length === 5, null, { timeout: 5000 });
   // foto kamar 101
   const gambar = Buffer.from(await pc.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 2400; c.height = 1800; const x = c.getContext('2d');
@@ -116,7 +112,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
   await nav(hp, 'Kalender Kamar'); await hp.locator('table.kalender').waitFor(); await foto(hp, 'h8-kalender');
   await nav(hp, 'Tamu'); await foto(hp, 'h9-tamu');
-  // Pindah kamar sebelum check-in (Chen)
+  // Pindah kamar sebelum check-in (Chen, ada di tab Akan datang)
+  await hp.locator('.segmen label:has-text("Akan datang")').click();
   await hp.click('li.klik:has-text("Chen")'); await hp.locator('dialog .hasil-kas').waitFor();
   await hp.click('dialog button:text-is("Pindah kamar")'); const pd = hp.locator('dialog').last(); await pd.locator('.pilih-kamar button').first().waitFor();
   await pd.getByLabel('Alasan pindah').fill('Tamu minta kamar lantai bawah'); await foto(hp, 'h16-pindah');

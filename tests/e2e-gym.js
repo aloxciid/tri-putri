@@ -2,6 +2,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { mulai } = require('./server');
+const { bukaHalaman } = require('./menu');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -27,11 +28,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     p.setDefaultTimeout(10000); await p.goto(URL_); return p;
   };
   const nav = async (p, nama) => {
-    if (await p.locator('header .menu').isVisible()) await p.click('header .menu');
-    const x = p.locator(`nav button[data-ke]:text-is("${nama}")`);
-    await p.waitForTimeout(250); // tunggu sidebar selesai bergeser
-    if (!(await x.isVisible())) await p.locator('nav .grup').filter({ has: p.locator(`button[data-ke]:text-is("${nama}")`) }).locator('.grup-kepala').click();
-    try { await x.click({ timeout: 4000 }); } catch (e) { await p.screenshot({ path: path.join(OUT, 'gagal.png') }); throw e; }
+    try { await bukaHalaman(p, nama); } catch (e) { await p.screenshot({ path: path.join(OUT, 'gagal.png') }); throw e; }
     await siap(p);
   };
   const foto = async (p, n) => {

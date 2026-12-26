@@ -4,7 +4,7 @@
   var h = A.h, akar = document.getElementById('akar');
 
   A.keluar = function () {
-    document.body.classList.remove('menu');
+    tutupMenu();
     A.yakin('Keluar dari aplikasi?', 'Untuk masuk lagi, Anda perlu memasukkan username dan password' +
       (A.user && A.user.role === 'superadmin' ? ', juga kode dari Google Authenticator' : '') + '.', 'Keluar', true).then(function (ya) { if (ya) keluarSekarang(); });
   };
@@ -19,18 +19,97 @@
 
   var boleh = function (p) { return p && (!p.role || p.role.indexOf(A.user.role) !== -1); };
 
-  A.buka = function (nama) {
+  // ---------- Tombol kembali (HP dan browser) ----------
+  // Setiap halaman yang dibuka masuk riwayat browser, jadi tombol kembali membuka halaman sebelumnya.
+  // Dialog dan menu samping juga punya entri sendiri: kembali menutupnya dulu.
+  // Di halaman pertama, kembali sekali memberi peringatan; kembali lagi dalam 2,5 detik baru keluar.
+  var SESI = Math.random().toString(36).slice(2), nomorDialog = 0, riwayatSiap = false, keluarSiap = 0, lewati = false, abaikan = 0;
+  var punyaKita = function (s) { return s && s.s === SESI; };
+  // Entri dialog/menu yang ditutup lewat tombolnya: ditandai bekas, lalu dibuang dengan mundur diam-diam,
+  // kecuali kalau langsung ditimpa halaman atau dialog baru.
+  function buangBekas(id) {
+    setTimeout(function () { var s = history.state; if (punyaKita(s) && s.bekas === id) { abaikan++; history.back(); } }, 0);
+  }
+  function tandaiBekas(id) {
+    var s = history.state;
+    history.replaceState({ s: SESI, hal: s.hal, bekas: id }, '');
+    buangBekas(id);
+  }
+  // Entri bekas di puncak dipakai ulang, supaya riwayat tidak menumpuk
+  function dorong(st) { var s = history.state; if (punyaKita(s) && s.bekas) history.replaceState(st, ''); else history.pushState(st, ''); }
+  function catatRiwayat(nama) {
+    var s = history.state, baru = { s: SESI, hal: nama };
+    if (!riwayatSiap) { history.replaceState({ s: SESI, akar: true }, ''); history.pushState(baru, ''); riwayatSiap = true; return; }
+    if (nama === A.kini) return; // muat ulang halaman yang sama: entri bekas (kalau ada) dibuang sendiri
+    // Entri menu atau dialog yang sudah ditutup diganti, supaya tidak ada tekan kembali yang sia-sia
+    if (punyaKita(s) && (s.menu || s.bekas)) history.replaceState(baru, '');
+    else history.pushState(baru, '');
+  }
+  A.riwayatDialog = function (d) {
+    if (!riwayatSiap) return;
+    var id = 'd' + (++nomorDialog), selesai = false, asli = d.close.bind(d);
+    dorong({ s: SESI, hal: A.kini, dialog: id });
+    var catat = function () {
+      if (selesai) return;
+      selesai = true;
+      var s = history.state;
+      if (punyaKita(s) && s.dialog === id) tandaiBekas(id);
+    };
+    d.close = function (v) { catat(); asli(v); };
+    d.addEventListener('close', catat);
+    d.tutupKembali = function () { selesai = true; asli(); };
+  };
+  function bukaMenu() {
+    document.body.classList.add('menu');
+    if (riwayatSiap && !(punyaKita(history.state) && history.state.menu)) dorong({ s: SESI, hal: A.kini, menu: true });
+  }
+  function tutupMenu() {
+    if (!document.body.classList.contains('menu')) return;
+    document.body.classList.remove('menu');
+    var s = history.state;
+    if (punyaKita(s) && s.menu) tandaiBekas('menu' + (++nomorDialog));
+  }
+  window.addEventListener('popstate', function (e) {
+    if (!A.user || !document.getElementById('isi')) return;
+    var s = e.state, dialog = document.querySelectorAll('dialog[open]');
+    if (abaikan) { abaikan--; if (punyaKita(s) && s.bekas) { abaikan++; history.back(); } return; }
+    if (!lewati && dialog.length) {
+      var d = dialog[dialog.length - 1];
+      if (d.tutupKembali) d.tutupKembali(); else d.close();
+      if (punyaKita(s) && s.bekas) { lewati = true; history.back(); }
+      return;
+    }
+    lewati = false;
+    if (document.body.classList.contains('menu')) document.body.classList.remove('menu');
+    if (punyaKita(s) && s.bekas) { lewati = true; history.back(); return; }
+    if (punyaKita(s) && s.hal && !s.menu) { if (s.hal !== A.kini) A.buka(s.hal, true); return; }
+    if (punyaKita(s) && s.menu) { history.back(); return; }
+    // Sampai di dasar riwayat
+    if (Date.now() - keluarSiap < 2500) { history.back(); return; }
+    if (punyaKita(s) && s.akar) {
+      if (A.kini !== awal()) { history.pushState({ s: SESI, hal: awal() }, ''); A.buka(awal(), true); return; }
+      keluarSiap = Date.now();
+      A.pesan('Tekan kembali sekali lagi untuk keluar dari aplikasi.');
+      history.pushState({ s: SESI, hal: A.kini }, '');
+      return;
+    }
+    history.back(); // entri dari kunjungan sebelumnya (sebelum halaman dimuat ulang)
+  });
+
+  A.buka = function (nama, dariRiwayat) {
     if (!boleh(A.halaman[nama])) nama = 'beranda';
+    tutupMenu();
+    if (!dariRiwayat) catatRiwayat(nama);
     A.kini = nama;
     var p = A.halaman[nama], isi = document.getElementById('isi');
     document.getElementById('judul').textContent = p.nama;
-    document.querySelectorAll('nav [data-ke]').forEach(function (b) {
+    document.querySelectorAll('[data-ke]').forEach(function (b) {
       if (b.getAttribute('data-ke') !== nama) { b.removeAttribute('aria-current'); return; }
       b.setAttribute('aria-current', 'page');
-      var g = b.closest('.grup');
+      var g = b.closest('.grup[data-grup]');
       if (g) setGrup(g, true); // kelompok halaman yang dibuka selalu terlihat
     });
-    document.body.classList.remove('menu');
+    window.scrollTo(0, 0);
     A.ganti(isi, A.memuat());
     Promise.resolve().then(p.isi).then(function (el) { if (A.kini === nama && isi.isConnected) A.ganti(isi, el); }, function (e) {
       if (isi.isConnected) A.ganti(isi, h('p.galat', e.message), h('button', { type: 'button', onclick: function () { A.buka(nama); } }, 'Coba lagi'));
@@ -46,27 +125,46 @@
     if (simpan) { var g = grupTerbuka(); g[el.getAttribute('data-grup')] = buka; sessionStorage.setItem(KUNCI_GRUP, JSON.stringify(g)); }
   }
 
-  /** Menu dikelompokkan per unit (bisa dibuka-tutup), diurutkan menurut "urut". */
+  var IKON_GRUP = { 'Toko': 'toko', 'Gym': 'gym', 'Homestay': 'rumah', 'Laporan': 'grafik', 'Pengaturan': 'atur', 'Sistem': 'perisai' };
+
+  /** Menu dikelompokkan per unit, diurutkan menurut "urut". Staff: kelompok selalu terbuka. Admin: satu kelompok terbuka. */
   function menu() {
-    var kelompok = [], simpan = grupTerbuka();
-    Object.keys(A.halaman).filter(function (k) { return boleh(A.halaman[k]); })
+    var kelompok = [], simpan = grupTerbuka(), staff = A.user.role.indexOf('staff') === 0;
+    Object.keys(A.halaman).filter(function (k) { return boleh(A.halaman[k]) && !A.halaman[k].sembunyi; })
       .sort(function (a, b) { return (A.halaman[a].urut || 0) - (A.halaman[b].urut || 0); }).forEach(function (k) {
         var g = A.halaman[k].grup || '', akhir = kelompok[kelompok.length - 1];
         if (!akhir || akhir.nama !== g) kelompok.push(akhir = { nama: g, isi: [] });
         akhir.isi.push(k);
       });
-    var tombol = function (k) { return h('button', { type: 'button', 'data-ke': k, onclick: function () { A.buka(k); } }, A.halaman[k].nama); };
+    var tombol = function (k) { var p = A.halaman[k]; return h('button', { type: 'button', 'data-ke': k, onclick: function () { A.buka(k); } }, p.ikon && A.ikon(p.ikon), p.label || p.nama); };
     return kelompok.map(function (g, i) {
-      // Halaman tanpa kelompok, atau kelompok berisi satu halaman, tampil biasa
-      if (!g.nama || g.isi.length < 2) return g.isi.map(tombol);
+      if (!g.nama) return g.isi.map(tombol);
+      var ikon = IKON_GRUP[g.nama] && A.ikon(IKON_GRUP[g.nama]);
+      if (staff) return h('div.grup.tetap', h('p.grup-judul', ikon, g.nama), h('div.grup-isi', g.isi.map(tombol)));
       var id = 'grup-' + i, el = h('div.grup', { 'data-grup': g.nama },
         h('button.grup-kepala', { type: 'button', 'aria-controls': id, onclick: function () {
-          setGrup(el, el.querySelector('.grup-isi').hidden, true);
-        } }, h('span', g.nama), h('span.panah', { 'aria-hidden': 'true' })),
+          var buka = el.querySelector('.grup-isi').hidden;
+          if (buka) el.parentNode.querySelectorAll('.grup[data-grup]').forEach(function (x) { if (x !== el) setGrup(x, false, true); });
+          setGrup(el, buka, true);
+        } }, h('span', ikon, g.nama), h('span.panah', { 'aria-hidden': 'true' })),
         h('div.grup-isi', { id: id }, g.isi.map(tombol)));
-      setGrup(el, simpan[g.nama] === true); // selain itu tertutup; kelompok halaman yang dibuka selalu terbuka (lihat A.buka)
+      setGrup(el, simpan[g.nama] === true); // kelompok halaman yang dibuka selalu terbuka (lihat A.buka)
       return el;
     });
+  }
+
+  // Pintasan di bawah layar HP: halaman yang paling sering dipakai tiap role
+  var PINTAS = {
+    stafftoko: [['toko', 'Catatan', 'catatan'], ['tokoTutup', 'Tutup Kasir', 'kasir'], ['homestay', 'Kamar', 'kasur']],
+    staffgym: [['gym', 'Kasir', 'kasir'], ['gymMinuman', 'Minuman', 'gelas'], ['homestay', 'Kamar', 'kasur']],
+    staffhomestay: [['homestay', 'Kamar', 'kasur'], ['hsKalender', 'Kalender', 'kalender'], ['hsTamu', 'Tamu', 'orang']],
+    admin: [['beranda', 'Beranda', 'beranda'], ['laporan', 'Laporan', 'grafik'], ['homestay', 'Kamar', 'kasur']]
+  };
+  function pintasan() {
+    var isi = (PINTAS[A.user.role] || PINTAS.admin).filter(function (x) { return boleh(A.halaman[x[0]]); });
+    return h('nav.bawah', { 'aria-label': 'Pintasan' }, isi.map(function (x) {
+      return h('button', { type: 'button', 'data-ke': x[0], onclick: function () { A.buka(x[0]); } }, A.ikon(x[2]), h('span', x[1]));
+    }), h('button', { type: 'button', 'aria-label': 'Buka semua menu', onclick: bukaMenu }, A.ikon('menu'), h('span', 'Menu')));
   }
 
   /** Staff yang hanya memegang satu unit langsung masuk ke halaman unitnya. */
@@ -77,15 +175,17 @@
 
   A.tampil = function () {
     if (A.user.wajib2fa) { A.layarWajib2fa(); return; }
-    var tutup = function () { document.body.classList.remove('menu'); };
     A.ganti(akar, h('div.rangka',
-      h('nav', { 'aria-label': 'Menu utama' }, h('div.logo', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), 'Tri Putri'),
-        menu(),
-        h('div.siapa', h('b', { id: 'nama-saya' }, A.user.nama), h('span', A.user.roleNama), h('button', { type: 'button', onclick: A.keluar }, 'Keluar'), h('small.hak-cipta', A.hakCipta()))),
-      h('div.tirai', { onclick: tutup }),
+      h('nav.samping', { 'aria-label': 'Menu utama' }, h('div.logo', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), 'Tri Putri'),
+        h('div.menu-isi', menu()),
+        h('div.siapa', h('b', { id: 'nama-saya' }, A.user.nama), h('span', A.user.roleNama),
+          h('div.siapa-tombol', h('button', { type: 'button', 'data-ke': 'saya', onclick: function () { A.buka('saya'); } }, 'Akun saya'), h('button', { type: 'button', onclick: A.keluar }, 'Keluar')),
+          h('small.hak-cipta', A.hakCipta()))),
+      h('div.tirai', { onclick: tutupMenu }),
       h('div.badan', h('header', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), h('h1', { id: 'judul' }),
-        h('button.menu', { type: 'button', 'aria-label': 'Buka menu', onclick: function () { document.body.classList.toggle('menu'); } }, 'Menu', h('span.garis', { 'aria-hidden': 'true' }))),
-        h('main', { id: 'isi' }))));
+        h('button.menu', { type: 'button', 'aria-label': 'Buka menu', onclick: function () { if (document.body.classList.contains('menu')) tutupMenu(); else bukaMenu(); } }, 'Menu', h('span.garis', { 'aria-hidden': 'true' }))),
+        h('main', { id: 'isi' }), pintasan())));
+    riwayatSiap = false;
     A.buka(awal());
   };
 

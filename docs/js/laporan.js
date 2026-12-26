@@ -53,7 +53,7 @@
     document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  A.halaman.laporan = { nama: 'Laporan Gabungan', grup: 'Laporan', urut: 40, role: ADMIN, isi: function () {
+  A.halaman.laporan = { nama: 'Laporan Gabungan', label: 'Laporan gabungan', grup: 'Laporan', urut: 40, role: ADMIN, isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', 'aria-label': 'Bulan laporan', onchange: function () { muat(bulan.value); } }), data = null;
     function muat(b) {
       A.ganti(wadah, A.memuat());

@@ -2,6 +2,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { mulai } = require('./server');
+const { bukaHalaman } = require('./menu');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -53,13 +54,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     const lebar = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(lebar <= 0, n + ' melebar ' + lebar);
     await p.screenshot({ path: path.join(OUT, n + '.png'), fullPage: !!penuh });
   };
-  const bukaMenu = async (p, nama) => {
-    if (await p.locator('header .menu').isVisible()) await p.click('header .menu');
-    await p.waitForTimeout(250);
-    const x = p.locator(`nav button[data-ke]:text-is("${nama}")`);
-    if (!(await x.isVisible())) await p.locator('nav .grup').filter({ has: p.locator(`button[data-ke]:text-is("${nama}")`) }).locator('.grup-kepala').click();
-    await x.click();
-  };
+  const bukaMenu = (p, nama) => bukaHalaman(p, nama);
   const masukLayar = async (p) => { await p.fill('[name=username]', 'budi.admin'); await p.locator('.sandi input').fill('Pohon9Kelapa'); await p.click('button:text-is("Masuk")'); await p.waitForSelector('text=Halo, Budi'); };
 
   const pc = await buat({ viewport: { width: 1366, height: 900 } });

@@ -2,6 +2,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { mulai } = require('./server');
+const { bukaHalaman } = require('./menu');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -14,12 +15,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   };
   const luber = async (p, n) => { const x = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(x <= 0, n + ' melebar ' + x + 'px'); };
   // Klik menu di sidebar; buka dulu kelompoknya kalau tertutup
-  const nav = async (p, nama) => {
-    const b = p.locator(`nav button[data-ke]:text-is("${nama}")`);
-    await p.waitForTimeout(250); // tunggu sidebar selesai bergeser
-    if (!(await b.isVisible())) await p.locator('nav .grup').filter({ has: p.locator(`button[data-ke]:text-is("${nama}")`) }).locator('.grup-kepala').click();
-    await b.click();
-  };
+  const nav = (p, nama) => bukaHalaman(p, nama);
   const foto = async (p, n) => { await p.waitForTimeout(250); await luber(p, n); await p.screenshot({ path: path.join(OUT, n + '.png') }); };
   const aktivasi = async (p, user, kode, sandi) => {
     await p.click('text=Aktivasi akun baru'); await p.fill('[name=username]', user); await p.getByLabel('Kode aktivasi').fill(kode);
@@ -27,7 +23,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     await p.waitForSelector('h2:text-is("Masuk ke akun Anda")');
   };
   const masuk = async (p, user, sandi) => { await p.fill('[name=username]', user); await p.locator('.sandi input').fill(sandi); await p.click('button:text-is("Masuk")'); };
-  const ke = async (p, nama) => { if (await p.locator('header .menu').isVisible()) await p.click('header .menu'); await nav(p, nama); await p.waitForSelector(`h1:text-is("${nama}")`); await p.waitForFunction(() => !/Memuat…/.test(document.getElementById('isi').textContent)); };
+  const ke = async (p, nama) => { await nav(p, nama); await p.waitForSelector(`h1:text-is("${nama}")`); await p.waitForFunction(() => !/Memuat…/.test(document.getElementById('isi').textContent)); };
 
   // Superadmin di HP
   const hp = await buat({ viewport: { width: 390, height: 844 } }), a = m.aktivasiLog();

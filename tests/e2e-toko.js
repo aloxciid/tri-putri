@@ -2,6 +2,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { mulai } = require('./server');
+const { bukaHalaman } = require('./menu');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -26,12 +27,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     p.setDefaultTimeout(10000); await p.goto(URL_); return p;
   };
   // Klik menu di sidebar; buka dulu kelompoknya kalau tertutup
-  const nav = async (p, nama) => {
-    const b = p.locator(`nav button[data-ke]:text-is("${nama}")`);
-    await p.waitForTimeout(250); // tunggu sidebar selesai bergeser
-    if (!(await b.isVisible())) await p.locator('nav .grup').filter({ has: p.locator(`button[data-ke]:text-is("${nama}")`) }).locator('.grup-kepala').click();
-    await b.click();
-  };
+  const nav = (p, nama) => bukaHalaman(p, nama);
   const foto = async (p, n) => {
     await p.waitForTimeout(250);
     const lebar = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(lebar <= 0, n + ' melebar ' + lebar);
@@ -90,13 +86,13 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.click('text=Lihat nota'); await hp.locator('.foto-besar img').waitFor(); await foto(hp, 't6-lihat-nota'); await hp.click('dialog .dialog-kepala button');
 
   // Tutup kasir
-  await hp.click('button:text-is("Tutup kasir")'); await hp.waitForSelector('h1:text-is("Tutup Kasir")'); await siap(hp);
+  await hp.click('main button:text-is("Tutup kasir")'); await hp.waitForSelector('h1:text-is("Tutup Kasir Toko")'); await siap(hp);
   await hp.getByLabel('Total penjualan di iPos').fill('12500000'); await hp.getByLabel('Laba di iPos').fill('1250000');
   await hp.getByLabel('Uang fisik di kasir (hasil hitung)').fill('15300000');
   assert.match(await hp.locator('.hasil-kas').innerText(), /KURANG Rp6\.000/);
   await hp.getByLabel('Disetor ke bos').fill('13000000');
   await hp.locator('.kotak-hasil').scrollIntoViewIfNeeded(); await foto(hp, 't7-tutup-kurang');
-  await hp.click('button:text-is("Tutup kasir")'); await hp.waitForSelector('text=Penjelasan selisih (wajib)');
+  await hp.click('main button:text-is("Tutup kasir")'); await hp.waitForSelector('text=Penjelasan selisih (wajib)');
   await hp.getByLabel('Uang fisik di kasir (hasil hitung)').fill('15306000'); assert.strictEqual(await hp.locator('.hasil-kas').innerText(), 'PAS');
   await hp.click('form button:text-is("Tutup kasir")'); await hp.click('button:text-is("Ya, tutup kasir")');
   await hp.waitForSelector('dialog >> text=Kasir sudah ditutup'); await foto(hp, 't8-hasil-tutup');
@@ -119,15 +115,51 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const kotak = await hp.locator('header .menu').boundingBox(), logo = await hp.locator('header img').boundingBox();
   assert.ok(kotak.x > 250 && logo.x < 30, 'tombol menu di kanan, logo di kiri');
   await hp.click('header .menu'); await foto(hp, 't9-menu-staff');
-  assert.ok((await hp.locator('nav').boundingBox()).x <= 0, 'sidebar keluar dari kiri'); await nav(hp, 'Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
+  assert.ok((await hp.locator('nav.samping').boundingBox()).x <= 0, 'sidebar keluar dari kiri'); await nav(hp, 'Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
+
+  // Tombol kembali HP: dialog tertutup dulu, lalu halaman sebelumnya, lalu peringatan sebelum keluar
+  const judul = () => hp.locator('h1#judul').innerText();
+  await hp.reload(); await hp.waitForSelector('h1:text-is("Catatan Toko")'); await siap(hp); await nav(hp, 'Bon Pelanggan'); await siap(hp);
+  await hp.locator('nav.bawah button:has-text("Kamar")').click(); await siap(hp); assert.strictEqual(await judul(), 'Papan Kamar');
+  await hp.locator('nav.bawah button:has-text("Menu")').click(); await hp.waitForTimeout(250);
+  await hp.goBack(); await hp.waitForTimeout(300);
+  assert.ok(!(await hp.evaluate(() => document.body.classList.contains('menu'))), 'kembali menutup menu samping'); assert.strictEqual(await judul(), 'Papan Kamar');
+  await hp.goBack(); await siap(hp); assert.strictEqual(await judul(), 'Bon Pelanggan', 'kembali ke halaman sebelumnya');
+  await hp.locator('nav.bawah button:has-text("Catatan")').click(); await siap(hp);
+  await hp.locator('.tombol-catat button:has-text("Transfer")').click(); await hp.locator('dialog').waitFor();
+  await hp.goBack(); await hp.locator('dialog').waitFor({ state: 'detached' }); assert.strictEqual(await judul(), 'Catatan Toko', 'kembali hanya menutup dialog');
+  // Dialog yang ditutup lewat tombolnya tidak membuat tekan kembali sia-sia
+  await hp.locator('.tombol-catat button:has-text("Transfer")').click(); await hp.locator('dialog .dialog-kepala button').click(); await hp.waitForTimeout(300);
+  await hp.locator('.tombol-catat button:has-text("Rumah")').click(); await hp.locator('dialog .dialog-kepala button').click(); await hp.waitForTimeout(300);
+  await hp.goBack(); await siap(hp); assert.strictEqual(await judul(), 'Bon Pelanggan');
+  await hp.goBack(); await siap(hp); assert.strictEqual(await judul(), 'Catatan Toko');
+  await hp.goBack(); await hp.waitForSelector('text=Tekan kembali sekali lagi untuk keluar dari aplikasi.'); assert.strictEqual(await judul(), 'Catatan Toko');
+  await foto(hp, 't21-kembali');
+
+  // Daftar dengan cari dan halaman
+  const dc = await hp.evaluate(() => {
+    const w = A.daftarCari({ data: Array.from({ length: 40 }, (_, i) => ({ n: 'Pelanggan ' + (i + 1) })), per: 15, cari: (x) => x.n, baris: (x) => A.h('li', x.n) });
+    document.getElementById('isi').append(w);
+    const awal = [w.querySelector('.halaman-nav span').textContent, w.querySelectorAll('li').length];
+    w.querySelectorAll('.halaman-nav button')[1].click();
+    const kedua = [w.querySelector('.halaman-nav span').textContent, w.querySelector('li').textContent];
+    w.kotakCari.value = 'pelanggan 3'; w.kotakCari.dispatchEvent(new Event('input'));
+    return new Promise((ok) => setTimeout(() => { ok({ awal, kedua, cari: [...w.querySelectorAll('li')].map((x) => x.textContent), nav: w.querySelector('.halaman-nav').children.length, info: w.querySelector('.jumlah-cari').textContent }); w.remove(); }, 300));
+  });
+  assert.deepStrictEqual(dc.awal, ['1 / 3', 15]); assert.deepStrictEqual(dc.kedua, ['2 / 3', 'Pelanggan 16']);
+  assert.strictEqual(dc.cari.length, 13); assert.ok(dc.cari.every((x) => /3/.test(x)));
+  assert.strictEqual(dc.nav, 0); assert.strictEqual(dc.info, '13 hasil');
 
   // ---------- Admin di laptop ----------
   const pc = await buat({ viewport: { width: 1366, height: 860 } });
   await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('text=Halo, Budi'); await foto(pc, 't11-admin-beranda');
   // Kelompok menu bisa ditutup dan dibuka, dan diingat
-  assert.ok(await pc.locator('nav >> text=Riwayat Toko').isHidden()); await foto(pc, 't19-menu-tertutup');
-  await pc.click('nav .grup-kepala:has-text("Toko Tri Putri")'); assert.ok(await pc.locator('nav >> text=Riwayat Toko').isVisible());
-  await pc.reload(); await pc.waitForSelector('nav .grup-kepala'); assert.ok(await pc.locator('nav >> text=Riwayat Toko').isVisible()); // diingat
+  const riwayatMenu = pc.locator('nav.samping button[data-ke="tokoRiwayat"]');
+  assert.ok(await riwayatMenu.isHidden()); await foto(pc, 't19-menu-tertutup');
+  await pc.click('nav .grup-kepala:has-text("Laporan")'); assert.ok(await riwayatMenu.isVisible());
+  await pc.click('nav .grup-kepala:has-text("Toko")'); assert.ok(await riwayatMenu.isHidden(), 'satu kelompok terbuka: Laporan tertutup saat Toko dibuka');
+  await pc.click('nav .grup-kepala:has-text("Laporan")');
+  await pc.reload(); await pc.waitForSelector('nav .grup-kepala'); assert.ok(await riwayatMenu.isVisible()); // diingat
   await nav(pc, 'Riwayat Toko'); await siap(pc); await pc.waitForSelector('.angka-grid'); await foto(pc, 't12-riwayat');
   await pc.click('li.klik'); await pc.waitForSelector('dialog .hasil-kas'); await foto(pc, 't13-detail');
   await pc.locator('dialog [name=alasan]').fill('Harga breakfast salah'); await pc.click('dialog >> button:text-is("Buka ulang tutup kasir")');

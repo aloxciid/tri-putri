@@ -149,6 +149,7 @@
     });
   }
 
+  var teksCatatan = function (t) { return [t.jenisNama, t.nama, t.bank, t.nominal, A.rp(t.nominal), t.catatan, t.olehNama, t.tanggal].join(' '); };
   function barisCatatan(t, data) {
     var rinci = [t.bank, t.nama && t.jenis !== 'galon' ? t.nama : '', t.jenis === 'galon' ? t.jumlah + ' × ' + t.nama : '',
       t.gratis ? 'admin gratis (' + t.gratis + ')' : t.admin ? 'admin ' + A.rp(t.admin) : '',
@@ -210,18 +211,15 @@
   }
 
   // ---------- Catatan hari ini ----------
-  P.toko = { nama: 'Catatan Toko', grup: 'Toko Tri Putri', urut: 10, role: TOKO, isi: function () {
+  P.toko = { nama: 'Catatan Toko', label: 'Catatan harian', grup: 'Toko', urut: 10, role: TOKO, isi: function () {
     return A.api('tokoHariIni').then(function (d) {
       var kasir = d.uangKemarin + d.ringkasan.kas;
       var saring = h('select', { 'aria-label': 'Tampilkan jenis' }, h('option', { value: '' }, 'Semua catatan'),
         JENIS.filter(function (j) { return d.transaksi.some(function (t) { return t.jenis === j[0]; }); }).map(function (j) { return h('option', { value: j[0] }, j[1]); }));
-      var daftar = h('ul.daftar.catatan-daftar');
-      var tampil = function () {
-        var rows = d.transaksi.filter(function (t) { return !saring.value || t.jenis === saring.value; });
-        daftar.replaceChildren.apply(daftar, rows.length ? rows.map(function (t) { return barisCatatan(t, d); }) : [h('li', h('p.redup', 'Belum ada catatan.'))]);
-      };
-      saring.addEventListener('change', tampil);
-      tampil();
+      var daftar = A.daftarCari({ data: d.transaksi, kelas: 'ul.daftar.catatan-daftar', per: 15, kosong: 'Belum ada catatan sejak tutup kasir terakhir.',
+        placeholder: 'Cari nama, bank, nominal', cari: teksCatatan, alat: d.transaksi.length > 5 && saring,
+        saring: function (t) { return !saring.value || t.jenis === saring.value; }, baris: function (t) { return barisCatatan(t, d); } });
+      saring.addEventListener('change', function () { daftar.segarkan(); });
       return h('div.toko',
         h('section.ringkas-kas',
           h('p', 'Uang kasir di luar penjualan iPos'), h('p.besar', A.rp(kasir)),
@@ -233,7 +231,7 @@
         })),
         h('button.utama.lebar', { type: 'button', onclick: function () { A.buka('tokoTutup'); } }, 'Tutup kasir'),
         laciHomestay(d, 'toko'),
-        h('div.alat', h('h2.subjudul', 'Catatan hari berjalan'), d.transaksi.length > 5 && saring), daftar);
+        h('h2.subjudul', 'Catatan sejak tutup kasir terakhir (' + d.transaksi.length + ')'), daftar);
     });
   } };
 
@@ -256,7 +254,7 @@
     return selisih === 0 ? h('p.hasil-kas.pas', 'PAS') : h('p.hasil-kas.' + (selisih < 0 ? 'kurang' : 'lebih'), (selisih < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(selisih)));
   }
 
-  P.tokoTutup = { nama: 'Tutup Kasir', grup: 'Toko Tri Putri', urut: 11, role: TOKO, isi: function () {
+  P.tokoTutup = { nama: 'Tutup Kasir Toko', label: 'Tutup kasir', grup: 'Toko', urut: 11, role: TOKO, isi: function () {
     return A.api('tokoHariIni').then(function (d) {
       var jamKini = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', hour12: false });
       var kemarin = new Date(Date.parse(d.hariIni + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
@@ -346,17 +344,18 @@
               segarkan();
             }, function (e) { if (e.kode === 'BERUBAH') { A.pesan(e.message, true); segarkan(); } throw e; });
           })),
-        d.opname.length > 0 && h('section', h('h2.subjudul', 'Riwayat opname'), h('ul.daftar', d.opname.map(function (o) {
+        d.opname.length > 0 && h('section', h('h2.subjudul', 'Riwayat opname'), A.daftarCari({ data: d.opname, per: 10, cari: function (o) { return o.nama + ' ' + o.olehNama + ' ' + o.tanggal; },
+          placeholder: 'Cari barang atau nama staff', baris: function (o) {
           return h('li', h('div', h('b', o.nama), h('span.redup', A.tglPanjang(o.tanggal) + ' · ' + o.olehNama), o.catatan && h('span.redup', o.catatan)),
             h('span.tanda.' + (o.selisih === 0 ? 'baik' : 'awas'), o.selisih === 0 ? 'Cocok, ' + o.fisik : o.sistem + ' → ' + o.fisik + ' (' + (o.selisih > 0 ? '+' : '') + o.selisih + ')'));
-        }))));
+        } })));
     });
   };
 
-  P.tokoStok = { nama: 'Stok Galon', grup: 'Toko Tri Putri', urut: 12, role: TOKO, isi: function () { return A.layarStok('tokoStok', 'tokoOpname'); } };
+  P.tokoStok = { nama: 'Stok Galon', label: 'Stok galon', grup: 'Toko', urut: 13, role: TOKO, isi: function () { return A.layarStok('tokoStok', 'tokoOpname'); } };
 
   // ---------- Bon pelanggan ----------
-  P.tokoBon = { nama: 'Bon Pelanggan', grup: 'Toko Tri Putri', urut: 13, role: TOKO, isi: function () {
+  P.tokoBon = { nama: 'Bon Pelanggan', label: 'Bon pelanggan', grup: 'Toko', urut: 12, role: TOKO, isi: function () {
     return A.api('tokoBon').then(function (d) {
       var ada = d.pelanggan.filter(function (p) { return p.saldo > 0; }), lunas = d.pelanggan.filter(function (p) { return p.saldo <= 0; });
       var total = ada.reduce(function (a, p) { return a + p.saldo; }, 0);
@@ -376,8 +375,14 @@
             return A.api('tokoBonAwal', { nama: nama.value, nominal: n.nilai() }).then(function () { dlg.close(); segarkan(); });
           }));
         } }, 'Tambah bon lama'),
-        h('ul.daftar.bon', ada.length ? ada.map(item) : h('li', h('p.redup', 'Tidak ada bon yang belum dibayar.'))),
-        lunas.length > 0 && h('details.lunas', h('summary', 'Sudah lunas (' + lunas.length + ')'), h('ul.daftar.bon', lunas.map(item))));
+        (function () {
+          var tab = A.pilihTombol('bon-tab', [['ada', 'Belum lunas (' + ada.length + ')'], ['lunas', 'Sudah lunas (' + lunas.length + ')']], 'ada', function () { w.segarkan(); });
+          tab.classList.add('pil');
+          var w = A.daftarCari({ data: d.pelanggan, kelas: 'ul.daftar.bon', per: 15, placeholder: 'Cari nama pelanggan', cari: function (p) { return p.nama; },
+            alat: lunas.length > 0 && tab, saring: function (p) { return (tab.nilai() === 'lunas') === (p.saldo <= 0); }, baris: item,
+            kosong: 'Tidak ada bon yang belum dibayar.' });
+          return w;
+        })());
     });
   } };
 
@@ -391,7 +396,8 @@
         h('div.baris-hasil', h('span', 'Laba iPos'), h('b', A.rp(r.laba))), h('div.baris-hasil', h('span', 'Disetor ke bos'), h('b', A.rp(r.setor))),
         h('p.redup', 'Ditutup ' + r.olehNama + ', ' + A.waktu(r.dibuat)), r.catatan && h('p', 'Catatan: ' + r.catatan),
         tabelRincian(r, r.uangKemarin, r.penjualan),
-        h('h3', r.transaksi.length + ' catatan'), h('ul.daftar.catatan-daftar', r.transaksi.map(function (t) { return barisCatatan(t, null); })),
+        h('h3', r.transaksi.length + ' catatan'), A.daftarCari({ data: r.transaksi, kelas: 'ul.daftar.catatan-daftar', per: 10, placeholder: 'Cari nama, bank, nominal',
+          cari: teksCatatan, baris: function (t) { return barisCatatan(t, null); }, kosong: 'Tidak ada catatan.' }),
         r.bisaBuka && A.form([h('p', 'Buka ulang kalau ada catatan yang perlu diperbaiki. Setelah diperbaiki, staff harus tutup kasir lagi.'),
           A.kolom('Alasan', h('input', { name: 'alasan', required: true, maxlength: 200 }))], 'Buka ulang tutup kasir', function (f) {
           return A.api('tokoBukaUlang', { id: r.id, alasan: f.elements.alasan.value }).then(function () { d.close(); A.pesan('Tutup kasir dibuka ulang.'); segarkan(); });
@@ -399,7 +405,7 @@
     }, function (e) { A.ganti(isi, h('p.galat', e.message)); });
   }
 
-  P.tokoRiwayat = { nama: 'Riwayat Toko', grup: 'Toko Tri Putri', urut: 14, role: ADMIN, isi: function () {
+  P.tokoRiwayat = { nama: 'Riwayat Toko', label: 'Riwayat toko', grup: 'Laporan', urut: 42, role: ADMIN, isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
     function muat(b) {
       A.ganti(wadah, A.memuat());
@@ -412,11 +418,11 @@
             angka('Rumah', x.rumah), angka('Breakfast', x.breakfast), angka('Galon / gas', x.galon), angka('Disetor ke bos', x.setor),
             angka('Total kurang', x.kurang, x.kurang ? 'minus' : ''), angka('Total lebih', x.lebih)) : null,
           h('p.redup', r.tutup.length + ' hari tutup kasir' + (r.arsip ? ', dibuka dari arsip' : '')),
-          h('ul.daftar', r.tutup.map(function (k) {
+          A.daftarCari({ data: r.tutup, per: 10, kosong: 'Belum ada tutup kasir di bulan ini.', baris: function (k) {
             return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { detail(k); }, onkeydown: function (e) { if (e.key === 'Enter') detail(k); } },
               h('div', h('b', A.tglPanjang(k.tanggal)), h('span.redup', 'Penjualan ' + A.rp(k.penjualan) + ' · ' + k.olehNama)),
               h('span.tanda.' + (k.selisih === 0 ? 'baik' : 'awas'), k.selisih === 0 ? 'Pas' : (k.selisih < 0 ? 'Kurang ' : 'Lebih ') + A.rp(Math.abs(k.selisih))));
-          })));
+          } }));
       }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
@@ -432,9 +438,10 @@
           A.ganti(hasilCari, h('p.redup', x.jumlah + ' catatan diunduh.'));
           return;
         }
-        A.ganti(hasilCari, h('p.redup', x.jumlah + ' catatan cocok' + (x.terpotong ? ', yang tampil 300 terbaru' : '') + '.'), h('ul.daftar.catatan-daftar', x.transaksi.map(function (t) {
-          var li = barisCatatan(t, null); li.querySelector('.redup:last-of-type') && li.firstChild.append(h('span.redup', A.tglPanjang(t.tanggal))); return li;
-        })));
+        A.ganti(hasilCari, h('p.redup', x.jumlah + ' catatan cocok' + (x.terpotong ? ', yang tampil 300 terbaru' : '') + '.'), A.daftarCari({ data: x.transaksi,
+          kelas: 'ul.daftar.catatan-daftar', per: 15, kosong: 'Tidak ada yang cocok.', baris: function (t) {
+            var li = barisCatatan(t, null); li.firstChild.append(h('span.redup', A.tglPanjang(t.tanggal))); return li;
+          } }));
       }, function (e) { A.ganti(hasilCari, h('p.galat', e.message)); });
     };
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') cari(false); });
@@ -443,7 +450,7 @@
   } };
 
   // ---------- Pengaturan toko (admin) ----------
-  P.tokoAtur = { nama: 'Pengaturan Toko', grup: 'Toko Tri Putri', urut: 15, role: ADMIN, isi: function () {
+  P.tokoAtur = { nama: 'Pengaturan Toko', label: 'Toko', grup: 'Pengaturan', urut: 60, role: ADMIN, isi: function () {
     return A.api('tokoAtur').then(function (d) {
       var baris = d.galon.map(function (g) {
         return { id: g.id, nama: h('input', { value: g.nama, maxlength: 40, required: true, 'aria-label': 'Nama' }), harga: A.uang({ required: true, 'aria-label': 'Harga ' + g.nama }, g.harga),

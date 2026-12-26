@@ -48,11 +48,23 @@
   var IKON = {
     user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10',
     gembok: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+    cari: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
     perisai: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
     tiket: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM10 7v10',
     toko: 'M4 10h16l-1-5H5zM5 10v10h14V10M10 20v-5h4v5',
     gym: 'M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12',
-    rumah: 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6'
+    rumah: 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6',
+    beranda: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
+    grafik: 'M4 20h16M7 16v-5M12 16V7M17 16v-8',
+    atur: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+    menu: 'M4 7h16M4 12h16M4 17h16',
+    catatan: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
+    kasir: 'M3 7h18v12H3zM3 11h18M7 15h3',
+    kasur: 'M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M6.5 11.5h.01',
+    gelas: 'M6 3h12l-2 18H8zM6.5 8h11',
+    kalender: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+    orang: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+    kunci: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'
   };
   A.ikon = function (nama) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
@@ -94,10 +106,54 @@
   A.dialog = function (judul, isi) {
     var d = h('dialog', h('div.dialog-kepala', h('h2', judul),
       h('button.polos', { type: 'button', 'aria-label': 'Tutup', onclick: function () { d.close(); } }, 'Tutup')), isi);
+    // Tombol kembali di HP menutup dialog ini dulu (lihat app.js), bukan meninggalkan halaman
+    if (A.riwayatDialog) A.riwayatDialog(d);
     d.addEventListener('close', function () { d.remove(); });
     document.body.append(d);
     d.showModal();
     return d;
+  };
+
+  /**
+   * Daftar dengan kotak cari dan halaman.
+   * o: { data, baris(item) -> li, cari(item) -> teks yang dicari, saring(item) -> boolean, per, kelas, placeholder, kosong, alat }
+   * Kembalian punya .segarkan() (setelah saringan luar berubah) dan .ganti(dataBaru).
+   */
+  A.daftarCari = function (o) {
+    var per = o.per || 15, hal = 0, data = o.data || [], tunda;
+    var ul = h(o.kelas || 'ul.daftar'), nav = h('div.halaman-nav'), info = h('p.redup.jumlah-cari');
+    var q = o.cari ? h('input.cari', { type: 'search', placeholder: o.placeholder || 'Cari', 'aria-label': o.placeholder || 'Cari', autocomplete: 'off', enterkeyhint: 'search' }) : null;
+    var baris = (q || o.alat) && h('div.cari-baris', q && h('div.dengan-ikon', A.ikon('cari'), q), o.alat);
+    var w = h('div.daftar-cari', baris, info, ul, nav);
+    var rata = function (s) { return String(s === undefined || s === null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+    function hasil() {
+      var kata = q ? rata(q.value).trim().split(/\s+/).filter(Boolean) : [];
+      return data.filter(function (x) {
+        if (o.saring && !o.saring(x)) return false;
+        if (!kata.length) return true;
+        var t = rata(o.cari(x));
+        return kata.every(function (k) { return t.indexOf(k) !== -1; });
+      });
+    }
+    function tampil(gulir) {
+      var rows = hasil(), n = Math.max(1, Math.ceil(rows.length / per)), dicari = q && q.value.trim();
+      if (hal >= n) hal = n - 1;
+      A.ganti(ul, rows.length ? rows.slice(hal * per, hal * per + per).map(o.baris)
+        : h('li.kosong', h('p.redup', dicari ? 'Tidak ada yang cocok dengan "' + dicari + '".' : (o.kosong || 'Belum ada data.'))));
+      info.textContent = dicari ? rows.length + ' hasil' : '';
+      info.hidden = !dicari;
+      if (q) baris.hidden = !o.alat && data.length < (o.cariMin || 6) && !dicari;
+      var ke = function (i) { return function () { hal = i; tampil(true); }; };
+      A.ganti(nav, n > 1 && [h('button', { type: 'button', disabled: hal === 0, onclick: ke(hal - 1), 'aria-label': 'Halaman sebelumnya' }, '‹ Sebelumnya'),
+        h('span', hal + 1 + ' / ' + n), h('button', { type: 'button', disabled: hal >= n - 1, onclick: ke(hal + 1), 'aria-label': 'Halaman berikutnya' }, 'Berikutnya ›')]);
+      if (gulir) w.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    if (q) q.addEventListener('input', function () { clearTimeout(tunda); tunda = setTimeout(function () { hal = 0; tampil(); }, 150); });
+    w.segarkan = function () { hal = 0; tampil(); };
+    w.ganti = function (baru) { data = baru || []; hal = 0; tampil(); };
+    w.kotakCari = q;
+    tampil();
+    return w;
   };
 
   /** Formulir dengan penahan tekan ganda. kirim(form) mengembalikan Promise. */

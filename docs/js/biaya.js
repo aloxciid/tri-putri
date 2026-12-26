@@ -22,7 +22,7 @@
     dlg.classList.add('lebar');
   }
 
-  A.halaman.biaya = { nama: 'Biaya Operasional', grup: 'Laporan', urut: 41, role: ADMIN, isi: function () {
+  A.halaman.biaya = { nama: 'Biaya Operasional', label: 'Biaya operasional', grup: 'Laporan', urut: 41, role: ADMIN, isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', 'aria-label': 'Bulan', onchange: function () { muat(bulan.value); } });
     function muat(bl) {
       A.ganti(wadah, A.memuat(2));
@@ -39,7 +39,11 @@
             A.unduhCsv('Biaya-' + d.bulan + '.csv', [['Tanggal', 'Unit', 'Kategori', 'Keterangan', 'Jumlah', 'Cara bayar', 'Dicatat']]
               .concat(d.biaya.map(function (b) { return [b.tanggal, b.unitNama, b.kategori, b.keterangan, b.jumlah, b.metode === 'tf' ? 'Transfer' : 'Tunai', b.olehNama]; })));
           } }, 'Unduh CSV')),
-          h('ul.daftar.catatan-daftar', d.biaya.length ? d.biaya.map(function (b) {
+          (function () {
+            var unit = h('select', { 'aria-label': 'Saring unit' }, h('option', { value: '' }, 'Semua unit'), Object.keys(d.unit).map(function (u) { return h('option', { value: u }, d.unit[u]); }));
+            var w = A.daftarCari({ data: d.biaya, kelas: 'ul.daftar.catatan-daftar', per: 15, placeholder: 'Cari kategori, keterangan, nominal', alat: d.biaya.length > 5 && unit,
+              cari: function (b) { return [b.kategori, b.keterangan, b.unitNama, b.jumlah, A.rp(b.jumlah), b.olehNama, b.tanggal].join(' '); },
+              saring: function (b) { return !unit.value || b.unit === unit.value; }, kosong: 'Belum ada biaya di bulan ini.', baris: function (b) {
             return h('li.catatan', h('div', h('b', b.kategori + (b.keterangan ? ' · ' + b.keterangan : '')), h('span', b.unitNama),
               h('span.redup', A.tglPanjang(b.tanggal) + ' · ' + (b.metode === 'tf' ? 'Transfer' : 'Tunai') + ' · ' + b.olehNama),
               b.foto && h('span.foto-tautan', h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(b.foto, 'Bukti ' + b.kategori); } }, 'Lihat bukti'))),
@@ -51,7 +55,10 @@
                     return A.api('biayaHapus', { id: b.id, alasan: alasan.value }).then(function () { x2.close(); A.pesan('Dihapus.'); segarkan(); });
                   }, 'bahaya'));
                 } }, 'Hapus'))));
-          }) : h('li', h('p.redup', 'Belum ada biaya di bulan ini.'))),
+            } });
+            unit.addEventListener('change', function () { w.segarkan(); });
+            return w;
+          })(),
           h('details', h('summary', 'Atur kategori biaya'), (function () {
             var t = h('textarea', { rows: d.kategori.length + 1, required: true }, d.kategori.join('\n'));
             return A.form([A.kolom('Satu kategori per baris', t)], 'Simpan kategori', function () {
