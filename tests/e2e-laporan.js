@@ -60,7 +60,11 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const pc = await buat({ viewport: { width: 1366, height: 900 } });
   await masukLayar(pc);
   await pc.waitForSelector('.beranda-lalu'); await foto(pc, 'l6-beranda-admin');
-  assert.match(await pc.locator('.beranda-lalu').innerText(), /Rekap Maret 2027/);
+  assert.ok(await pc.locator('h2.subjudul:text-is("Rekap Maret 2027")').isVisible());
+  // Kartu statistik membuka halamannya
+  assert.strictEqual(await pc.locator('button.stat-kartu').count(), 10);
+  await pc.locator('button.stat-kartu:has-text("Biaya")').click(); await pc.waitForSelector('h1:text-is("Biaya Operasional")'); await siap(pc);
+  await pc.goBack(); await pc.waitForSelector('.beranda-lalu'); await pc.click('.beranda-lalu'); await pc.waitForSelector('h1:text-is("Laporan Gabungan")'); await siap(pc);
   // Catat biaya lewat layar
   await bukaMenu(pc, 'Biaya Operasional'); await siap(pc);
   await pc.click('button:text-is("Catat biaya")'); const bd = pc.locator('dialog');
@@ -83,7 +87,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.emulateMedia({ media: 'print' }); await foto(pc, 'l3-cetak', true); await pc.emulateMedia({ media: 'screen' });
 
   const hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-  await masukLayar(hp); await bukaMenu(hp, 'Laporan Gabungan'); await siap(hp); await hp.waitForSelector('.pahlawan');
+  await masukLayar(hp); await hp.waitForSelector('.beranda-lalu'); await foto(hp, 'l9-beranda-hp');
+  await hp.locator('.beranda-lalu').scrollIntoViewIfNeeded(); await foto(hp, 'l10-beranda-hp-bawah');
+  await bukaMenu(hp, 'Laporan Gabungan'); await siap(hp); await hp.waitForSelector('.pahlawan');
   await foto(hp, 'l4-laporan-hp');
   await hp.locator('.grafik-grid').scrollIntoViewIfNeeded(); await foto(hp, 'l5-grafik-hp');
 

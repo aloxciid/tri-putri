@@ -108,7 +108,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   // ---------- Admin di laptop ----------
   const pc = await buat({ viewport: { width: 1366, height: 860 } });
   await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('text=Halo, Budi');
-  assert.strictEqual(await pc.locator('.kartu.gym button:text-is("Buka")').count(), 1);
+  assert.match(await pc.locator('button.stat-kartu:has(.stat-label:text-is("Gym"))').innerText(), /Rp/);
+  await pc.locator('button.stat-kartu:has(.stat-label:text-is("Gym"))').click(); await pc.waitForSelector('h1:text-is("Kasir Gym")'); await siap(pc);
   await nav(pc, 'Riwayat Gym'); await pc.waitForSelector('.angka-grid'); await foto(pc, 'g10-riwayat');
   assert.match(await pc.locator('.angka-kartu:has-text("Total pendapatan")').innerText(), /Rp1\.070\.000/); // paket 500+200+200, tamu 15+15+50+40, minuman 50
   await pc.click('li.klik'); await pc.locator('dialog h3').first().waitFor(); await foto(pc, 'g11-detail-hari'); await pc.click('dialog .dialog-kepala button');

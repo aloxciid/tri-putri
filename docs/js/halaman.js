@@ -3,38 +3,52 @@
   'use strict';
   var h = A.h, P = A.halaman;
   var ROLE = [['stafftoko', 'Staff Toko'], ['staffgym', 'Staff Gym'], ['staffhomestay', 'Staff Homestay'], ['admin', 'Admin'], ['superadmin', 'Superadmin']];
-  var UNIT = {
-    toko: ['Toko Tri Putri', 'Transfer dan tarik tunai, bayar supplier, bon, galon dan gas, tutup kasir.', ''],
-    gym: ['The Central Gym', 'Tamu harian, member, kasir minuman, dan stok.', ''],
-    homestay: ['Tri Putri Homestay', 'Papan kamar, reservasi, extend, dan pembayaran.', '']
-  };
   var tabel = function (kepala, baris) {
     return h('div.gulir', h('table', h('thead', h('tr', kepala.map(function (k) { return h('th', k); }))), h('tbody', baris)));
   };
   var segarkan = function () { A.buka(A.kini); };
 
+  /** Kartu statistik yang bisa ditekan: membuka halaman tujuannya. */
+  function kartuStat(kelas, label, nilai, ket, ke, ikon) {
+    var bisa = ke && A.halaman[ke] && (!A.halaman[ke].role || A.halaman[ke].role.indexOf(A.user.role) !== -1);
+    return h(bisa ? 'button.stat-kartu' + kelas : 'div.stat-kartu' + kelas, bisa ? { type: 'button', onclick: function () { A.buka(ke); } } : {},
+      h('span.stat-label', ikon && A.ikon(ikon), label), h('b.stat-nilai', nilai), ket && h('span.stat-ket', ket), bisa && h('span.stat-panah', { 'aria-hidden': 'true' }));
+  }
+
   P.beranda = { nama: 'Beranda', ikon: 'beranda', urut: 0, isi: function () {
-    var admin = ['superadmin', 'admin'].indexOf(A.user.role) !== -1, ringkas = h('div');
-    if (admin) {
-      A.ganti(ringkas, A.memuat(1));
-      A.api('beranda').then(function (b) {
-        var r = b.lalu.ringkas, H = b.hariIni;
-        A.ganti(ringkas, h('section.pahlawan.beranda-lalu', h('p', 'Rekap ' + A.namaBulan(b.lalu.bulan)), h('p.besar' + (r.labaBersih < 0 ? '.rugi' : ''), A.rp(r.labaBersih)),
-          h('p.redup', 'Laba bersih · laba kotor ' + A.rp(r.laba) + ' − biaya ' + A.rp(r.biaya)),
-          h('p.redup', 'Toko ' + A.rp(r.labaToko) + ' · Gym ' + A.rp(r.gymBersih) + ' · Homestay ' + A.rp(r.homestayBersih)),
-          h('button', { type: 'button', onclick: function () { A.buka('laporan'); } }, 'Buka laporan lengkap')),
-          h('div.angka-grid',
-            h('div.angka-kartu', h('span', 'Kasir toko di luar iPos'), h('b', A.rp(H.toko.kas))),
-            h('div.angka-kartu', h('span', 'Gym hari ini'), h('b', A.rp(H.gym.pendapatan))),
-            h('div.angka-kartu', h('span', 'Kamar terisi'), h('b', H.homestay.terisi + ' / ' + H.homestay.kamar)),
-            h('div.angka-kartu' + (H.gym.belum + H.homestay.sisa ? '.minus' : ''), h('span', 'Belum dibayar (gym + homestay)'), h('b', A.rp(H.gym.belum + H.homestay.sisa)))));
-      }, function (e) { A.ganti(ringkas, h('p.galat', e.message)); });
+    var admin = ['superadmin', 'admin'].indexOf(A.user.role) !== -1;
+    var sapa = h('p.sapaan', 'Halo, ' + A.user.nama);
+    if (!admin) {
+      // Staff: pintasan ke halaman kerjanya
+      var tujuan = [['toko', 'Catatan harian', 'catatan', '.toko'], ['tokoTutup', 'Tutup kasir toko', 'kasir', '.toko'], ['gym', 'Kasir tamu & member', 'kasir', '.gym'],
+        ['gymMinuman', 'Kasir minuman', 'gelas', '.gym'], ['gymTutup', 'Tutup kasir gym', 'kasir', '.gym'], ['homestay', 'Papan kamar', 'kasur', '.homestay'], ['hsTamu', 'Daftar tamu', 'orang', '.homestay']];
+      return h('div', sapa, h('div.stat-grid', tujuan.filter(function (x) { var p = A.halaman[x[0]]; return p && (!p.role || p.role.indexOf(A.user.role) !== -1); })
+        .map(function (x) { return kartuStat(x[3], x[1], '', '', x[0], x[2]); })));
     }
-    return h('div', h('p.sapaan', 'Halo, ' + A.user.nama), admin && ringkas, h('div.unit', A.user.unit.map(function (u) {
-      var halaman = { toko: 'toko', gym: 'gym', homestay: 'homestay' }[u];
-      return h('section.kartu.' + u, h('h2', UNIT[u][0]), h('p', UNIT[u][1]),
-        halaman ? h('button.utama', { type: 'button', onclick: function () { A.buka(halaman); } }, 'Buka') : h('p.redup', UNIT[u][2]));
-    })));
+    return A.api('beranda').then(function (b) {
+      var r = b.lalu.ringkas, H = b.hariIni, t = H.toko;
+      var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      var tglPendek = function (x) { return Number(x.slice(8, 10)) + ' ' + BLN[Number(x.slice(5, 7)) - 1]; };
+      var tutupTeks = t.terakhir ? 'tutup terakhir ' + tglPendek(t.terakhir) : 'belum pernah tutup kasir';
+      return h('div', sapa,
+        h('h2.subjudul', 'Hari ini'),
+        h('div.stat-grid.tiga',
+          kartuStat('.toko', 'Kasir toko', A.rp(t.kas), 'di luar iPos · ' + tutupTeks, 'toko', 'toko'),
+          kartuStat('.gym', 'Gym', A.rp(H.gym.pendapatan), H.gym.tamu + ' tamu · ' + H.gym.paket + ' member', 'gym', 'gym'),
+          kartuStat('.gym' + (H.gym.belum ? '.awas' : ''), 'Gym belum bayar', A.rp(H.gym.belum), H.gym.belum ? 'perlu ditagih' : 'semua lunas', 'gym', 'kasir'),
+          kartuStat('.homestay', 'Kamar terisi', H.homestay.terisi + ' / ' + H.homestay.kamar, H.homestay.kamar ? Math.round(H.homestay.terisi * 100 / H.homestay.kamar) + '% terisi' : 'belum ada kamar', 'homestay', 'kasur'),
+          kartuStat('.homestay', 'Homestay', A.rp(H.homestay.uang), 'uang masuk hari ini', 'hsTamu', 'rumah'),
+          kartuStat('.homestay' + (H.homestay.sisa ? '.awas' : ''), 'Tamu belum lunas', A.rp(H.homestay.sisa), H.homestay.sisa ? 'sisa tagihan tamu' : 'semua lunas', 'hsTamu', 'orang')),
+        h('h2.subjudul', 'Rekap ' + A.namaBulan(b.lalu.bulan)),
+        h('button.pahlawan.beranda-lalu', { type: 'button', onclick: function () { A.buka('laporan'); } },
+          h('span', 'Laba bersih gabungan'), h('span.besar' + (r.labaBersih < 0 ? '.rugi' : ''), A.rp(r.labaBersih)),
+          h('span.redup', 'laba kotor ' + A.rp(r.laba) + ' − biaya operasional ' + A.rp(r.biaya)), h('span.pahlawan-ajak', 'Buka laporan lengkap ›')),
+        h('div.stat-grid',
+          kartuStat('.toko', 'Laba toko', A.rp(r.labaToko), 'omzet ' + A.rp(r.omzetToko), 'tokoRiwayat', 'toko'),
+          kartuStat('.gym', 'Gym bersih', A.rp(r.gymBersih), 'pendapatan ' + A.rp(r.gym), 'gymRiwayat', 'gym'),
+          kartuStat('.homestay', 'Homestay bersih', A.rp(r.homestayBersih), 'diterima ' + A.rp(r.homestay), 'hsRiwayat', 'rumah'),
+          kartuStat('', 'Biaya', A.rp(r.biaya), 'gaji, listrik, dll.', 'biaya', 'grafik')));
+    });
   } };
 
   // ---------- Kelola akun ----------

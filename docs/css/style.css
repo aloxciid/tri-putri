@@ -329,7 +329,31 @@ input[type=search] { margin-bottom: 12px; }
 .wa:hover { border-color: #25a35a; }
 .alat-cari { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .alat-cari input[type=search] { flex: 1 1 220px; margin: 0; }
-.beranda-lalu { margin: 6px 0 18px; }
+.beranda-lalu { display: grid; gap: 2px; width: 100%; margin: 0 0 10px; text-align: left; border: 0; font: inherit; cursor: pointer; }
+.beranda-lalu > span:first-child { color: #ddd6c4; }
+.beranda-lalu .besar { display: block; }
+.pahlawan-ajak { margin-top: 8px; color: var(--emas); font-weight: 700; }
+.beranda-lalu:hover .pahlawan-ajak { text-decoration: underline; }
+/* Kartu statistik beranda: ditekan membuka halamannya */
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 22px; }
+@media (min-width: 860px) { .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .stat-grid.tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 859px) {
+  .stat-kartu { padding: 12px; }
+  .stat-nilai { font-size: 19px; overflow-wrap: anywhere; }
+  .stat-panah { display: none; }
+}
+.stat-kartu { position: relative; display: grid; gap: 4px; align-content: start; min-height: 0; padding: 14px 40px 14px 16px; text-align: left; font: inherit; color: var(--tinta, inherit);
+  background: var(--kertas); border: 1px solid var(--garis); border-left: 4px solid #b8a66a; border-radius: 12px; }
+button.stat-kartu { cursor: pointer; }
+button.stat-kartu:hover { border-color: #b8860b; background: #fffdf6; }
+.stat-kartu.toko { border-left-color: var(--toko); } .stat-kartu.gym { border-left-color: var(--gym); } .stat-kartu.homestay { border-left-color: var(--homestay); }
+.stat-label { display: flex; gap: 8px; align-items: center; color: var(--redup); font-size: 14px; font-weight: 600; }
+.stat-label .ikon { width: 18px; height: 18px; }
+.stat-nilai { font-size: 22px; font-variant-numeric: tabular-nums; }
+.stat-nilai:empty { display: none; }
+.stat-kartu.awas .stat-nilai { color: var(--merah); }
+.stat-ket { color: var(--redup); font-size: 13px; }
+.stat-panah { position: absolute; right: 16px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border: solid #a39d90; border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .bon-tamu { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #fff8e3; }
 .bon-tamu h3 { margin: 0 0 6px; }
 .tombol-dua { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 8px; }
