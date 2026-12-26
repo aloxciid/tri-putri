@@ -13,7 +13,7 @@ ctx.setup();
 const bos = m.aktivasiLog(), KB = kunci('rahasiaBesar77', bos.user);
 ok(api('aktivasi', { username: bos.user, kode: bos.kode, kunci: KB }));
 const sa = ok(api('masuk', { username: bos.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa));
-ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
+const rahasiaSa = ok(api('mulai2fa', {}, sa)).rahasia; ok(api('aktifkan2fa', { kode: totp(rahasiaSa) }, sa));
 const T = {};
 const masuk = () => ['admin', 'stafftoko', 'staffgym', 'staffhomestay'].forEach((role) => {
   const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u);
@@ -98,5 +98,26 @@ cek('email laporan tanggal 1: rekap bulan lalu + cek keamanan ke pemilik akun', 
   assert.ok(!/<script/i.test(s.htmlBody));
   assert.ok(gas.triggers.some((t) => t.getHandlerFunction() === 'laporanBulanan'));
   assert.strictEqual(ctx.periksaLog_(), '');
+});
+cek('kosongkan data latihan: superadmin, ketik KOSONGKAN, salinan lengkap, akun dan pengaturan tetap', () => {
+  masuk(); const sa2 = ok(api('masuk', { username: bos.user, kunci: KB, kode: totp(rahasiaSa) })).token;
+  tolak(api('kosongkanLatihan', { konfirmasi: 'KOSONGKAN' }, adm()), 'AKSES');
+  tolak(api('kosongkanLatihan', { konfirmasi: 'KOSONGKAN' }, sa2), 'KONFIRMASI');
+  ok(api('konfirmasi', { kunci: KB }, sa2));
+  tolak(api('kosongkanLatihan', { konfirmasi: 'kosong' }, sa2), '', /Ketik KOSONGKAN/);
+  ok(api('gymSimpan', { kategori: 'local', paket: '1m', metode: 'tunai', mulai: '2027-07-01', nama: 'Latihan' }, T.staffgym));
+  const sebelum = {}; ctx.TABEL_LATIHAN.forEach((t) => { sebelum[t] = tabel(t).length; });
+  const users = tabel('Users').length, kamar = ok(api('hsAtur', {}, adm())).kamar.length, logSebelum = tabel('Log').length;
+  assert.ok(sebelum.Toko_Transaksi > 0 && sebelum.Gym_Kunjungan > 0 && sebelum.Hs_Reservasi > 0 && sebelum.Biaya > 0);
+  const x = ok(api('kosongkanLatihan', { konfirmasi: ' KOSONGKAN ' }, sa2));
+  ctx.TABEL_LATIHAN.forEach((t) => assert.strictEqual(tabel(t).length, 0, t));
+  assert.strictEqual(tabel('Users').length, users); assert.strictEqual(ok(api('hsAtur', {}, adm())).kamar.length, kamar);
+  assert.strictEqual(ok(api('tokoHariIni', {}, T.stafftoko)).uangKemarin, 0); assert.strictEqual(ok(api('tokoHariIni', {}, T.stafftoko)).terakhir, '');
+  const f = Object.values(gas.files).find((z) => z.name === x.file); assert.ok(f && f.ss.getSheetByName('Toko_Transaksi'));
+  assert.strictEqual(ctx.bacaTabel_('Toko_Transaksi', f.ss).length, sebelum.Toko_Transaksi);
+  assert.ok(tabel('Log').length > logSebelum && tabel('Log').some((l) => l.aksi === 'KOSONGKAN_LATIHAN')); assert.strictEqual(ctx.periksaLog_(), '');
+  assert.ok(Object.values(gas.files).some((z) => /^Backup_/.test(z.name)));
+  ctx.tambahBaris_('Arsip_Index', [{ bulan: '2027-06', fileId: 'x', jumlah: '0', dibuat: '' }]);
+  ok(api('konfirmasi', { kunci: KB }, sa2)); tolak(api('kosongkanLatihan', { konfirmasi: 'KOSONGKAN' }, sa2), '', /sudah pernah berjalan/);
 });
 console.log('\n' + n + ' pengujian fitur lulus');

@@ -120,6 +120,43 @@ function buatBackup_(user) {
   return { nama: nama };
 }
 
+// ---------- Kosongkan data latihan ----------
+// Dipakai sekali sebelum aplikasi dipakai sungguhan. Akun, pengaturan (harga, kamar, paket, layanan), foto, dan log tetap.
+var TABEL_LATIHAN = ['Toko_Transaksi', 'Toko_Tutup', 'Toko_Pelanggan', 'Toko_Supplier', 'Toko_Opname', 'Gym_Kunjungan', 'Gym_Member',
+  'Gym_Penjualan', 'Gym_Opname', 'Hs_Reservasi', 'Hs_Tambahan', 'Hs_Bayar', 'Biaya', 'Rekap_Bulanan'];
+
+function aksiKosongkanLatihan_(d, sesi) {
+  if (String(d.konfirmasi || '').trim() !== 'KOSONGKAN') throw tolak_('Ketik KOSONGKAN (huruf besar) untuk melanjutkan.');
+  if (bacaTabel_('Arsip_Index').length) {
+    throw tolak_('Arsip bulanan sudah pernah berjalan, artinya aplikasi sudah dipakai sungguhan. Data tidak dikosongkan.');
+  }
+  buatBackup_(sesi); // jaga-jaga: salinan lengkap sebelum dikosongkan
+  var nama = 'LATIHAN Tri Putri ' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HHmm');
+  var ss = SpreadsheetApp.create(nama);
+  DriveApp.getFileById(ss.getId()).moveTo(subfolder_(subfolder_(folderUtama_(), 'Arsip'), 'Latihan'));
+  _ssCache[ss.getId()] = ss;
+  var data = {}, jumlah = {};
+  TABEL_LATIHAN.forEach(function (t) {
+    data[t] = bacaTabel_(t);
+    siapkanSheet_(ss, t);
+    tambahBaris_(t, data[t], ss);
+  });
+  ss.getSheets().forEach(function (sh) { if (TABEL_LATIHAN.indexOf(sh.getName()) === -1 && sh.getLastRow() === 0) ss.deleteSheet(sh); });
+  SpreadsheetApp.flush();
+  // Hapus dari database utama hanya kalau salinannya lengkap
+  TABEL_LATIHAN.forEach(function (t) {
+    if (bacaTabel_(t, ss).length !== data[t].length) throw new Error('Salinan ' + t + ' tidak lengkap. Data utama tidak dikosongkan.');
+  });
+  TABEL_LATIHAN.forEach(function (t) {
+    hapusBaris_(t, data[t].map(function (r) { return r._row; }));
+    if (data[t].length) jumlah[t] = data[t].length;
+  });
+  setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });
+  var total = Object.keys(jumlah).reduce(function (a, t) { return a + jumlah[t]; }, 0);
+  catat_(sesi, 'KOSONGKAN_LATIHAN', total + ' baris dipindah ke ' + nama + ': ' + Object.keys(jumlah).map(function (t) { return t + ' ' + jumlah[t]; }).join(', ').slice(0, 220));
+  return { total: total, jumlah: jumlah, file: nama };
+}
+
 function aksiDaftarArsip_() {
   return {
     arsip: bacaTabel_('Arsip_Index').map(function (r) {

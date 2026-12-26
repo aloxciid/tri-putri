@@ -36,6 +36,7 @@ function rute_() {
     daftarArsip:   { f: aksiDaftarArsip_, role: S },
     arsipkan:      { f: aksiArsipkan_, role: S, tulis: true, ulang: true },
     backup:        { f: aksiBackup_, role: S, tulis: true, ulang: true },
+    kosongkanLatihan: { f: aksiKosongkanLatihan_, role: S, tulis: true, ulang: true },
 
     lihatFoto:     { f: aksiLihatFoto_, role: '*' }, // akses per unit diperiksa di dalam
 

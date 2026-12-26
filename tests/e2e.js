@@ -54,7 +54,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   for (const [n, f] of [['Log Aktivitas', '8-log-hp'], ['Arsip & Backup', '9-arsip-hp'], ['Cek Keamanan', '10-keamanan-hp'], ['Akun Saya', '11-saya-hp']]) { await ke(hp, n); await hp.waitForTimeout(400); await foto(hp, f); }
   await ke(hp, 'Akun Saya'); await hp.getByLabel('Nama tampilan').fill('Pak Bos'); await hp.click('button:text-is("Simpan nama")'); await hp.waitForSelector('text=Nama disimpan.');
   assert.strictEqual(await hp.locator('#nama-saya').innerText(), 'Pak Bos');
-  await ke(hp, 'Arsip & Backup'); await hp.click('text=Backup sekarang'); await hp.waitForSelector('text=dibuat.');
+  await ke(hp, 'Arsip & Backup'); await hp.locator('.kartu.latihan').scrollIntoViewIfNeeded(); await foto(hp, '16-latihan-hp');
+  await hp.evaluate(() => scrollTo(0, 0)); await hp.click('text=Backup sekarang'); await hp.waitForSelector('text=dibuat.');
   await hp.reload(); await hp.waitForSelector('text=Halo, Pak Bos');
 
   // Staff toko di laptop: hanya unitnya sendiri

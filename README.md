@@ -92,6 +92,7 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - **WhatsApp** (gratis, lewat link wa.me): kwitansi tamu homestay dan member gym (bahasa Inggris untuk tamu asing), pengingat member gym yang habis dalam 3 hari atau baru habis, dan ringkasan tutup kasir ke nomor bos (diisi di Pengaturan Toko).
 - **Pindah kamar kapan saja:** malam sebelum tanggal pindah tetap di kamar lama, tagihan tetap satu, harga lama dipertahankan kecuali dipilih harga kamar baru.
 - **Cari dan unduh CSV** di Riwayat Toko, Riwayat Gym, dan Riwayat Homestay.
+- **Kosongkan data latihan** (Arsip & Backup, superadmin): setelah staff mencoba dengan data pura-pura, semua catatan transaksi, member, tamu, bon, biaya, dan rekap dipindah ke file `LATIHAN` di Drive. Akun, pengaturan, stok, foto, dan log tetap. Database dibackup dulu, perlu password dan mengetik `KOSONGKAN`, dan hanya bisa dipakai sebelum arsip bulanan pertama.
 
 Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta izin baru (mengirim email atas nama Anda dan melihat alamat email akun) untuk email laporan bulanan.
 

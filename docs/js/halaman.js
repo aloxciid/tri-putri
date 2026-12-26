@@ -112,9 +112,32 @@
           tombol('Backup sekarang', 'backup', function (x) { return x.nama + ' dibuat.'; }))),
         r.arsip.length > 0 && tabel(['Bulan', 'Jumlah baris', 'Dibuat'], r.arsip.map(function (x) {
           return h('tr', h('td', A.namaBulan(x.bulan)), h('td', x.jumlah), h('td', A.waktu(x.dibuat)));
-        })));
+        })),
+        !r.arsip.length && kosongkanLatihan());
     });
   } };
+
+  /** Hanya tampil sebelum arsip bulanan pertama berjalan. */
+  function kosongkanLatihan() {
+    var ketik = h('input', { required: true, maxlength: 20, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'KOSONGKAN' });
+    return h('section.kartu.latihan', h('h2', 'Kosongkan data latihan'),
+      h('p', 'Pakai sekali, setelah staff selesai mencoba aplikasi dan sebelum dipakai sungguhan.'),
+      h('ul', h('li', h('b', 'Dipindah ke file LATIHAN di Drive: '), 'semua catatan toko, tutup kasir, bon, supplier, kunjungan dan member gym, penjualan minuman, tamu homestay, pembayaran, biaya, opname, dan rekap.'),
+        h('li', h('b', 'Tetap: '), 'akun, harga, stok, kamar, paket, layanan, foto, dan log.')),
+      h('p.redup', 'Database dibackup otomatis dulu. Fungsi ini tidak bisa dipakai lagi setelah arsip bulanan pertama berjalan.'),
+      A.form([A.kolom('Ketik KOSONGKAN untuk melanjutkan', ketik)], 'Kosongkan data latihan', function () {
+        return A.api('kosongkanLatihan', { konfirmasi: ketik.value }).then(function (x) {
+          A.dialog('Data latihan sudah dikosongkan', h('div', h('p', x.total + ' baris dipindah ke file ' + x.file + ' (folder TRI PUTRI/Arsip/Latihan).'),
+            h('p', h('b', 'Langkah berikutnya:')), h('ol',
+              h('li', 'Stok Galon dan Stok Minuman: hitung ulang lalu isi lewat Opname.'),
+              h('li', 'Pengaturan Toko: isi uang kasir awal.'),
+              h('li', 'Bon Pelanggan: tambah bon lama yang belum lunas.'),
+              h('li', 'Gym: daftarkan ulang member yang masih aktif.'),
+              h('li', 'Homestay: masukkan tamu yang sedang menginap dan pesanan yang sudah ada.'))));
+          segarkan();
+        });
+      }, 'bahaya'));
+  }
 
   P.keamanan = { nama: 'Cek Keamanan', grup: 'Sistem', urut: 53, role: ['superadmin'], isi: function () {
     return A.api('cekKeamanan').then(function (r) {

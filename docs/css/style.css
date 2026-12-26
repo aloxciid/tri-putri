@@ -258,6 +258,8 @@ input[type=search] { margin-bottom: 12px; }
 .kartu .baris-hasil { padding: 4px 0; border-bottom: 1px dashed #ece8de; font-size: 15px; }
 .baris-hasil.minus b { color: var(--merah); }
 .kartu.antar { margin-bottom: 8px; }
+.kartu.latihan { margin-top: 18px; border-color: #f1c7bf; background: #fffaf8; }
+.kartu.latihan ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .grafik-grid { display: grid; gap: 14px; margin: 10px 0 16px; }
 .grafik { margin: 0; padding: 16px 16px 10px; background: var(--kertas); border: 1px solid var(--garis); border-radius: 14px; }
 .grafik figcaption { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-weight: 700; }
