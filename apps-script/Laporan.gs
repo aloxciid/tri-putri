@@ -53,7 +53,8 @@ function laporanHariIni_() {
   };
 }
 
-function aksiLaporan_(d) {
+function aksiLaporan_(d) { return bacaSekali_(function () { return laporanLengkap_(d); }); }
+function laporanLengkap_(d) {
   var bulan = String(d.bulan || bulanIni_());
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
   var arsipSet = {};
@@ -74,7 +75,8 @@ function aksiLaporan_(d) {
 function bulanLalu_() { return geserBulan_(bulanIni_(), -1); }
 
 /** Kartu beranda admin: rekap bulan lalu dan keadaan hari ini. */
-function aksiBeranda_() {
+function aksiBeranda_() { return bacaSekali_(berandaIsi_); }
+function berandaIsi_() {
   var arsipSet = {};
   bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
   var lalu = laporanBulan_(bulanLalu_(), true, arsipSet);

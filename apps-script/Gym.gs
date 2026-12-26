@@ -197,10 +197,13 @@ function aksiGymLunas_(d, sesi) {
 
 function aksiGymMember_(d, sesi) {
   sesiGym_(sesi);
-  var hari = hariIni_(), semua = barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== ''; });
+  var hari = hariIni_(), daftar = bacaTabel_('Gym_Member'), id = {};
+  daftar.forEach(function (m) { id[m.id] = true; });
+  // Riwayat paket hanya dicari kalau ada member
+  var semua = daftar.length ? barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== '' && id[v]; }) : [];
   return {
     hariIni: hari,
-    member: bacaTabel_('Gym_Member').map(function (m) {
+    member: daftar.map(function (m) {
       var o = publikMember_(m, hari);
       o.riwayat = semua.filter(function (k) { return k.memberId === m.id; }).reverse().map(function (k) { return publikKunjungan_(k, sesi, hari); });
       return o;

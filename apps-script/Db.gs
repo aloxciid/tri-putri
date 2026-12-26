@@ -43,7 +43,23 @@ function sheet_(nama, ss) {
 }
 
 /** Baca satu tabel menjadi array objek; _row = nomor baris di sheet. */
+// Untuk layar yang hanya membaca (laporan, beranda): satu tabel cukup dibaca sekali per permintaan.
+var _bacaCache = null;
+function bacaSekali_(fn) {
+  var lama = _bacaCache;
+  _bacaCache = lama || {};
+  try { return fn(); } finally { _bacaCache = lama; }
+}
+
 function bacaTabel_(nama, ss) {
+  if (_bacaCache && !ss) {
+    if (!_bacaCache[nama]) _bacaCache[nama] = bacaTabelLangsung_(nama);
+    return _bacaCache[nama].slice();
+  }
+  return bacaTabelLangsung_(nama, ss);
+}
+
+function bacaTabelLangsung_(nama, ss) {
   var sh = sheet_(nama, ss), kolom = SKEMA[nama], n = sh.getLastRow(), hasil = [];
   if (n < 2) return hasil;
   sh.getRange(2, 1, n - 1, kolom.length).getValues().forEach(function (r, i) {

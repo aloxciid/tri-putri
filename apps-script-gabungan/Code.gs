@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.0.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.0.1',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -151,7 +151,23 @@ function sheet_(nama, ss) {
 }
 
 /** Baca satu tabel menjadi array objek; _row = nomor baris di sheet. */
+// Untuk layar yang hanya membaca (laporan, beranda): satu tabel cukup dibaca sekali per permintaan.
+var _bacaCache = null;
+function bacaSekali_(fn) {
+  var lama = _bacaCache;
+  _bacaCache = lama || {};
+  try { return fn(); } finally { _bacaCache = lama; }
+}
+
 function bacaTabel_(nama, ss) {
+  if (_bacaCache && !ss) {
+    if (!_bacaCache[nama]) _bacaCache[nama] = bacaTabelLangsung_(nama);
+    return _bacaCache[nama].slice();
+  }
+  return bacaTabelLangsung_(nama, ss);
+}
+
+function bacaTabelLangsung_(nama, ss) {
   var sh = sheet_(nama, ss), kolom = SKEMA[nama], n = sh.getLastRow(), hasil = [];
   if (n < 2) return hasil;
   sh.getRange(2, 1, n - 1, kolom.length).getValues().forEach(function (r, i) {
@@ -1903,10 +1919,13 @@ function aksiGymLunas_(d, sesi) {
 
 function aksiGymMember_(d, sesi) {
   sesiGym_(sesi);
-  var hari = hariIni_(), semua = barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== ''; });
+  var hari = hariIni_(), daftar = bacaTabel_('Gym_Member'), id = {};
+  daftar.forEach(function (m) { id[m.id] = true; });
+  // Riwayat paket hanya dicari kalau ada member
+  var semua = daftar.length ? barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== '' && id[v]; }) : [];
   return {
     hariIni: hari,
-    member: bacaTabel_('Gym_Member').map(function (m) {
+    member: daftar.map(function (m) {
       var o = publikMember_(m, hari);
       o.riwayat = semua.filter(function (k) { return k.memberId === m.id; }).reverse().map(function (k) { return publikKunjungan_(k, sesi, hari); });
       return o;
@@ -2848,7 +2867,8 @@ function laporanHariIni_() {
   };
 }
 
-function aksiLaporan_(d) {
+function aksiLaporan_(d) { return bacaSekali_(function () { return laporanLengkap_(d); }); }
+function laporanLengkap_(d) {
   var bulan = String(d.bulan || bulanIni_());
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
   var arsipSet = {};
@@ -2869,7 +2889,8 @@ function aksiLaporan_(d) {
 function bulanLalu_() { return geserBulan_(bulanIni_(), -1); }
 
 /** Kartu beranda admin: rekap bulan lalu dan keadaan hari ini. */
-function aksiBeranda_() {
+function aksiBeranda_() { return bacaSekali_(berandaIsi_); }
+function berandaIsi_() {
   var arsipSet = {};
   bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
   var lalu = laporanBulan_(bulanLalu_(), true, arsipSet);
