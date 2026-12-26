@@ -102,7 +102,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 |---|---|---|
 | Usaha | Toko + homestay dekat toko | Gym + homestay dekat gym |
 | Dikelola | Staff toko | Staff gym |
-| Tutup kasir | Tutup Kasir (toko) ikut menghitung bayar tunai tamu homestay lokasi ini dan pengeluaran kas | Tutup Kasir Gym: tamu dan member tunai, minuman tunai, bayar tunai tamu homestay lokasi ini, dikurangi pengeluaran kas |
+| Tutup kasir (admin/superadmin) | Tutup Kasir (toko) ikut menghitung bayar tunai tamu homestay lokasi ini dan pengeluaran kas | Tutup Kasir Gym: tamu dan member tunai, minuman tunai, bayar tunai tamu homestay lokasi ini, dikurangi pengeluaran kas |
 
 - Setiap kamar punya lokasi (Pengaturan Homestay). Staff hanya melihat kamar dan tamu di lokasinya; admin melihat semua.
 - **Pengeluaran kas**: staff mencatat belanja kecil dari laci (sabun, es batu, galon, perbaikan kecil). Mengurangi tutup kasir dan masuk laporan sebagai biaya unitnya.

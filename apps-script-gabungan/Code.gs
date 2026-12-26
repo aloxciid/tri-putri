@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.1.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.2.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -3215,7 +3215,7 @@ function rute_() {
     tokoHariIni:   { f: aksiTokoHariIni_, role: T },
     tokoSimpan:    { f: aksiTokoSimpan_, role: T, tulis: true, besar: true },
     tokoHapus:     { f: aksiTokoHapus_, role: T, tulis: true },
-    tokoTutup:     { f: aksiTokoTutup_, role: T, tulis: true },
+    tokoTutup:     { f: aksiTokoTutup_, role: A, tulis: true }, // tutup kasir hanya admin dan superadmin
     tokoStok:      { f: aksiTokoStok_, role: T },
     tokoOpname:    { f: aksiTokoOpname_, role: T, tulis: true },
     tokoBon:       { f: aksiTokoBon_, role: T },
@@ -3239,8 +3239,8 @@ function rute_() {
     gymRiwayat:    { f: aksiGymRiwayat_, role: A },
     gymAtur:       { f: aksiGymAtur_, role: A },
     gymSimpanAtur: { f: aksiGymSimpanAtur_, role: A, tulis: true },
-    gymKasir:      { f: aksiGymKasir_, role: G },
-    gymTutup:      { f: aksiGymTutup_, role: G, tulis: true },
+    gymKasir:      { f: aksiGymKasir_, role: A },
+    gymTutup:      { f: aksiGymTutup_, role: A, tulis: true },
     gymRiwayatTutup: { f: aksiGymRiwayatTutup_, role: A },
     gymBukaUlang:  { f: aksiGymBukaUlang_, role: A, tulis: true, ulang: true },
     kasSimpan:     { f: aksiKasSimpan_, role: H, tulis: true, besar: true },

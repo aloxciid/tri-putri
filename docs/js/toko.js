@@ -259,7 +259,8 @@
         h('div.tombol-catat', JENIS.map(function (j) {
           return h('button', { type: 'button', onclick: function () { formulir(j[0], d); } }, h('span.ikon-tanda.' + (j[2] === '+' ? 'plus' : j[2] === '−' ? 'minus' : 'nol'), { 'aria-hidden': 'true' }, j[2]), j[1]);
         })),
-        h('button.utama.lebar', { type: 'button', onclick: function () { A.buka('tokoTutup'); } }, 'Tutup kasir'),
+        ADMIN.indexOf(A.user.role) !== -1 ? h('button.utama.lebar', { type: 'button', onclick: function () { A.buka('tokoTutup'); } }, 'Tutup kasir')
+          : h('p.redup.catatan-tutup', 'Tutup kasir dilakukan oleh admin.'),
         laciHomestay(d, 'toko'),
         h('h2.subjudul', 'Catatan sejak tutup kasir terakhir (' + d.transaksi.length + ')'), daftar);
     });
@@ -284,7 +285,7 @@
     return selisih === 0 ? h('p.hasil-kas.pas', 'PAS') : h('p.hasil-kas.' + (selisih < 0 ? 'kurang' : 'lebih'), (selisih < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(selisih)));
   }
 
-  P.tokoTutup = { nama: 'Tutup Kasir Toko', label: 'Tutup kasir', grup: 'Toko', urut: 11, role: TOKO, isi: function () {
+  P.tokoTutup = { nama: 'Tutup Kasir Toko', label: 'Tutup kasir', grup: 'Toko', urut: 11, role: ADMIN, isi: function () {
     return A.api('tokoHariIni').then(function (d) {
       var jamKini = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', hour12: false });
       var kemarin = new Date(Date.parse(d.hariIni + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);

@@ -84,7 +84,7 @@ cek('tutup kasir mengembalikan nomor WA bos; cari catatan toko sebulan', () => {
   ok(api('tokoSimpan', { jenis: 'transfer', nominal: 750000, bank: 'BRI', admin: 10000, nama: 'Pak Haji Amin' }, T.stafftoko));
   ok(api('tokoSimpan', { jenis: 'rumah', nama: 'Gula', nominal: 20000 }, T.stafftoko));
   const h = ok(api('tokoHariIni', {}, T.stafftoko)), s = h.uangKemarin + 100000 + h.ringkasan.kas;
-  const t = ok(api('tokoTutup', { tanggal: '2027-06-10', penjualan: 100000, laba: 10000, fisik: s, setor: s, seharusnya: s }, T.stafftoko));
+  const t = ok(api('tokoTutup', { tanggal: '2027-06-10', penjualan: 100000, laba: 10000, fisik: s, setor: s, seharusnya: s }, adm()));
   assert.strictEqual(t.waBos, '0812 3456 7890'); assert.strictEqual(t.fisik, s);
   tolak(api('tokoCari', { bulan: '2027-06' }, T.stafftoko), 'AKSES');
   const c = ok(api('tokoCari', { bulan: '2027-06', q: 'haji amin' }, adm())); assert.strictEqual(c.jumlah, 1); assert.ok(c.transaksi[0].ditutup);

@@ -46,7 +46,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.getByLabel('Nama', { exact: true }).fill('Ani <img src=x onerror=alert(1)>'); await hp.getByLabel(/^Username/).fill('ani.toko');
   await hp.click('button:text-is("Simpan")'); await hp.waitForSelector('text=tanpa simbol khusus');
   await hp.getByLabel('Nama', { exact: true }).fill('Ani'); await hp.click('button:text-is("Simpan")');
-  const kode = await hp.locator('code.kunci').innerText(); await foto(hp, '6-kode-hp'); await hp.click('dialog >> text=Tutup'); await foto(hp, '7-akun-hp');
+  const kode = await hp.locator('code.kunci').innerText(); await foto(hp, '6-kode-hp'); await hp.click('dialog button[aria-label="Tutup"]'); await foto(hp, '7-akun-hp');
   for (const [n, f] of [['Log Aktivitas', '8-log-hp'], ['Arsip & Backup', '9-arsip-hp'], ['Cek Keamanan', '10-keamanan-hp'], ['Akun Saya', '11-saya-hp']]) { await ke(hp, n); await hp.waitForTimeout(400); await foto(hp, f); }
   await ke(hp, 'Akun Saya'); await hp.getByLabel('Nama tampilan').fill('Pak Bos'); await hp.click('button:text-is("Simpan nama")'); await hp.waitForSelector('text=Nama disimpan.');
   assert.strictEqual(await hp.locator('#nama-saya').innerText(), 'Pak Bos');

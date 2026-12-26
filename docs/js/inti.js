@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.1.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.2.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -49,6 +49,8 @@
     user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10',
     gembok: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
     cari: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+    mata: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+    mataTutup: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 4l16 16',
     perisai: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
     tiket: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM10 7v10',
     toko: 'M4 10h16l-1-5H5zM5 10v10h14V10M10 20v-5h4v5',
@@ -81,11 +83,13 @@
   };
   A.sandi = function (atribut) {
     var i = h('input', Object.assign({ type: 'password', required: true, maxlength: 100, autocapitalize: 'none', spellcheck: 'false' }, atribut));
-    var b = h('button.lihat', { type: 'button', 'aria-label': 'Tampilkan password', onclick: function () {
+    var b = h('button.lihat', { type: 'button', 'aria-label': 'Tampilkan password', 'aria-pressed': 'false', onclick: function () {
       var buka = i.type === 'password';
       i.type = buka ? 'text' : 'password';
-      b.textContent = buka ? 'Tutup' : 'Lihat';
-    } }, 'Lihat');
+      b.setAttribute('aria-label', buka ? 'Sembunyikan password' : 'Tampilkan password');
+      b.setAttribute('aria-pressed', buka ? 'true' : 'false');
+      A.ganti(b, A.ikon(buka ? 'mataTutup' : 'mata'));
+    } }, A.ikon('mata'));
     var w = h('span.sandi', i, b);
     w.input = i;
     return w;
@@ -105,7 +109,7 @@
   /** Dialog bawaan browser: fokus terkurung dan Esc berfungsi. */
   A.dialog = function (judul, isi) {
     var d = h('dialog', h('div.dialog-kepala', h('h2', judul),
-      h('button.polos', { type: 'button', 'aria-label': 'Tutup', onclick: function () { d.close(); } }, 'Tutup')), isi);
+      h('button.polos.tutup-x', { type: 'button', 'aria-label': 'Tutup', title: 'Tutup', onclick: function () { d.close(); } }, '×')), isi);
     // Tombol kembali di HP menutup dialog ini dulu (lihat app.js), bukan meninggalkan halaman
     if (A.riwayatDialog) A.riwayatDialog(d);
     d.addEventListener('close', function () { d.remove(); });

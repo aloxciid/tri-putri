@@ -41,7 +41,7 @@ cek('tutup kasir toko ikut menghitung uang tunai tamu homestay lokasi toko dan p
   assert.strictEqual(h.ringkasan.masuk['Bayar tunai tamu homestay'], 600000); assert.strictEqual(h.ringkasan.keluar['Pengeluaran kas'], 25000);
   assert.strictEqual(h.ringkasan.kas, 510000 + 600000 - 25000); assert.strictEqual(h.kas.length, 1); assert.strictEqual(h.tamuHomestay[0].tamu, 'Anna');
   const s = h.uangKemarin + 1000000 + h.ringkasan.kas;
-  ok(api('tokoTutup', { tanggal: '2027-06-10', penjualan: 1000000, laba: 100000, fisik: s, setor: s - 200000, seharusnya: s }, toko()));
+  ok(api('tokoTutup', { tanggal: '2027-06-10', penjualan: 1000000, laba: 100000, fisik: s, setor: s - 200000, seharusnya: s }, adm()));
   const b = tabel('Hs_Bayar'); assert.ok(b.find((x) => x.metode === 'tunai').tutup.startsWith('K')); assert.strictEqual(b.find((x) => x.metode === 'tf').tutup, '-');
   assert.ok(tabel('Kas')[0].tutup.startsWith('K'));
   tolak(api('hsHapusItem', { jenis: 'bayar', id: b.find((x) => x.metode === 'tunai').id }, adm()), '', /tutup kasir/);
@@ -53,7 +53,7 @@ cek('buka ulang tutup kasir toko melepas uang homestay dan kas', () => {
   ok(api('tokoBukaUlang', { id: tabel('Toko_Tutup')[0].id, alasan: 'cek ulang' }, adm()));
   assert.strictEqual(tabel('Kas')[0].tutup, ''); assert.strictEqual(tabel('Hs_Bayar').find((x) => x.metode === 'tunai').tutup, '');
   const h = ok(api('tokoHariIni', {}, toko())), s = h.uangKemarin + 1000000 + h.ringkasan.kas;
-  ok(api('tokoTutup', { tanggal: '2027-06-10', penjualan: 1000000, laba: 100000, fisik: s, setor: s - 200000, seharusnya: s }, toko()));
+  ok(api('tokoTutup', { tanggal: '2027-06-10', penjualan: 1000000, laba: 100000, fisik: s, setor: s - 200000, seharusnya: s }, adm()));
 });
 cek('bon toko ditagihkan ke kamar, lalu dilunasi bersama tagihan homestay', () => {
   ok(api('tokoSimpan', { jenis: 'bon', grup: grupAnna, nominal: 85000 }, toko()));
@@ -76,18 +76,19 @@ cek('tutup kasir gym: tamu, minuman, homestay lokasi gym, dan pengeluaran kas', 
   ok(api('kasSimpan', { kategori: 'Es batu / galon', unit: 'gym', jumlah: 20000 }, gym()));
   ok(api('kasSimpan', { kategori: 'Kebersihan', unit: 'homestay', jumlah: 10000 }, gym()));
   tolak(api('hsBayar', { grup: grupJohn, jumlah: 0, metode: 'tunai', lunasiBon: true }, gym()), '', /tidak punya bon/);
-  const kx = ok(api('gymKasir', {}, gym()));
+  tolak(api('gymKasir', {}, gym()), 'AKSES'); tolak(api('gymTutup', { tanggal: '2027-06-10', fisik: 0, setor: 0, seharusnya: 0 }, gym()), 'AKSES');
+  const kx = ok(api('gymKasir', {}, adm()));
   assert.strictEqual(kx.masuk, 15000 + 10000 + 250000); assert.strictEqual(kx.keluar, 30000); assert.strictEqual(kx.kas.length, 2);
   assert.strictEqual(ok(api('tokoHariIni', {}, toko())).ringkasan.masuk['Bayar tunai tamu homestay'], undefined); // tidak bocor ke laci toko
   const s = kx.uangKemarin + kx.masuk - kx.keluar;
-  tolak(api('gymTutup', { tanggal: '2027-06-10', fisik: s - 5000, setor: 0, seharusnya: s }, gym()), '', /Catatan harus diisi/);
-  const r = ok(api('gymTutup', { tanggal: '2027-06-10', fisik: s - 5000, setor: 200000, seharusnya: s, catatan: 'kembalian' }, gym()));
-  assert.strictEqual(r.selisih, -5000); assert.strictEqual(ok(api('gymKasir', {}, gym())).uangKemarin, s - 5000 - 200000);
+  tolak(api('gymTutup', { tanggal: '2027-06-10', fisik: s - 5000, setor: 0, seharusnya: s }, adm()), '', /Catatan harus diisi/);
+  const r = ok(api('gymTutup', { tanggal: '2027-06-10', fisik: s - 5000, setor: 200000, seharusnya: s, catatan: 'kembalian' }, adm()));
+  assert.strictEqual(r.selisih, -5000); assert.strictEqual(ok(api('gymKasir', {}, adm())).uangKemarin, s - 5000 - 200000);
   const lokal = tabel('Gym_Kunjungan').find((k) => k.kategori === 'local');
   tolak(api('gymSimpan', { id: lokal.id, kategori: 'local', paket: '1x', metode: 'tf' }, adm()), '', /tutup kasir gym/);
   // belum bayar dilunasi besok tunai: masuk tutup kasir berikutnya
-  ok(api('gymLunas', { id: idBelum, metode: 'tunai' }, gym())); assert.strictEqual(ok(api('gymKasir', {}, gym())).masuk, 40000);
-  tolak(api('gymTutup', { tanggal: '2027-06-10', fisik: 0, setor: 0, seharusnya: 0 }, gym()), '', /sudah ditutup/);
+  ok(api('gymLunas', { id: idBelum, metode: 'tunai' }, gym())); assert.strictEqual(ok(api('gymKasir', {}, adm())).masuk, 40000);
+  tolak(api('gymTutup', { tanggal: '2027-06-10', fisik: 0, setor: 0, seharusnya: 0 }, adm()), '', /sudah ditutup/);
   tolak(api('gymRiwayatTutup', {}, gym()), 'AKSES'); assert.strictEqual(ok(api('gymRiwayatTutup', { bulan: '2027-06' }, adm())).tutup.length, 1);
 });
 cek('buka ulang tutup kasir gym (admin, password, alasan)', () => {
@@ -96,14 +97,14 @@ cek('buka ulang tutup kasir gym (admin, password, alasan)', () => {
   ok(api('konfirmasi', { kunci: kunci('sandiUjiadmin9', 'uji.admin') }, adm()));
   tolak(api('gymBukaUlang', { id }, adm()), '', /Alasan/);
   ok(api('gymBukaUlang', { id, alasan: 'salah hitung' }, adm()));
-  assert.strictEqual(tabel('Gym_Tutup').length, 0); assert.strictEqual(ok(api('gymKasir', {}, gym())).masuk, 15000 + 10000 + 250000 + 40000);
+  assert.strictEqual(tabel('Gym_Tutup').length, 0); assert.strictEqual(ok(api('gymKasir', {}, adm())).masuk, 15000 + 10000 + 250000 + 40000);
 });
 cek('laporan: barang toko untuk gym dan pengeluaran kas mengurangi laba unitnya', () => {
   gas.setSekarang(new Date(Date.parse('2027-06-11T20:00:00+08:00')).toISOString());
   ['stafftoko', 'admin'].forEach((role) => { const u = 'uji.' + role; T[role] = ok(api('masuk', { username: u, kunci: kunci('sandiUji' + role + '9', u) })).token; });
   ok(api('tokoSimpan', { jenis: 'untukgym', nama: 'Tisu', nominal: 30000 }, toko()));
   const h = ok(api('tokoHariIni', {}, toko())), s = h.uangKemarin + 500000 + h.ringkasan.kas;
-  ok(api('tokoTutup', { tanggal: '2027-06-11', penjualan: 500000, laba: 50000, fisik: s, setor: s, seharusnya: s }, toko()));
+  ok(api('tokoTutup', { tanggal: '2027-06-11', penjualan: 500000, laba: 50000, fisik: s, setor: s, seharusnya: s }, adm()));
   const r = ok(api('laporan', { bulan: '2027-06' }, adm())).bulan.ringkas;
   assert.strictEqual(r.untukGym, 30000); assert.strictEqual(r.kasGym, 20000); assert.strictEqual(r.kasHomestay, 25000 + 10000);
   assert.strictEqual(r.gymBersih, r.gym - 30000 - 20000); assert.strictEqual(r.homestayBersih, r.homestay - 35000);

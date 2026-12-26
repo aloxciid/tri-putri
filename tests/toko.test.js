@@ -137,17 +137,18 @@ let tutup1;
 cek('tutup kasir: angka basi ditolak, selisih wajib dijelaskan, lalu terkunci', () => {
   const h = hariIni(), s = ctx.hitungTutup_(ctx.transaksiTerbuka_(), 0, 48544700).seharusnya;
   const d = { tanggal: '2027-01-05', penjualan: 48544700, laba: 4721000, fisik: s - 2000, setor: 40000000, seharusnya: s };
-  tolak(api('tokoTutup', Object.assign({}, d, { seharusnya: s + 1 }), staf), 'BERUBAH');
-  tolak(api('tokoTutup', d, staf), '', /Catatan harus diisi/);
-  tolak(api('tokoTutup', Object.assign({}, d, { setor: s + 1, catatan: 'x' }), staf), '', /setor/);
-  tolak(api('tokoTutup', Object.assign({}, d, { tanggal: '2027-01-06', catatan: 'x' }), staf), '', /setelah hari ini/);
-  const r = ok(api('tokoTutup', Object.assign({}, d, { catatan: 'Kurang 2 ribu, kembalian' }), staf));
+  tolak(api('tokoTutup', Object.assign({}, d, { catatan: 'x' }), staf), 'AKSES'); // tutup kasir hanya admin dan superadmin
+  tolak(api('tokoTutup', Object.assign({}, d, { seharusnya: s + 1 }), adm), 'BERUBAH');
+  tolak(api('tokoTutup', d, adm), '', /Catatan harus diisi/);
+  tolak(api('tokoTutup', Object.assign({}, d, { setor: s + 1, catatan: 'x' }), adm), '', /setor/);
+  tolak(api('tokoTutup', Object.assign({}, d, { tanggal: '2027-01-06', catatan: 'x' }), adm), '', /setelah hari ini/);
+  const r = ok(api('tokoTutup', Object.assign({}, d, { catatan: 'Kurang 2 ribu, kembalian' }), adm));
   assert.strictEqual(r.selisih, -2000); assert.strictEqual(r.sisa, s - 2000 - 40000000);
   assert.strictEqual(h.transaksi.length > 30, true);
   const b = hariIni(); assert.strictEqual(b.transaksi.length, 0); assert.strictEqual(b.uangKemarin, r.sisa); assert.strictEqual(b.terakhir, '2027-01-05');
   tolak(simpan({ id: ids.bon, jenis: 'bon', nama: 'Bu Sabar', nominal: 1 }, adm), '', /sudah ditutup/);
   tolak(api('tokoHapus', { id: ids.bon }, adm), '', /sudah ditutup/);
-  tolak(api('tokoTutup', Object.assign({}, d, { catatan: 'x', seharusnya: r.sisa + 48544700 }), staf), '', /sudah ditutup/);
+  tolak(api('tokoTutup', Object.assign({}, d, { catatan: 'x', seharusnya: r.sisa + 48544700 }), adm), '', /sudah ditutup/);
   tutup1 = tabel('Toko_Tutup')[0];
 });
 cek('riwayat dan rekap bulanan (admin)', () => {
@@ -166,7 +167,7 @@ cek('buka ulang: hanya admin, perlu password dan alasan, catatan bisa diubah lag
   assert.strictEqual(ok(api('tokoRiwayat', { bulan: '2027-01' }, adm)).rekap.hari, 0);
   assert.ok(tabel('Log').some((l) => l.aksi === 'TOKO_BUKA_ULANG' && /Breakfast salah ketik/.test(l.rincian)));
   const s = ctx.hitungTutup_(ctx.transaksiTerbuka_(), 0, 48544700).seharusnya;
-  ok(api('tokoTutup', { tanggal: '2027-01-05', penjualan: 48544700, laba: 4721000, fisik: s, setor: s - 2000000, seharusnya: s }, staf));
+  ok(api('tokoTutup', { tanggal: '2027-01-05', penjualan: 48544700, laba: 4721000, fisik: s, setor: s - 2000000, seharusnya: s }, adm));
 });
 cek('arsip: yang sudah ditutup pindah, catatan hari berjalan dan saldo bon tetap', () => {
   jam = Date.parse('2027-02-01T09:00:00+08:00'); gas.setSekarang(new Date(jam).toISOString());

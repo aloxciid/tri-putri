@@ -174,7 +174,7 @@
         d.belum.length > 0 && h('section', h('h2.subjudul', 'Belum bayar (' + d.belum.length + ')'), A.daftarCari({ data: d.belum, kelas: 'ul.daftar.catatan-daftar', per: 5,
           cari: teksKunjungan, placeholder: 'Cari nama', baris: function (t) { return barisKunjungan(t, d, { tanggal: true }); } })),
         h('div.tombol-dua', h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: 'gym', unit: 'gym', barangGym: d.barang.filter(function (b) { return b.pakaiStok !== false; }) }); } }, 'Pengeluaran kas'),
-          h('button', { type: 'button', onclick: function () { A.buka('gymTutup'); } }, 'Tutup kasir gym')),
+          d.admin && h('button', { type: 'button', onclick: function () { A.buka('gymTutup'); } }, 'Tutup kasir gym')),
         d.kas.length > 0 && h('section', h('h2.subjudul', 'Pengeluaran kas (belum tutup kasir)'), A.daftarKas(d.kas)),
         h('h2.subjudul', 'Catatan hari ini (' + d.kunjungan.length + ')'),
         A.daftarCari({ data: d.kunjungan, kelas: 'ul.daftar.catatan-daftar', per: 15, cari: teksKunjungan, placeholder: 'Cari nama, paket, nominal',
@@ -275,7 +275,7 @@
   function hasilKas(s) {
     return s === 0 ? h('p.hasil-kas.pas', 'PAS') : h('p.hasil-kas.' + (s < 0 ? 'kurang' : 'lebih'), (s < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(s)));
   }
-  P.gymTutup = { nama: 'Tutup Kasir Gym', label: 'Tutup kasir', grup: GRUP, urut: 22, role: GYM, isi: function () {
+  P.gymTutup = { nama: 'Tutup Kasir Gym', label: 'Tutup kasir', grup: GRUP, urut: 22, role: ADMIN, isi: function () {
     return A.api('gymKasir').then(function (d) {
       var jamKini = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', hour12: false }));
       var kemarin = geser(d.hariIni, -1), min = d.terakhir ? geser(d.terakhir, 1) : '';

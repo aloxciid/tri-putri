@@ -46,7 +46,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   };
 
   // ---------- Staff toko di HP ----------
-  const hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  let hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await masuk(hp, 'ani.toko', 'Kerang8Pantai'); await hp.waitForSelector('h1:text-is("Catatan Toko")'); await siap(hp);
   assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp1\.500\.000/);
   await foto(hp, 't1-catatan-kosong');
@@ -96,7 +96,12 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.locator('.catatan-daftar li').first().scrollIntoViewIfNeeded(); await foto(hp, 't5-daftar');
   await hp.click('text=Lihat nota'); await hp.locator('.foto-besar img').waitFor(); await foto(hp, 't6-lihat-nota'); await hp.click('dialog .dialog-kepala button');
 
-  // Tutup kasir
+  // Tutup kasir: hanya admin. Staff melihat keterangan, admin menutup dari HP-nya sendiri
+  assert.strictEqual(await hp.locator('main button:text-is("Tutup kasir")').count(), 0); await hp.waitForSelector('text=Tutup kasir dilakukan oleh admin.');
+  assert.strictEqual(await hp.locator('nav.samping button[data-ke="tokoTutup"]').count(), 0);
+  const staffHp = hp;
+  hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await masuk(hp, 'budi.admin', 'Pohon9Kelapa'); await hp.waitForSelector('text=Halo, Budi'); await nav(hp, 'Catatan Toko'); await siap(hp);
   await hp.click('main button:text-is("Tutup kasir")'); await hp.waitForSelector('h1:text-is("Tutup Kasir Toko")'); await siap(hp);
   await hp.getByLabel('Total penjualan di iPos').fill('12500000'); await hp.getByLabel('Laba di iPos').fill('1250000');
   await hp.getByLabel('Uang fisik di kasir (hasil hitung)').fill('15300000');
@@ -109,6 +114,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.waitForSelector('dialog >> text=Kasir sudah ditutup'); await foto(hp, 't8-hasil-tutup');
   assert.match(await hp.locator('dialog').innerText(), /Rp2\.306\.000/);
   await hp.click('dialog .dialog-kepala button'); await siap(hp);
+  assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp2\.306\.000/);
+  await hp.close(); hp = staffHp; await hp.reload(); await hp.waitForSelector('h1:text-is("Catatan Toko")'); await siap(hp);
   assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp2\.306\.000/);
   // Opname stok galon
   await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await nav(hp, 'Stok Galon'); await siap(hp);

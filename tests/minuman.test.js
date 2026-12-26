@@ -51,7 +51,7 @@ cek('gym membeli minuman sendiri lewat pengeluaran kas: stok bertambah, bukan bi
   tolak(api('kasSimpan', { kategori: 'Stok minuman', item: 'aqua', qty: 10, jumlah: 35000 }, toko()), '', /hanya untuk gym/);
   const id = ok(api('kasSimpan', { kategori: 'Stok minuman', unit: 'gym', item: 'aqua', qty: 10, jumlah: 35000 }, gym())).id;
   assert.strictEqual(aqua().stok, 14); assert.strictEqual(tabel('Kas').find((k) => k.id === id).keterangan, '10 ' + aqua().nama);
-  assert.strictEqual(ok(api('gymKasir', {}, gym())).keluar, 35000); // uang laci gym tetap berkurang
+  assert.strictEqual(ok(api('gymKasir', {}, adm())).keluar, 35000); // uang laci gym tetap berkurang
   ok(api('kasHapus', { id }, gym())); assert.strictEqual(aqua().stok, 4);
   ok(api('kasSimpan', { kategori: 'Stok minuman', unit: 'gym', item: 'aqua', qty: 10, jumlah: 35000 }, gym()));
   ok(api('kasSimpan', { kategori: 'Es batu / galon', unit: 'gym', jumlah: 20000 }, gym()));
@@ -68,7 +68,7 @@ cek('laporan: modal minuman dipotong sekali, minuman dari toko dan kas stok tida
   ok(api('gymSimpanAtur', { barang: ok(api('gymAtur', {}, adm())).barang.map((b) => Object.assign({}, b, { modal: b.id === 'coca' ? 5000 : b.modal })) }, adm()));
   ok(api('tokoSimpan', { jenis: 'untukgym', nama: 'Tisu', nominal: 15000 }, toko()));
   const h = ok(api('tokoHariIni', {}, toko())), s = h.uangKemarin + 1000000 + h.ringkasan.kas;
-  ok(api('tokoTutup', { tanggal: '2027-06-10', penjualan: 1000000, laba: 100000, fisik: s, setor: s, seharusnya: s }, toko()));
+  ok(api('tokoTutup', { tanggal: '2027-06-10', penjualan: 1000000, laba: 100000, fisik: s, setor: s, seharusnya: s }, adm()));
   r = ok(api('laporan', { bulan: '2027-06' }, adm())).bulan;
   const g = r.ringkas;
   assert.strictEqual(g.modalMinuman, 80000 + 10000); assert.strictEqual(g.omzetMinuman, omzet); assert.strictEqual(g.labaMinuman, omzet - 90000);

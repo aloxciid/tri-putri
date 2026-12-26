@@ -41,7 +41,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const simpanDialog = async (p) => { const d = p.locator('dialog'); await d.locator('button:text-is("Simpan")').click(); await d.waitFor({ state: 'detached' }); await siap(p); };
 
   // ---------- Staff gym di HP ----------
-  const hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  let hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await masuk(hp, 'dewi.gym', 'Kerang8Pantai'); await hp.waitForSelector('h1:text-is("Kasir Gym")'); await siap(hp);
   await foto(hp, 'g1-kasir');
   // Tamu harian: 2 local tunai, 1 foreigner transfer, 1 kitas belum bayar
@@ -98,6 +98,12 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await kd2.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pengeluaran dicatat.'); await siap(hp);
   await nav(hp, 'Kasir Minuman'); assert.match(await hp.locator('.tombol-barang button:has-text("Pocari Sweat") .sisa').innerText(), /stok 16/);
   await nav(hp, 'Kasir Gym');
+  // Tutup kasir gym hanya admin: staff tidak melihat tombol dan menunya
+  assert.strictEqual(await hp.locator('main button:text-is("Tutup kasir gym")').count(), 0);
+  assert.strictEqual(await hp.locator('nav.samping button[data-ke="gymTutup"]').count(), 0);
+  const staffHp = hp;
+  hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await masuk(hp, 'budi.admin', 'Pohon9Kelapa'); await hp.waitForSelector('text=Halo, Budi');
   await nav(hp, 'Tutup Kasir Gym'); await hp.waitForSelector('text=Hitung laci gym');
   const seh = Number((await hp.locator('.kotak-hasil .baris-hasil b').first().innerText()).replace(/\D/g, ''));
   assert.strictEqual(seh, 15000 + 15000 + 40000 + 200000 + 200000 + 50000 - 20000 - 42000, 'seharusnya ' + seh); // 2 tamu local + KITAS dilunasi + perpanjang Anna + Lilik + minuman - kas - stok minuman
@@ -105,6 +111,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.locator('.kotak-hasil').scrollIntoViewIfNeeded(); await foto(hp, 'g14-tutup-gym');
   await hp.click('form button:text-is("Tutup kasir gym")'); await hp.click('button:text-is("Ya, tutup kasir")');
   await hp.waitForSelector('dialog >> text=Kasir gym sudah ditutup'); await foto(hp, 'g15-tutup-gym-hasil'); await hp.click('dialog .dialog-kepala button'); await siap(hp);
+  await hp.close(); hp = staffHp;
 
   // Member & stok
   await nav(hp, 'Member'); await foto(hp, 'g6-member');

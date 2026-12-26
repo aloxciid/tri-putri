@@ -28,7 +28,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
       ok(api('tokoSimpan', { jenis: 'breakfast', nama: 'Telur', nominal: 45000 }, T['ani.toko']));
       if (d === 1) ok(api('tokoSimpan', { jenis: 'rumah', nama: 'Beras', nominal: 120000 }, T['ani.toko']));
       const h = ok(api('tokoHariIni', {}, T['ani.toko'])), s = h.uangKemarin + jual + h.ringkasan.kas;
-      ok(api('tokoTutup', { tanggal: tgl, penjualan: jual, laba, fisik: s - (d === 2 ? 5000 : 0), setor: s - 1000000, seharusnya: s, catatan: 'kembalian' }, T['ani.toko']));
+      ok(api('tokoTutup', { tanggal: tgl, penjualan: jual, laba, fisik: s - (d === 2 ? 5000 : 0), setor: s - 1000000, seharusnya: s, catatan: 'kembalian' }, T['budi.admin']));
       for (let i = 0; i < tamu; i++) ok(api('gymSimpan', { kategori: i % 3 ? 'local' : 'foreigner', paket: '1x', metode: i % 2 ? 'tf' : 'tunai' }, T['dewi.gym']));
       if (d === 1) ok(api('gymSimpan', { kategori: 'local', paket: '1m', metode: 'tunai', mulai: tgl, nama: 'Member ' + bl }, T['dewi.gym']));
       const kamar = ok(api('hsPapan', {}, T['sari.hs'])).kamar[d % 6].id;

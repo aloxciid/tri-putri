@@ -130,7 +130,7 @@ cek('riwayat bulanan dan rekap (admin)', () => {
 });
 cek('arsip: yang lunas pindah, yang belum bayar dan member tetap, rekap tersimpan', () => {
   // Uang tunai baru ikut diarsip setelah tutup kasir gym
-  const tutupGym = (tgl) => { const kx = ok(api('gymKasir', {}, g())), s = kx.uangKemarin + kx.masuk - kx.keluar; ok(api('gymTutup', { tanggal: tgl, fisik: s, setor: s, seharusnya: s }, g())); };
+  const tutupGym = (tgl) => { const kx = ok(api('gymKasir', {}, adm())), s = kx.uangKemarin + kx.masuk - kx.keluar; ok(api('gymTutup', { tanggal: tgl, fisik: s, setor: s, seharusnya: s }, adm())); };
   tutupGym('2027-06-06');
   setJam('2027-07-05T02:00:00+08:00');
   ctx.arsipOtomatis();

@@ -27,7 +27,7 @@ function isiBulan(tgl) {
   ok(api('tokoSimpan', { jenis: 'breakfast', nama: 'Telur', nominal: 50000 }, A.stafftoko));
   ok(api('tokoSimpan', { jenis: 'rumah', nama: 'Sabun', nominal: 30000 }, A.stafftoko));
   const h = ok(api('tokoHariIni', {}, A.stafftoko)), s = h.uangKemarin + 5000000 + h.ringkasan.kas;
-  ok(api('tokoTutup', { tanggal: tgl, penjualan: 5000000, laba: 600000, fisik: s, setor: s, seharusnya: s }, A.stafftoko));
+  ok(api('tokoTutup', { tanggal: tgl, penjualan: 5000000, laba: 600000, fisik: s, setor: s, seharusnya: s }, A.admin));
   // Gym: 2 tamu local + 1 member bulan local
   ok(api('gymSimpan', { kategori: 'local', paket: '1x', metode: 'tunai' }, A.staffgym));
   ok(api('gymSimpan', { kategori: 'local', paket: '1x', metode: 'tf' }, A.staffgym));

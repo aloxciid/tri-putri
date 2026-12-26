@@ -50,7 +50,7 @@ cek('dengan 45.000 baris, layar harian hanya membaca bagian bawah tabel', () => 
   assert.ok(ubah < penuh / 10, 'ubah catatan membaca terlalu banyak: ' + ubah);
   assert.ok(gymSel < 13020 * 21 / 5, 'kasir gym membaca terlalu banyak: ' + gymSel);
   const h = ok(api('tokoHariIni', {}, staf)), s = h.uangKemarin + 1000000 + h.ringkasan.kas;
-  const tutup = sel(() => ok(api('tokoTutup', { tanggal: hari, penjualan: 1000000, laba: 100000, fisik: s, setor: 0, seharusnya: s }, staf)));
+  const tutup = sel(() => ok(api('tokoTutup', { tanggal: hari, penjualan: 1000000, laba: 100000, fisik: s, setor: 0, seharusnya: s }, sa)));
   console.log('     sel dibaca: tutup kasir ' + tutup);
   const lap = sel(() => ok(api('laporan', { bulan: '2027-05' }, sa))), mem = sel(() => ok(api('gymMember', {}, gym)));
   console.log('     sel dibaca: laporan bulan ini ' + lap + ', member ' + mem + ' (seluruh tabel gym = ' + 13020 * 22 + ')');
