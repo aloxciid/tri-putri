@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.5.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.6.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -30,7 +30,7 @@ var UNIT = {
 var ROLE = {
   superadmin:    { nama: 'Superadmin',     unit: ['toko', 'gym', 'homestay'], diam: 4,  maks: 24, umum: true },
   admin:         { nama: 'Admin',          unit: ['toko', 'gym', 'homestay'], diam: 8,  maks: 72, umum: true },
-  staffgym:      { nama: 'Staff Gym',      unit: ['gym', 'homestay'],         diam: 12, maks: 168 }, // homestay lokasi gym
+  staffgym:      { nama: 'Staff Gym',      unit: ['gym'],                     diam: 12, maks: 168 }, // homestay gym lewat akses tambahan Staff Homestay
   stafftoko:     { nama: 'Staff Toko',     unit: ['toko', 'homestay'],        diam: 12, maks: 168 }, // homestay lokasi toko
   staffhomestay: { nama: 'Staff Homestay', unit: ['homestay'],                diam: 12, maks: 168 }
 };

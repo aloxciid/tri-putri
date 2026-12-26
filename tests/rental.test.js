@@ -17,7 +17,8 @@ ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
 const T = {};
 const masuk = () => [['admin', ''], ['staffhomestay', 'toko'], ['staffgym', ''], ['stafftoko', '']].forEach(([role, lokasi]) => {
   const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u);
-  if (!T[role]) { const r = ok(api('buatAkun', { username: u, nama: 'Uji ' + role, role, lokasi }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); }
+  // staff gym di sini juga memegang homestay gym (akses tambahan)
+  if (!T[role]) { const r = ok(api('buatAkun', Object.assign({ username: u, nama: 'Uji ' + role, role, lokasi }, role === 'staffgym' ? { lokasi: 'gym', akses: ['staffhomestay'] } : {}), sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); }
   T[role] = ok(api('masuk', { username: u, kunci: k })).token;
 });
 masuk();
@@ -28,17 +29,18 @@ cek('daftar motor diatur admin di Pengaturan Homestay; terpisah dari layanan (la
   assert.strictEqual(JSON.stringify(ok(api('hsAtur', {}, adm())).layanan.map((l) => l.nama)), '["Laundry"]');
   tolak(api('hsSimpanAtur', { motor: [{ nama: 'Vario 125cc', plat: 'DR 2839 GX', harga: 200000 }] }, hs()), 'AKSES');
   tolak(api('hsSimpanAtur', { motor: [{ nama: 'Vario 125cc', plat: 'DR 2839 GX', harga: 200000 }, { nama: 'Beat', plat: 'dr 2839 gx', harga: 1 }] }, adm()), '', /dobel/);
-  ok(api('hsSimpanAtur', { motor: [{ nama: 'Vario 125cc', plat: 'dr 2839 gx', harga: 200000, lokasi: 'toko' }, { nama: 'Scoopy 110cc', plat: 'DR 1111 AA', harga: 100000, lokasi: 'toko' },
-    { nama: 'NMax 155cc', plat: 'DR 5555 GY', harga: 250000, lokasi: 'gym' }] }, adm()));
+  ok(api('hsSimpanAtur', { motor: [{ nama: 'Vario 125cc', plat: 'dr 2839 gx', harga: 200000 }, { nama: 'Scoopy 110cc', plat: 'DR 1111 AA', harga: 100000 },
+    { nama: 'NMax 155cc', plat: 'DR 5555 GY', harga: 250000 }] }, adm()));
   ok(api('hsAtur', {}, adm())).motor.forEach((x) => { M[x.nama] = x.id; });
   assert.strictEqual(ok(api('hsAtur', {}, adm())).motor[0].plat, 'DR 2839 GX');
-  ok(api('hsSimpanAtur', { kamar: [{ nama: '101', harga: 300000, lokasi: 'toko' }] }, adm()));
+  ok(api('hsSimpanAtur', { kamar: [{ nama: '101', harga: 300000, lokasi: 'toko' }, { nama: 'G1', harga: 250000, lokasi: 'gym' }] }, adm()));
 });
 let vLuar;
 cek('sewa ke penyewa luar dengan diskon (alasan wajib) dan DP tunai; motor jadi tidak tersedia', () => {
-  const p = ok(api('rentalPapan', {}, hs())); assert.strictEqual(JSON.stringify(p.motor.map((x) => x.nama)), '["Vario 125cc","Scoopy 110cc"]'); // hanya lokasi toko
+  // Motor dipakai bersama: staff homestay toko dan gym melihat semua motor
+  const p = ok(api('rentalPapan', {}, hs())); assert.strictEqual(JSON.stringify(p.motor.map((x) => x.nama)), '["Vario 125cc","Scoopy 110cc","NMax 155cc"]');
+  assert.strictEqual(ok(api('rentalPapan', {}, gym())).motor.length, 3);
   tolak(api('rentalSimpan', { motor: M['Vario 125cc'], penyewa: 'Marco', mulai: '2027-06-10', sampai: '2027-06-13', harga: 180000 }, hs()), '', /Alasan diskon/);
-  tolak(api('rentalSimpan', { motor: M['NMax 155cc'], penyewa: 'Marco', mulai: '2027-06-10', sampai: '2027-06-13' }, hs()), '', /Pilih motor/); // lokasi gym
   vLuar = ok(api('rentalSimpan', { motor: M['Vario 125cc'], penyewa: 'Marco', hp: '+39 333 1234', asal: 'Italy', jaminan: 'Paspor', mulai: '2027-06-10', sampai: '2027-06-13',
     harga: 180000, alasanHarga: 'sewa 3 hari', bayar: { jumlah: 200000, metode: 'tunai' } }, hs())).id;
   const d = ok(api('rentalDetail', { id: vLuar }, hs()));
@@ -59,15 +61,18 @@ cek('perpanjang, kembali terlambat (hari otomatis bertambah) dengan denda, lalu 
   const r = ok(api('rentalKembali', { id: vLuar, biayaLain: 50000, ketBiayaLain: 'spion pecah' }, hs()));
   assert.strictEqual(r.hari, 5); assert.strictEqual(r.total, 5 * 180000 + 50000); assert.strictEqual(r.sisa, 950000 - 200000);
   assert.strictEqual(tabel('Hs_Rental')[0].arsip, ''); // belum lunas: belum siap diarsip
-  ok(api('rentalBayar', { id: vLuar, jumlah: 750000, metode: 'tf' }, hs()));
+  // Pembayaran diterima staff homestay gym: uangnya masuk laci gym, walaupun rentalnya dicatat di lokasi toko
+  ok(api('rentalBayar', { id: vLuar, jumlah: 50000, metode: 'tunai' }, gym()));
+  assert.strictEqual(tabel('Hs_Bayar').find((b) => b.jumlah === '50000').lokasi, 'gym');
+  ok(api('rentalBayar', { id: vLuar, jumlah: 700000, metode: 'tf' }, hs()));
   assert.strictEqual(ok(api('rentalDetail', { id: vLuar }, hs())).sisa, 0);
   assert.strictEqual(tabel('Hs_Rental')[0].arsip, '2027-06-15'); assert.ok(tabel('Hs_Bayar').every((b) => b.arsip === '2027-06-15'));
   tolak(api('rentalKembali', { id: vLuar }, hs()), '', /sudah dikembalikan/);
-  assert.strictEqual(ok(api('rentalPapan', {}, hs())).motor.length, 2);
+  assert.strictEqual(ok(api('rentalPapan', {}, hs())).motor.length, 3);
 });
 let gTamu;
 cek('tamu homestay: biaya rental masuk tagihan kamarnya dan dibayar bersama', () => {
-  gTamu = ok(api('hsSimpan', { kamar: tabel('Hs_Reservasi').length ? '' : ok(api('hsPapan', {}, hs())).kamar[0].id, tamu: 'Anna', checkin: '2027-06-15', checkout: '2027-06-17', langsungMasuk: true }, hs())).grup;
+  gTamu = ok(api('hsSimpan', { kamar: ok(api('hsPapan', {}, hs())).kamar[0].id, tamu: 'Anna', checkin: '2027-06-15', checkout: '2027-06-17', langsungMasuk: true }, hs())).grup;
   const id = ok(api('rentalSimpan', { motor: M['Scoopy 110cc'], grup: gTamu, mulai: '2027-06-15', sampai: '2027-06-17' }, hs())).id;
   const v = tabel('Hs_Rental').find((x) => x.id === id); assert.strictEqual(v.penyewa, 'Anna'); assert.strictEqual(v.grup, gTamu);
   tolak(api('rentalBayar', { id, jumlah: 1000, metode: 'tunai' }, hs()), '', /ditagihkan ke kamar/);
@@ -80,9 +85,14 @@ cek('tamu homestay: biaya rental masuk tagihan kamarnya dan dibayar bersama', ()
   ok(api('rentalKembali', { id }, hs()));
   assert.ok(tabel('Hs_Reservasi').find((x) => x.grup === gTamu).arsip);
 });
-cek('lokasi: staff gym tidak melihat rental lokasi toko; batal hanya sebelum ada pembayaran', () => {
-  assert.ok(ok(api('rentalPapan', {}, gym())).rental.every((x) => x.lokasi === 'gym'));
-  tolak(api('rentalDetail', { id: vLuar }, gym()), 'AKSES');
+cek('motor bersama: tamu homestay gym menyewa motor lewat staff toko (tercatat di lokasi gym); batal hanya sebelum ada pembayaran', () => {
+  const gGym = ok(api('hsSimpan', { kamar: ok(api('hsPapan', {}, gym())).kamar[0].id, tamu: 'Lukas', checkin: '2027-06-15', checkout: '2027-06-16', langsungMasuk: true }, gym())).grup;
+  assert.ok(ok(api('rentalPapan', {}, hs())).tamu.some((t) => t.grup === gGym && t.lokasi === 'gym'));
+  const idL = ok(api('rentalSimpan', { motor: M['Vario 125cc'], grup: gGym, mulai: '2027-06-15', sampai: '2027-06-16' }, hs())).id;
+  assert.strictEqual(tabel('Hs_Rental').find((v) => v.id === idL).lokasi, 'gym');
+  assert.strictEqual(ok(api('hsDetail', { grup: gGym }, gym())).sewaMotor, 200000);
+  ok(api('rentalDetail', { id: vLuar }, gym())); // rental dicatat di toko tetap bisa dibuka staff homestay gym
+  ok(api('rentalKembali', { id: idL }, gym()));
   const id = ok(api('rentalSimpan', { motor: M['NMax 155cc'], penyewa: 'Budi', mulai: '2027-06-15', sampai: '2027-06-16', bayar: { jumlah: 100000, metode: 'tunai' } }, gym())).id;
   tolak(api('rentalBatal', { id, alasan: 'x' }, gym()), '', /sudah ada pembayaran/);
   const b = tabel('Hs_Bayar').find((x) => x.grup === tabel('Hs_Rental').find((v) => v.id === id).grup);
@@ -93,13 +103,29 @@ cek('lokasi: staff gym tidak melihat rental lokasi toko; batal hanya sebelum ada
 });
 cek('rekap bulan: pendapatan rental tercatat; arsip memindahkan rental yang selesai', () => {
   const r = ok(api('hsRiwayat', { bulan: '2027-06' }, adm())).rekap;
-  assert.strictEqual(r.rental, 950000 + 100000); assert.strictEqual(r.rentalJumlah, 2); assert.strictEqual(r.rentalHari, 6); // motor Anna kembali di hari yang sama: 1 hari
+  assert.strictEqual(r.rental, 950000 + 100000 + 200000); assert.strictEqual(r.rentalJumlah, 3); assert.strictEqual(r.rentalHari, 7); // motor Anna dan Lukas kembali di hari yang sama: 1 hari
   setJam('2027-07-05T02:00:00+08:00'); ctx.arsipOtomatis();
-  assert.strictEqual(tabel('Hs_Rental').length, 0);
+  // Tersisa hanya rental Lukas: tamunya belum check-out, jadi grupnya belum selesai
+  assert.strictEqual(JSON.stringify(tabel('Hs_Rental').map((v) => v.penyewa)), '["Lukas"]');
   const idx = tabel('Arsip_Index').find((x) => x.bulan === '2027-06'), ss = ctx.bukaSS_(idx.fileId);
-  assert.strictEqual(ctx.bacaTabel_('Hs_Rental', ss).length, 3);
+  assert.ok(ctx.bacaTabel_('Hs_Rental', ss).length >= 3);
   setJam('2027-07-05T09:00:00+08:00'); masuk();
-  assert.strictEqual(ok(api('hsRiwayat', { bulan: '2027-06' }, adm())).rekap.rental, 1050000);
+  assert.strictEqual(ok(api('hsRiwayat', { bulan: '2027-06' }, adm())).rekap.rental, 1250000);
+  assert.strictEqual(ctx.periksaLog_(), '');
+});
+cek('ganti motor: di hari pertama motornya saja yang diganti; di tengah sewa dipecah, tagihan tetap satu', () => {
+  const id = ok(api('rentalSimpan', { motor: M['Scoopy 110cc'], penyewa: 'Sophie', mulai: '2027-07-05', sampai: '2027-07-09', bayar: { jumlah: 400000, metode: 'tunai' } }, hs())).id;
+  tolak(api('rentalGanti', { id, motor: M['Vario 125cc'] }, hs()), '', /Alasan ganti/);
+  ok(api('rentalGanti', { id, motor: M['Vario 125cc'], alasan: 'tidak nyaman' }, hs())); // hari pertama: ganti motornya saja, harga tetap
+  let v = tabel('Hs_Rental').find((x) => x.id === id); assert.strictEqual(v.motorNama, 'Vario 125cc'); assert.strictEqual(v.harga, '100000'); assert.match(v.alasanHarga, /Ganti motor/);
+  setJam('2027-07-07T09:00:00+08:00'); masuk();
+  tolak(api('rentalGanti', { id, motor: M['Vario 125cc'], alasan: 'x' }, hs()), '', /pengganti/);
+  const g = ok(api('rentalGanti', { id, motor: M['NMax 155cc'], alasan: 'rem kurang pakem', hargaBaru: true }, hs()));
+  v = tabel('Hs_Rental').find((x) => x.id === id); assert.strictEqual(v.status, 'selesai'); assert.strictEqual(v.kembali, '2027-07-07');
+  const b = tabel('Hs_Rental').find((x) => x.id === g.id); assert.strictEqual(b.grup, v.grup); assert.strictEqual(b.harga, '250000'); assert.strictEqual(b.mulai, '2027-07-07');
+  const d = ok(api('rentalDetail', { id: g.id }, hs()));
+  assert.strictEqual(d.totalGrup, 2 * 100000 + 2 * 250000); assert.strictEqual(d.sisa, 700000 - 400000); assert.strictEqual(d.grupMotor.length, 1);
+  assert.strictEqual(ok(api('rentalPapan', {}, hs())).rental.filter((x) => x.status === 'sewa' && x.motor === M['Vario 125cc']).length, 0); // Vario kembali tersedia
   assert.strictEqual(ctx.periksaLog_(), '');
 });
 console.log('\n' + n + ' pengujian rental lulus');

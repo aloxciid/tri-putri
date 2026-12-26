@@ -25,8 +25,8 @@ buatAkun();
 const hs = () => A.staffhomestay.t, hs2 = () => A.staffhomestay2.t, adm = () => A.admin.t;
 const K = {};
 
-cek('akses: staff homestay tidak bisa pengaturan; staff gym hanya melihat homestay lokasi gym', () => {
-  assert.strictEqual(ok(api('hsPapan', {}, A.staffgym.t)).kamar.length, 0); // belum ada kamar lokasi gym
+cek('akses: staff homestay tidak bisa pengaturan; staff gym tidak memegang homestay', () => {
+  tolak(api('hsPapan', {}, A.staffgym.t), 'AKSES'); // Staff Gym tidak memegang homestay (kecuali diberi akses tambahan)
   ['hsRiwayat', 'hsAtur', 'hsSimpanAtur', 'hsFoto'].forEach((a) => tolak(api(a, {}, hs()), 'AKSES'));
 });
 cek('admin membuat kamar; nama dobel ditolak', () => {
@@ -119,10 +119,10 @@ cek('riwayat bulanan: malam terjual, okupansi, uang masuk', () => {
   assert.strictEqual(r.rekap.okupansi, Math.round(6 / (3 * 31) * 1000) / 10);
   assert.ok(r.tamu.find((t) => t.tamu === 'Chen Wei').batal);
 });
-cek('staff gym tidak bisa membuka tamu homestay lokasi toko', () => {
+cek('staff gym (tanpa akses tambahan) tidak bisa membuka tamu homestay', () => {
   const r = tabel('Hs_Reservasi').find((x) => x.tamu === 'Budi');
-  tolak(api('hsCheckin', { id: r.id }, A.staffgym.t), 'AKSES', /lokasi lain/); tolak(api('hsDetail', { grup: r.grup }, A.staffgym.t), 'AKSES');
-  tolak(api('hsSimpan', { kamar: K['103'], tamu: 'X', checkin: '2027-08-20', checkout: '2027-08-21' }, A.staffgym.t), '', /Pilih kamar/);
+  tolak(api('hsCheckin', { id: r.id }, A.staffgym.t), 'AKSES'); tolak(api('hsDetail', { grup: r.grup }, A.staffgym.t), 'AKSES');
+  tolak(api('hsSimpan', { kamar: K['103'], tamu: 'X', checkin: '2027-08-20', checkout: '2027-08-21' }, A.staffgym.t), 'AKSES');
 });
 cek('arsip: grup selesai pindah, tamu yang masih aktif tetap', () => {
   setJam('2027-09-05T02:00:00+08:00'); ctx.arsipOtomatis();

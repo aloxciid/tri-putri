@@ -549,13 +549,12 @@
       // Rental motor: daftar unit, plat, harga per hari, lokasi
       var barisM = [], wadahM = h('div.galon-atur');
       var buatMotor = function (m) {
-        m = m || { id: '', nama: '', plat: '', harga: '', lokasi: lokasiMassal.value, aktif: true };
+        m = m || { id: '', nama: '', plat: '', harga: '', aktif: true };
         var o = { id: m.id, nama: h('input', { required: true, maxlength: 40, value: m.nama, 'aria-label': 'Nama motor', placeholder: 'Misalnya: Vario 125cc' }),
           plat: h('input', { required: true, maxlength: 15, value: m.plat, 'aria-label': 'Plat nomor', placeholder: 'DR 2839 GX', autocapitalize: 'characters' }),
-          harga: A.uang({ required: true, 'aria-label': 'Harga per hari' }, m.harga), lokasi: A.pilihan({ 'aria-label': 'Lokasi motor' }, [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']], m.lokasi || 'toko'),
-          aktif: h('input', { type: 'checkbox' }) };
+          harga: A.uang({ required: true, 'aria-label': 'Harga per hari' }, m.harga), aktif: h('input', { type: 'checkbox' }) };
         o.aktif.checked = m.aktif !== false;
-        o.el = h('div.galon-baris.motor-baris', A.kolom('Motor', o.nama), A.kolom('Plat', o.plat), A.kolom('Harga / hari', o.harga), A.kolom('Lokasi', o.lokasi),
+        o.el = h('div.galon-baris.motor-baris', A.kolom('Motor', o.nama), A.kolom('Plat', o.plat), A.kolom('Harga / hari', o.harga),
           h('div.kamar-tombol', h('label.centang', o.aktif, 'Aktif'), h('button', { type: 'button', onclick: function () { barisM.splice(barisM.indexOf(o), 1); o.el.remove(); } }, 'Hapus')));
         barisM.push(o); wadahM.append(o.el);
       };
@@ -574,9 +573,9 @@
             h('button', { type: 'button', onclick: function () { buatBaris(); } }, 'Tambah satu kamar')], 'Simpan kamar', function () {
             return simpan({ kamar: baris.map(function (o) { return { id: o.k.id, nama: o.nama.value, tipe: o.tipe.value, harga: o.harga.nilai(), aktif: o.aktif.checked, lokasi: o.lokasi.value }; }) });
           })),
-        h('section.kartu', h('h2', 'Rental motor'), h('p.redup', 'Daftar motor untuk menu Rental Motor. Harga per hari bisa didiskon staff saat menyewakan (dengan alasan). Motor yang sedang disewa tidak bisa dihapus, dinonaktifkan, atau dipindah lokasinya.'),
+        h('section.kartu', h('h2', 'Rental motor'), h('p.redup', 'Daftar motor untuk menu Rental Motor. Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym. Harga per hari bisa didiskon staff saat menyewakan (dengan alasan). Motor yang sedang disewa tidak bisa dihapus atau dinonaktifkan.'),
           A.form([wadahM, h('button', { type: 'button', onclick: function () { buatMotor(); } }, 'Tambah motor')], 'Simpan daftar motor', function () {
-            return simpan({ motor: barisM.map(function (o) { return { id: o.id, nama: o.nama.value, plat: o.plat.value, harga: o.harga.nilai(), lokasi: o.lokasi.value, aktif: o.aktif.checked }; }) });
+            return simpan({ motor: barisM.map(function (o) { return { id: o.id, nama: o.nama.value, plat: o.plat.value, harga: o.harga.nilai(), aktif: o.aktif.checked }; }) });
           })),
         h('div.unit',
           h('section.kartu', h('h2', 'Layanan tambahan'), h('p.redup', 'Misalnya laundry, antar jemput, sewa mobil. Rental motor punya menu sendiri. Harga bisa diubah staff saat mencatat.'),

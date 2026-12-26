@@ -156,7 +156,7 @@
   // Pintasan di bawah layar HP: halaman yang paling sering dipakai tiap role
   var PINTAS = {
     stafftoko: [['toko', 'Catatan', 'catatan'], ['tokoBon', 'Bon', 'orang'], ['homestay', 'Kamar', 'kasur']],
-    staffgym: [['gym', 'Kasir', 'kasir'], ['gymMinuman', 'Minuman', 'gelas'], ['homestay', 'Kamar', 'kasur']],
+    staffgym: [['gym', 'Kasir', 'kasir'], ['gymMinuman', 'Minuman', 'gelas'], ['gymMember', 'Member', 'orang']],
     staffhomestay: [['homestay', 'Kamar', 'kasur'], ['rental', 'Motor', 'motor'], ['hsTamu', 'Tamu', 'orang']],
     admin: [['beranda', 'Beranda', 'beranda'], ['laporan', 'Laporan', 'grafik'], ['homestay', 'Kamar', 'kasur']]
   };

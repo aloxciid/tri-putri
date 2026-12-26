@@ -96,6 +96,7 @@ function rute_() {
     rentalKembali: { f: aksiRentalKembali_, role: H, tulis: true },
     rentalBatal:   { f: aksiRentalBatal_, role: H, tulis: true },
     rentalBayar:   { f: aksiRentalBayar_, role: H, tulis: true },
+    rentalGanti:   { f: aksiRentalGanti_, role: H, tulis: true },
     hsSimpanAtur:  { f: aksiHsSimpanAtur_, role: A, tulis: true },
     hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true },
 

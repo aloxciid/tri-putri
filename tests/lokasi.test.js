@@ -15,7 +15,9 @@ const sa = ok(api('masuk', { username: bos.user, kunci: KB })).token; ok(api('ko
 const RAHASIA = ok(api('mulai2fa', {}, sa)).rahasia; ok(api('aktifkan2fa', { kode: totp(RAHASIA) }, sa));
 const T = {};
 ['admin', 'stafftoko', 'staffgym'].forEach((role) => {
-  const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u), r = ok(api('buatAkun', { lokasi: 'toko', username: u, nama: 'Uji ' + role, role }, sa));
+  // Staff gym di tes ini juga memegang homestay gym (akses tambahan), seperti hasil migrasi akun lama
+  const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u);
+  const r = ok(api('buatAkun', Object.assign({ lokasi: 'toko', username: u, nama: 'Uji ' + role, role }, role === 'staffgym' ? { lokasi: 'gym', akses: ['staffhomestay'] } : {}), sa));
   ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); T[role] = ok(api('masuk', { username: u, kunci: k })).token;
 });
 const toko = () => T.stafftoko, gym = () => T.staffgym, adm = () => T.admin;
@@ -157,7 +159,7 @@ cek('pindah kamar lintas homestay: staff gym memindahkan tamu ke homestay toko, 
   assert.match(ok(api('notif', {}, adm())).notif[0].isi, /Simon pindah/);
   assert.strictEqual(ctx.periksaLog_(), '');
 });
-cek('akses tambahan: staff homestay yang juga staff gym membuka gym dan homestay kedua lokasi, tapi bukan toko', () => {
+cek('akses tambahan: staff homestay yang juga staff gym membuka gym dan homestay lokasinya, tapi bukan toko', () => {
   gas.setSekarang(new Date(Date.parse('2027-06-11T20:05:00+08:00')).toISOString());
   const sa = ok(api('masuk', { username: bos.user, kunci: KB, kode: totp(RAHASIA) })).token; ok(api('konfirmasi', { kunci: KB }, sa));
   tolak(api('buatAkun', { username: 'multi.x', nama: 'Xavi', role: 'staffhomestay', lokasi: 'toko', akses: ['admin'] }, sa), '', /hanya boleh peran staff/);
@@ -170,13 +172,14 @@ cek('akses tambahan: staff homestay yang juga staff gym membuka gym dan homestay
   assert.strictEqual(JSON.stringify(akun.akses), '["staffgym"]'); assert.strictEqual(akun.peranNama, 'Staff Homestay + Staff Gym');
   const pr = ok(api('profil', {}, t)).user;
   assert.strictEqual(JSON.stringify(pr.peran), '["staffhomestay","staffgym"]'); assert.strictEqual(JSON.stringify(pr.unit), '["homestay","gym"]');
-  assert.strictEqual(JSON.stringify(pr.lokasi), '["toko","gym"]'); assert.strictEqual(pr.roleNama, 'Staff Homestay + Staff Gym');
+  // Homestay hanya lokasi akunnya (Staff Gym tidak memegang homestay); laci: toko (homestay) dan gym (gym)
+  assert.strictEqual(JSON.stringify(pr.lokasi), '["toko"]'); assert.strictEqual(JSON.stringify(pr.laci), '["toko","gym"]'); assert.strictEqual(pr.roleNama, 'Staff Homestay + Staff Gym');
   ok(api('gymHariIni', {}, t)); tolak(api('tokoHariIni', {}, t), 'AKSES'); tolak(api('gymTutup', {}, t), 'AKSES');
-  const kamar = ok(api('hsPapan', {}, t)).kamar.map((x) => x.lokasi); assert.ok(kamar.includes('toko') && kamar.includes('gym'));
+  assert.ok(ok(api('hsPapan', {}, t)).kamar.every((x) => x.lokasi === 'toko'));
   // Dua lokasi: pengeluaran kas wajib memilih lokasi; untuk gym boleh karena memegang gym
   tolak(api('kasSimpan', { kategori: 'Kebersihan', jumlah: 1000 }, t), '', /Lokasi/);
-  const idk = ok(api('kasSimpan', { lokasi: 'gym', unit: 'gym', kategori: 'Kebersihan', jumlah: 1000 }, t)).id;
-  assert.strictEqual(tabel('Kas').find((x) => x.id === idk).unit, 'gym');
+  const idk = ok(api('kasSimpan', { lokasi: 'gym', unit: 'homestay', kategori: 'Kebersihan', jumlah: 1000 }, t)).id;
+  assert.strictEqual(tabel('Kas').find((x) => x.id === idk).unit, 'gym'); // di laci gym ia hanya memegang gym, bukan homestay gym
   // Akses dicabut: sesi lama mati, setelah masuk lagi gym tertutup dan hanya homestay lokasi toko
   ok(api('ubahAkun', { id: akun.id, nama: 'Dewi', role: 'staffhomestay', lokasi: 'toko', aktif: true, akses: [] }, sa));
   tolak(api('profil', {}, t), 'SESI');
@@ -184,7 +187,7 @@ cek('akses tambahan: staff homestay yang juga staff gym membuka gym dan homestay
   tolak(api('gymHariIni', {}, t), 'AKSES'); assert.ok(ok(api('hsPapan', {}, t)).kamar.every((x) => x.lokasi === 'toko'));
   assert.ok(tabel('Log').some((l) => /akses tambahan staffgym > -/.test(l.rincian)));
 });
-cek('akses tambahan: staff toko yang juga staff homestay lokasi gym tidak bisa mencatat pengeluaran untuk gym', () => {
+cek('akses tambahan: staff toko yang juga staff homestay lokasi gym tidak bisa mencatat pengeluaran untuk gym; staff gym murni tidak memegang homestay', () => {
   gas.setSekarang(new Date(Date.parse('2027-06-11T20:10:00+08:00')).toISOString());
   const sa = ok(api('masuk', { username: bos.user, kunci: KB, kode: totp(RAHASIA) })).token; ok(api('konfirmasi', { kunci: KB }, sa));
   const k = kunci('sandiMulti99', 'multi.ani'), r = ok(api('buatAkun', { username: 'multi.ani', nama: 'Ani', role: 'stafftoko', lokasi: 'gym', akses: ['staffhomestay'] }, sa));
@@ -192,6 +195,12 @@ cek('akses tambahan: staff toko yang juga staff homestay lokasi gym tidak bisa m
   ok(api('tokoHariIni', {}, t)); tolak(api('gymHariIni', {}, t), 'AKSES');
   const idk = ok(api('kasSimpan', { lokasi: 'gym', unit: 'gym', kategori: 'Kebersihan', jumlah: 2000 }, t)).id;
   assert.strictEqual(tabel('Kas').find((x) => x.id === idk).unit, 'homestay');
+  // Staff gym tanpa akses tambahan: gym saja
+  const k2 = kunci('sandiMulti99', 'gym.murni'), r2 = ok(api('buatAkun', { username: 'gym.murni', nama: 'Rudi', role: 'staffgym' }, sa));
+  ok(api('aktivasi', { username: 'gym.murni', kode: r2.kode, kunci: k2 })); const tg = ok(api('masuk', { username: 'gym.murni', kunci: k2 })).token;
+  ok(api('gymHariIni', {}, tg)); tolak(api('hsPapan', {}, tg), 'AKSES'); tolak(api('rentalPapan', {}, tg), 'AKSES');
+  assert.strictEqual(JSON.stringify(ok(api('profil', {}, tg)).user.lokasi), '[]'); assert.strictEqual(ok(api('notif', {}, tg)).notif.length, 0);
+  const idg = ok(api('kasSimpan', { unit: 'homestay', kategori: 'Kebersihan', jumlah: 3000 }, tg)).id; assert.strictEqual(tabel('Kas').find((x) => x.id === idg).unit, 'gym');
   assert.strictEqual(ctx.periksaLog_(), '');
 });
 console.log('\n' + n + ' pengujian lokasi lulus');

@@ -120,6 +120,21 @@ cek('kosongkan data latihan: superadmin, ketik KOSONGKAN, salinan lengkap, akun 
   ctx.tambahBaris_('Arsip_Index', [{ bulan: '2027-06', fileId: 'x', jumlah: '0', dibuat: '' }]);
   ok(api('konfirmasi', { kunci: KB }, sa2)); tolak(api('kosongkanLatihan', { konfirmasi: 'KOSONGKAN' }, sa2), '', /sudah pernah berjalan/);
 });
+cek('migrasi sekali: akun Staff Gym lama diberi akses tambahan Staff Homestay lokasi gym', () => {
+  setJam('2027-07-01T09:00:00+08:00'); masuk();
+  const sa3 = ok(api('masuk', { username: bos.user, kunci: KB, kode: totp(rahasiaSa) })).token; ok(api('konfirmasi', { kunci: KB }, sa3));
+  const k = kunci('sandiLama99', 'gym.lama'), r = ok(api('buatAkun', { username: 'gym.lama', nama: 'Gym Lama', role: 'staffgym' }, sa3));
+  ok(api('aktivasi', { username: 'gym.lama', kode: r.kode, kunci: k })); const t = ok(api('masuk', { username: 'gym.lama', kunci: k })).token;
+  tolak(api('hsPapan', {}, t), 'AKSES');
+  const p = ctx.bacaTabel_('Pengaturan').find((x) => x.kunci === 'migrasi.staffGymHomestay'); ctx.hapusBaris_('Pengaturan', [p]); require('vm').runInContext('_aturCache = null', ctx);
+  ctx.setup();
+  const u = ctx.bacaTabel_('Users').find((x) => x.username === 'gym.lama'); assert.strictEqual(u.akses, 'staffhomestay'); assert.strictEqual(u.lokasi, 'gym');
+  tolak(api('profil', {}, t), 'SESI'); // harus masuk lagi
+  const t2 = ok(api('masuk', { username: 'gym.lama', kunci: k })).token; ok(api('hsPapan', {}, t2)); ok(api('gymHariIni', {}, t2));
+  // Dijalankan lagi tidak mengubah apa-apa (misalnya setelah superadmin mencabut aksesnya)
+  ok(api('ubahAkun', { id: u.id, nama: 'Gym Lama', role: 'staffgym', aktif: true, akses: [] }, sa3));
+  ctx.setup(); assert.strictEqual(ctx.bacaTabel_('Users').find((x) => x.username === 'gym.lama').akses, '');
+});
 cek('sheet hanya memakai kolom yang dibutuhkan; kolom baru di kemudian hari tetap muat', () => {
   const ss = ctx.dbUtama_();
   assert.strictEqual(ss.getSheetByName('Log').getMaxColumns(), ctx.SKEMA.Log.length);

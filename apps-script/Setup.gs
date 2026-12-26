@@ -41,6 +41,21 @@ function setup() {
     ScriptApp.newTrigger('backupMingguan').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
     ScriptApp.newTrigger('laporanBulanan').timeBased().onMonthDay(1).atHour(8).create();
 
+    // Sekali saja (v2.6): Staff Gym tidak lagi otomatis memegang homestay gym. Supaya kerja hari ini tidak berubah,
+    // akun Staff Gym yang sudah ada diberi akses tambahan Staff Homestay lokasi gym. Superadmin bisa mencabutnya nanti.
+    if (!ambilAtur_('migrasi.staffGymHomestay', false)) {
+      var dipindah = [];
+      bacaTabel_('Users').forEach(function (x) {
+        if (x.role !== 'staffgym') return;
+        var a = String(x.akses || '').split(',').filter(Boolean);
+        if (a.indexOf('staffhomestay') === -1) a.push('staffhomestay');
+        x.akses = a.join(','); if (!x.lokasi) x.lokasi = 'gym';
+        ubahBaris_('Users', x); matikanSesi_(x.id); dipindah.push(x.username);
+      });
+      setAtur_('migrasi.staffGymHomestay', true);
+      if (dipindah.length) catat_(SISTEM, 'MIGRASI', 'Staff Gym diberi akses tambahan Staff Homestay lokasi gym: ' + dipindah.join(', '));
+    }
+
     if (!bacaTabel_('Users').length) {
       // Username dibuat acak supaya tidak bisa ditebak ("admin")
       var u = {

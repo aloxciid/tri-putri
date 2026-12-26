@@ -88,7 +88,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
   // Pengeluaran kas lalu tutup kasir gym
   await nav(hp, 'Kasir Gym'); await hp.click('button:text-is("Pengeluaran kas")'); const kd = hp.locator('dialog');
-  await kd.locator('.segmen label:has-text("Gym")').first().click(); await kd.locator('label.kolom:has(> span:text-is("Jenis")) select').selectOption('Es batu / galon');
+  // Staff gym hanya memegang gym: pilihan "Untuk" tidak tampil, otomatis untuk gym
+  assert.ok(await kd.locator('label.kolom:has(> span:text-is("Untuk"))').isHidden()); await kd.locator('label.kolom:has(> span:text-is("Jenis")) select').selectOption('Es batu / galon');
   await kd.getByLabel('Jumlah uang').fill('20000'); await kd.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pengeluaran dicatat.'); await siap(hp);
   // Gym membeli minuman sendiri: stok bertambah (uangnya tetap keluar dari laci)
   await hp.click('button:text-is("Pengeluaran kas")'); const kd2 = hp.locator('dialog');

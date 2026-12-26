@@ -88,7 +88,7 @@ cek('ganti nama sendiri: semua role, username tetap, tercatat', () => {
   assert.ok(tabel('Log').some((l) => l.aksi === 'GANTI_NAMA' && l.rincian === 'Superadmin > Pemilik Tri Putri'));
 });
 cek('unit sesuai role', () => {
-  assert.strictEqual(JSON.stringify(ok(api('profil', {}, akun.staffgym.token)).user.unit), '["gym","homestay"]');
+  assert.strictEqual(JSON.stringify(ok(api('profil', {}, akun.staffgym.token)).user.unit), '["gym"]'); // homestay gym lewat akses tambahan Staff Homestay
   assert.strictEqual(ok(api('profil', {}, akun.admin.token)).user.unit.length, 3);
 });
 cek('permintaan rusak ditolak tanpa membocorkan rincian', () => {
@@ -101,11 +101,16 @@ cek('permintaan rusak ditolak tanpa membocorkan rincian', () => {
   vmKosongkan(); const r = api('daftarAkun', {}, tokBos); gas.props.DB_ID = asli;
   tolak(r, 'SERVER'); assert.ok(!/rusak|Spreadsheet/.test(r.error));
 });
+cek('tidak ada dua fungsi bernama sama di kode gabungan (fungsi yang belakangan diam-diam menimpa yang pertama)', () => {
+  const kode = require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script-gabungan', 'Code.gs'), 'utf8');
+  const nama = (kode.match(/^function [A-Za-z0-9_$]+/gm) || []).map((x) => x.slice(9)), ganda = nama.filter((x, i) => nama.indexOf(x) !== i);
+  assert.strictEqual(ganda.join(', '), '');
+});
 function vmKosongkan() { require('vm').runInContext('_ssCache = {}', ctx); }
 cek('formula tidak pernah masuk ke Sheets', () => {
   ctx.tambahBaris_('Pengaturan', [{ kunci: '=IMPORTXML("http://x")', nilai: "+62812" }]);
   assert.strictEqual(gas.opsi.rumus, undefined);
-  const r = tabel('Pengaturan')[0]; assert.strictEqual(r.kunci, '=IMPORTXML("http://x")'); assert.strictEqual(r.nilai, '+62812');
+  const r = tabel('Pengaturan').find((x) => x.nilai === '+62812'); assert.strictEqual(r.kunci, '=IMPORTXML("http://x")');
   tolak(api('ubahAkun', { id: akun.admin.id, nama: '=1+1', role: 'admin', aktif: true }, tokBos));
 });
 cek('password dan token asli tidak tersimpan', () => {

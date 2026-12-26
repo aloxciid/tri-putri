@@ -188,8 +188,9 @@
   A.formKas = function (opsi) {
     opsi = opsi || {};
     var admin = ['superadmin', 'admin'].indexOf(A.user.role) !== -1;
-    var lokasi = A.pilihTombol('kas-lokasi', [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']].filter(function (x) { return admin || (A.user.lokasi || []).indexOf(x[0]) !== -1; }),
-      opsi.lokasi || (A.user.lokasi || [])[0] || 'toko', function (v) { aturUnit(v); });
+    var laci = A.user.laci || A.user.lokasi || [];
+    var lokasi = A.pilihTombol('kas-lokasi', [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']].filter(function (x) { return admin || laci.indexOf(x[0]) !== -1; }),
+      laci.indexOf(opsi.lokasi) !== -1 || admin ? opsi.lokasi || laci[0] || 'toko' : laci[0], function (v) { aturUnit(v); });
     var unit = A.pilihTombol('kas-unit', [['gym', 'Gym'], ['homestay', 'Homestay']], opsi.unit || 'homestay');
     var kolomUnit = A.kolom('Untuk', unit);
     // Stok minuman: hanya dari layar gym (daftar minumannya ikut dikirim)
@@ -206,11 +207,16 @@
       if (s) { unit.querySelector('input[value=gym]').checked = true; }
     });
     var ket = h('input', { maxlength: 100, placeholder: 'Misalnya: sabun dan tisu kamar' }), jumlah = A.uang({ required: true }), foto = A.isianFoto('Foto nota (boleh kosong)', 'nota');
-    // Lokasi laci: staff dengan satu lokasi langsung terpakai; admin dan staff dengan dua lokasi memilih
-    var milik = A.user.lokasi || [], lok = !admin && milik.length === 1 ? milik[0] : null;
-    var bolehGym = admin || A.punya(['staffgym']);
-    var aturUnit = function (v) { kolomUnit.hidden = v !== 'gym' || !bolehGym; if (kolomUnit.hidden) unit.querySelector('input[value=homestay]').checked = true; };
-    aturUnit(lok || opsi.lokasi || 'toko');
+    // Lokasi laci: staff dengan satu laci langsung terpakai; admin dan staff dengan dua laci memilih.
+    // Untuk gym hanya yang memegang gym; untuk homestay hanya yang memegang homestay lokasi itu.
+    var lok = !admin && laci.length === 1 ? laci[0] : null;
+    var aturUnit = function (v) {
+      var gym = v === 'gym' && (admin || A.punya(['staffgym'])), hs = admin || (A.user.lokasi || []).indexOf(v) !== -1;
+      unit.querySelector('input[value=gym]').parentNode.hidden = !gym; unit.querySelector('input[value=homestay]').parentNode.hidden = !hs;
+      kolomUnit.hidden = !(gym && hs);
+      unit.querySelector('input[value=' + (gym && (!hs || opsi.unit === 'gym') ? 'gym' : 'homestay') + ']').checked = true;
+    };
+    aturUnit(lok || lokasi.nilai() || 'toko');
     var dlg = A.dialog('Pengeluaran kas', A.form([
       h('p.redup', 'Uang diambil dari laci lokasi ini dan mengurangi hitungan tutup kasir. Barang yang diambil dari toko tidak dicatat di sini, tapi di Catatan Toko (Breakfast, Minuman untuk gym, atau Barang pakai gym).'),
       !lok && A.kolom('Lokasi laci', lokasi), kolomUnit, A.kolom('Jenis', kategori), kolomStok, A.kolom('Keterangan', ket), A.kolom('Jumlah uang', jumlah), foto

@@ -153,6 +153,17 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const dt2 = hp.locator('dialog'); await dt2.locator('text=Sudah kembali').first().waitFor(); assert.match(await dt2.innerText(), /SISA Rp30\.000/);
   await hp.locator('dialog .dialog-kepala button').first().click(); await siap(hp);
   assert.strictEqual(await hp.locator('.papan-motor .kamar.kosong').count(), 2);
+  // Ganti motor: penyewa tidak nyaman dengan Scoopy, diganti Vario di hari pertama
+  await hp.click('.papan-motor .kamar:has-text("Scoopy 110cc")'); const s2 = hp.locator('dialog');
+  await s2.locator('.segmen label:has-text("Orang luar")').click(); await s2.getByLabel('Nama penyewa').fill('Sophie');
+  await s2.locator('button:text-is("Simpan sewa")').click(); await s2.waitFor({ state: 'detached' }); await siap(hp);
+  await hp.click('.papan-motor .kamar:has-text("Scoopy 110cc")'); await hp.locator('dialog button:text-is("Ganti motor")').click();
+  const gm = hp.locator('dialog').last(); await gm.getByLabel('Alasan ganti').fill('tidak nyaman'); assert.match(await gm.innerText(), /motornya saja yang diganti/);
+  await foto(hp, 'h23-ganti-motor');
+  await gm.locator('.pilih-kamar button:has-text("Vario 125cc")').click(); await hp.waitForSelector('text=/Diganti ke Vario 125cc DR 2839 GX/');
+  await hp.locator('dialog .dialog-kepala button').first().click(); await siap(hp);
+  assert.match(await hp.locator('.papan-motor .kamar:has-text("Vario 125cc")').innerText(), /Sophie/);
+  assert.match(await hp.locator('.papan-motor .kamar:has-text("Scoopy 110cc")').innerText(), /Tersedia/);
 
 
   // ---------- Admin: kalender dan riwayat di laptop ----------

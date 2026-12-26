@@ -31,7 +31,7 @@ function lepasTutup_(id) {
 }
 
 function lokasiStaff_(sesi, d) {
-  var l = lokasiSesi_(sesi);
+  var l = lokasiLaciSesi_(sesi);
   if (!l.length) throw tolak_('Lokasi homestay akun Anda belum diatur. Minta superadmin mengaturnya di Kelola Akun.');
   if (l.length === 1) return l[0];
   return cekPilihan_(d.lokasi, l, 'Lokasi'); // admin, atau staff yang memegang dua lokasi
@@ -40,8 +40,12 @@ function lokasiStaff_(sesi, d) {
 function aksiKasSimpan_(d, sesi) {
   var lokasi = lokasiStaff_(sesi, d);
   // Lokasi toko: pengeluaran toko sendiri tetap lewat "Pengeluaran lain" di Catatan Toko; di sini untuk homestay
-  // Pengeluaran untuk gym hanya oleh yang memegang gym; selain itu untuk homestay
-  var unit = lokasi === 'toko' || !(adminRole_(sesi) || punyaPeran_(sesi, 'staffgym')) ? 'homestay' : cekPilihan_(d.unit, ['gym', 'homestay'], 'Untuk');
+  // Untuk gym hanya oleh yang memegang gym; untuk homestay hanya oleh yang memegang homestay lokasi itu
+  var bolehUnit = [];
+  if (lokasi === 'gym' && (adminRole_(sesi) || punyaPeran_(sesi, 'staffgym'))) bolehUnit.push('gym');
+  if (lokasiSesi_(sesi).indexOf(lokasi) !== -1) bolehUnit.push('homestay');
+  if (!bolehUnit.length) throw tolak_('Anda tidak memegang laci ini.', 'AKSES');
+  var unit = bolehUnit.length === 1 ? bolehUnit[0] : cekPilihan_(d.unit, bolehUnit, 'Untuk');
   var k = { id: 'X' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: hariIni_(), lokasi: lokasi, unit: unit,
     kategori: cekPilihan_(d.kategori, KAS_KATEGORI, 'Jenis pengeluaran'), keterangan: '', jumlah: String(cekUang_(d.jumlah, 'Jumlah')),
     foto: '', tutup: '', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() };
@@ -65,7 +69,7 @@ function aksiKasHapus_(d, sesi) {
   var k = cariId_('Kas', d.id);
   if (!k) throw tolak_('Catatan tidak ditemukan.');
   if (k.tutup !== '') throw tolak_('Pengeluaran ini sudah ikut tutup kasir. Admin bisa membuka ulang tutup kasir terakhir.');
-  if (!adminRole_(sesi) && lokasiSesi_(sesi).indexOf(k.lokasi) === -1) throw tolak_('Catatan ini di lokasi lain.', 'AKSES');
+  if (!adminRole_(sesi) && lokasiLaciSesi_(sesi).indexOf(k.lokasi) === -1) throw tolak_('Catatan ini di lokasi lain.', 'AKSES');
   if (!adminRole_(sesi) && (k.oleh !== sesi.u || k.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, k.oleh === sesi.u && k.tanggal === hariIni_());
   if (k.item) { var ps = {}; ps[k.item] = -Number(k.qty); ubahStokGym_(ps); }

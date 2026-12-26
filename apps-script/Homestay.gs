@@ -27,13 +27,17 @@ function aturHs_(k) { return ambilAtur_('homestay.' + k, HS_BAWAAN[k]); }
 var HS_LOKASI = { toko: 'Homestay lokasi toko', gym: 'Homestay lokasi gym' };
 var _lokasiHs = null; // lokasi yang boleh dibuka sesi ini; diisi sesiHs_
 
-/** Lokasi homestay/laci yang dipegang akun ini: gabungan dari semua perannya. */
-function lokasiSesi_(sesi) {
+/**
+ * Lokasi yang dipegang akun ini, gabungan dari semua perannya.
+ * Homestay: staff toko (homestay dekat toko) dan Staff Homestay (lokasi akunnya). Staff Gym tidak memegang homestay.
+ * Laci (uang tunai, pengeluaran kas): staff toko -> toko, Staff Gym -> gym, Staff Homestay -> lokasi akunnya.
+ */
+function lokasiPegang_(sesi, laci) {
   if (adminRole_(sesi)) return ['toko', 'gym'];
   var l = [];
   var tambah = function (x) { if (x && l.indexOf(x) === -1) l.push(x); };
   if (punyaPeran_(sesi, 'stafftoko')) tambah('toko');
-  if (punyaPeran_(sesi, 'staffgym')) tambah('gym');
+  if (laci && punyaPeran_(sesi, 'staffgym')) tambah('gym');
   if (punyaPeran_(sesi, 'staffhomestay')) {
     // Lokasi Staff Homestay dibaca dari akunnya; yang belum diatur superadmin tidak menambah lokasi
     var u = cariId_('Users', sesi.u);
@@ -41,6 +45,8 @@ function lokasiSesi_(sesi) {
   }
   return l.sort().reverse(); // toko dulu, lalu gym
 }
+function lokasiSesi_(sesi) { return lokasiPegang_(sesi, false); } // homestay
+function lokasiLaciSesi_(sesi) { return lokasiPegang_(sesi, true); }
 function lokasiKamar_(k) { return k && k.lokasi === 'gym' ? 'gym' : 'toko'; }
 function kamarHs_(lokasi, semuaLokasi) {
   var izin = semuaLokasi ? ['toko', 'gym'] : (_lokasiHs || ['toko', 'gym']);
@@ -389,7 +395,7 @@ function aksiHsHapusItem_(d, sesi) {
   if (x.grup.charAt(0) === 'M') {
     // Pembayaran rental penyewa luar
     var v = bacaTabel_('Hs_Rental').filter(function (r) { return r.grup === x.grup; })[0];
-    if (!v || _lokasiHs.indexOf(v.lokasi) === -1) throw tolak_('Catatan ini ada di lokasi lain.', 'AKSES');
+    if (!v || !_lokasiHs.length) throw tolak_('Catatan ini tidak bisa Anda ubah.', 'AKSES');
   } else grupAda_(x.grup);
   if (tabel === 'Hs_Bayar' && x.tutup && x.tutup !== '-') throw tolak_('Pembayaran ini sudah ikut tutup kasir. Admin bisa membuka ulang tutup kasir terakhir.');
   if (!adminRole_(sesi) && (x.oleh !== sesi.u || x.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
@@ -413,7 +419,7 @@ function aksiHsDetail_(d, sesi) {
     tambahan: g.tambah.map(function (x) { return { id: x.id, tanggal: x.tanggal, jenis: x.jenis, nama: x.nama || x.jenis, satuan: x.satuan || '', keterangan: x.keterangan,
       jumlah: Number(x.jumlah), harga: Number(x.harga), total: Number(x.total), olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
     bayar: g.bayar.map(function (x) { return { id: x.id, tanggal: x.tanggal, jumlah: Number(x.jumlah), metode: x.metode, catatan: x.catatan, olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
-    rental: g.rental.map(function (v) { return publikRental_(v, [], hari); }), sewaMotor: g.sewaMotor,
+    rental: g.rental.map(function (v) { return publikRental_(v, [], hari, g.rental); }), sewaMotor: g.sewaMotor,
     kamar: g.kamar, tambahanTotal: g.tambahan, tagihan: g.tagihan, dibayar: g.dibayar, sisa: g.sisa, selesai: g.selesai, lokasi: lokasi,
     bonToko: bon ? { nama: bon.nama, saldo: Number(bon.saldo), riwayat: barisCocok_('Toko_Transaksi', 'nama', function (v) { return v === bon.nama; }).map(function (t) {
       return { tanggal: t.tanggal, jenis: t.jenis, nominal: Number(t.nominal), metode: t.metode, catatan: t.catatan };
@@ -495,7 +501,7 @@ function aksiHsRiwayat_(d, sesi) {
 
 // ---------- Pengaturan dan foto kamar (admin) ----------
 
-function aksiHsAtur_() { return { motor: motorSemua_().map(function (m) { m.lokasi = lokasiMotor_(m); return m; }), lokasi: HS_LOKASI, kamar: aturHs_('kamar').map(function (k) { k.lokasi = lokasiKamar_(k); return k; }), layanan: aturHs_('layanan'), satuan: HS_SATUAN, sumber: aturHs_('sumber') }; }
+function aksiHsAtur_() { return { motor: motorSemua_(), lokasi: HS_LOKASI, kamar: aturHs_('kamar').map(function (k) { k.lokasi = lokasiKamar_(k); return k; }), layanan: aturHs_('layanan'), satuan: HS_SATUAN, sumber: aturHs_('sumber') }; }
 
 function aksiHsSimpanAtur_(d, sesi) {
   var ubah = [];

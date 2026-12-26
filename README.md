@@ -112,6 +112,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Stok minuman** (Pengeluaran kas gym): gym membeli minuman sendiri; stok bertambah, uang laci berkurang, tapi tidak dihitung sebagai biaya (modalnya dihitung saat terjual). Kalau minuman dibayar langsung oleh bos, admin cukup menambah stok di Pengaturan Gym; jangan dicatat lagi di Biaya Operasional.
 - Penjualan minuman sebelum modalnya diisi memakai modal yang diisi belakangan.
 - **Bon toko ditagihkan ke kamar**: di tombol Bon pelanggan, pilih "Tamu homestay". Di detail tamu, bon toko tampil dan bisa dilunasi sekaligus saat Terima pembayaran; uangnya masuk ke toko.
+- **Staff Gym hanya mengurus gym.** Homestay gym diurus Staff Homestay (lokasi gym). Saat setup v2.6, akun Staff Gym yang sudah ada otomatis diberi akses tambahan Staff Homestay lokasi gym supaya kerja hari itu tidak berubah; superadmin bisa mencabutnya kalau divisinya sudah dipisah.
 - **Akses tambahan**: satu akun bisa memegang beberapa peran staff (Kelola Akun → Akses tambahan), misalnya Staff Homestay yang juga Staff Gym. Menu, data, dan lokasi mengikuti gabungan perannya. Hanya peran staff yang bisa ditambahkan; hak admin tidak.
 - **Staff Homestay** juga memegang satu lokasi (diatur superadmin di Kelola Akun). Akun Staff Homestay tanpa lokasi tidak melihat tamu mana pun.
 - **Reservasi**: staff hanya membuat reservasi **Langsung** (menu Reservasi langsung); booking aplikasi (Traveloka, Booking.com) dimasukkan admin. Saat pesan bisa dicatat pembayarannya: belum bayar, lunas, atau sebagian, tunai/transfer/lewat aplikasi. Pembayaran lewat aplikasi tidak masuk laci.
@@ -121,9 +122,11 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 ## Rental motor
 
-Menu sendiri (Homestay → Rental motor), dipegang staff homestay sesuai lokasi motornya.
+Menu sendiri (Homestay → Rental motor). Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym, dan diurus staff homestay mana pun.
 
-- **Daftar motor** (admin, Pengaturan Homestay → Rental motor): nama, plat, harga per hari, lokasi, aktif. Motor yang sedang disewa tidak bisa dihapus, dinonaktifkan, atau dipindah lokasinya.
+- **Daftar motor** (admin, Pengaturan Homestay → Rental motor): nama, plat, harga per hari, aktif. Motor yang sedang disewa tidak bisa dihapus atau dinonaktifkan.
+- **Ganti motor** di tengah sewa: di hari pertama motornya saja yang diganti; setelah itu sewa dipecah (hari sebelumnya di motor lama), tagihan dan pembayaran tetap satu. Harga lama dipakai kecuali dipilih harga motor baru.
+- Uang rental masuk laci staff yang menerimanya.
 - **Sewa**: penyewa tamu homestay (biaya masuk tagihan kamarnya) atau orang luar (tagihan sendiri, bisa DP/lunas saat sewa). Harga bisa didiskon dengan alasan. Jaminan dicatat jenisnya.
 - **Papan motor**: tersedia, disewa, kembali hari ini/terlambat (merah). Perpanjang, ubah, batal (sebelum ada pembayaran).
 - **Motor kembali**: hari dihitung dari tanggal ambil sampai tanggal kembali (minimal 1 hari; terlambat otomatis bertambah), plus biaya lain (denda, kerusakan) dengan keterangan.
