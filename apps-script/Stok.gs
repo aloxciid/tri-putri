@@ -52,6 +52,11 @@ function aturBarang_(lama, kiriman, label, ubah) {
     if (ada && Number(ada.harga) !== harga) ubah.push('harga ' + nama + ' ' + rp_(Number(ada.harga)) + ' > ' + rp_(harga));
     if (!ada) ubah.push(label + ' baru ' + nama);
     var o = { id: ada ? ada.id : 'b' + acakHex_().slice(0, 8), nama: nama, harga: harga, stok: stok };
+    // Harga modal (minuman gym): harga scan di iPos toko, supaya laba toko tidak terhitung dua kali
+    if (g.modal !== undefined) {
+      o.modal = cekUang_(g.modal || 0, 'Harga modal ' + nama, true);
+      if (ada && Number(ada.modal || 0) !== o.modal) ubah.push('modal ' + nama + ' ' + rp_(Number(ada.modal || 0)) + ' > ' + rp_(o.modal));
+    } else if (ada && ada.modal !== undefined) o.modal = Number(ada.modal);
     if (g.pakaiStok === false || (ada && ada.pakaiStok === false && g.pakaiStok === undefined)) o.pakaiStok = false;
     return o;
   });

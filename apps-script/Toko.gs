@@ -15,7 +15,8 @@ var TOKO_JENIS = {
   bayarbon:  'Bayar bon',
   rumah:     'Rumah',
   breakfast: 'Breakfast',
-  untukgym:  'Untuk gym',
+  untukgym:  'Barang pakai gym',
+  stokgym:   'Minuman untuk gym',
   galon:     'Galon / gas',
   nontunai:  'Penjualan TF / QRIS',
   ambilbos:  'Ambil dari bos',
@@ -48,7 +49,7 @@ function efekKas_(t) {
     case 'bayarbon': case 'masuk': return tunai ? n : 0;
     case 'ambilbos': case 'galon': return n;
     case 'supplier': case 'agen': return tunai ? -n : 0;
-    case 'bon': case 'rumah': case 'breakfast': case 'untukgym': case 'nontunai': case 'keluar': return -n; // tercatat di iPos tapi uangnya tidak ada
+    case 'bon': case 'rumah': case 'breakfast': case 'untukgym': case 'stokgym': case 'nontunai': case 'keluar': return -n; // tercatat di iPos tapi uangnya tidak ada
   }
   return 0;
 }
@@ -116,6 +117,7 @@ function aksiTokoHariIni_(d, sesi) {
   return {
     transaksi: rows.map(function (t) { return publikTransaksi_(t, sesi); }).reverse(),
     kas: ekstra.kas.map(function (k) { return publikKas_(k, sesi); }), tamuBayar: ekstra.tamu.map(function (b) { return { jumlah: Number(b.jumlah), olehNama: b.olehNama, dibuat: b.dibuat }; }),
+    barangGym: daftarMinumanGym_(),
     tamuHomestay: bacaTabel_('Hs_Reservasi').filter(function (r) { return kamarToko[r.kamar] && (r.status === 'menginap' || (r.status === 'pesan' && r.checkin <= hari)); })
       .map(function (r) { return { grup: r.grup, tamu: r.tamu, kamar: kamarToko[r.kamar] }; }),
     ringkasan: ringkasToko_(rows, ekstra), uangKemarin: akhir.sisa, terakhir: akhir.tanggal, hariIni: hariIni_(),
@@ -139,7 +141,7 @@ function cariPelanggan_(nama) {
  * ke "baru" (atau null bila dihapus). Semua diperiksa dulu, baru ditulis, supaya tidak setengah jadi.
  */
 function terapkanToko_(lama, baru) {
-  var bon = {}, galon = {};
+  var bon = {}, galon = {}, stokGym = {};
   [[lama, -1], [baru, 1]].forEach(function (x) {
     var t = x[0], arah = x[1];
     if (!t) return;
@@ -152,6 +154,7 @@ function terapkanToko_(lama, baru) {
       if (t.jenis === 'bayarbon' && arah > 0) bon[k].bayar = true;
     }
     if (t.jenis === 'galon') galon[t.item] = (galon[t.item] || 0) - Number(t.jumlah) * arah;
+    if (t.jenis === 'stokgym') stokGym[t.item] = (stokGym[t.item] || 0) + Number(t.jumlah) * arah;
   });
 
   var tulisPelanggan = [];
@@ -180,6 +183,7 @@ function terapkanToko_(lama, baru) {
     else tambahBaris_('Toko_Pelanggan', [{ id: 'P' + acakHex_().slice(0, 10), nama: x[1], saldo: String(x[2]), diubah: sekarangIso_() }]);
   });
   if (ubahGalon) setAtur_('toko.galon', daftar);
+  ubahStokGym_(stokGym);
 }
 
 function pelangganGrup_(grup) { return bacaTabel_('Toko_Pelanggan').filter(function (p) { return p.grup && p.grup === grup; })[0] || null; }
@@ -259,6 +263,13 @@ function aksiTokoSimpan_(d, sesi) {
     t.nama = cekTeks_(d.nama, 'Nama barang', 80, true);
     t.jumlah = d.jumlah ? String(cekUang_(d.jumlah, 'Jumlah barang')) : '';
     t.nominal = String(cekUang_(d.nominal, 'Harga'));
+  } else if (jenis === 'stokgym') {
+    // Minuman toko yang di-scan di iPos untuk stok gym: stok gym bertambah, biayanya dihitung saat terjual di gym
+    var mg = minumanGym_(d.item);
+    t.item = mg.id; t.nama = mg.nama;
+    t.jumlah = String(cekUang_(d.jumlah, 'Jumlah'));
+    if (Number(t.jumlah) > 500) throw tolak_('Jumlah terlalu banyak.');
+    t.nominal = String(cekUang_(d.nominal, 'Total harga scan iPos'));
   } else if (jenis === 'galon') {
     var g = aturToko_('galon').filter(function (x) { return x.id === String(d.item); })[0];
     if (!g) throw tolak_('Pilih jenis galon/gas.');
@@ -366,7 +377,7 @@ function aksiTokoBukaUlang_(d, sesi) {
 /** Angka rekap dari satu tutup kasir dan catatannya. Rekap bulanan ditambah/dikurangi, tidak dihitung ulang. */
 function deltaRekapToko_(k, rows) {
   var s = Number(k.selisih), a = { hari: 1, penjualan: Number(k.penjualan), laba: Number(k.laba), setor: Number(k.setor), selisih: s,
-    kurang: s < 0 ? -s : 0, lebih: s > 0 ? s : 0, admin: 0, transfer: 0, tarik: 0, supplier: 0, rumah: 0, breakfast: 0, untukgym: 0, bon: 0, galon: 0 };
+    kurang: s < 0 ? -s : 0, lebih: s > 0 ? s : 0, admin: 0, transfer: 0, tarik: 0, supplier: 0, rumah: 0, breakfast: 0, untukgym: 0, stokgym: 0, bon: 0, galon: 0 };
   rows.forEach(function (t) {
     var n = Number(t.nominal);
     if (t.jenis === 'transfer' || t.jenis === 'tarik') { a[t.jenis] += n; a.admin += Number(t.admin) || 0; }

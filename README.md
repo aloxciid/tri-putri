@@ -106,7 +106,11 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 - Setiap kamar punya lokasi (Pengaturan Homestay). Staff hanya melihat kamar dan tamu di lokasinya; admin melihat semua.
 - **Pengeluaran kas**: staff mencatat belanja kecil dari laci (sabun, es batu, galon, perbaikan kecil). Mengurangi tutup kasir dan masuk laporan sebagai biaya unitnya.
-- **Untuk gym** (Catatan Toko): barang toko yang dipakai gym tanpa dibayar; di laporan menjadi biaya gym, seperti Breakfast untuk homestay.
+- **Barang pakai gym** (Catatan Toko): barang toko yang habis dipakai gym (tisu, sabun); di laporan langsung menjadi biaya gym, seperti Breakfast untuk homestay.
+- **Minuman untuk gym** (Catatan Toko): minuman toko yang di-scan di iPos untuk dijual lagi di gym. Stok gym bertambah otomatis dan **tidak** langsung menjadi biaya.
+- **Harga modal minuman gym** = harga scan di iPos toko (bukan harga supplier), diatur di Pengaturan Gym. Biaya minuman dihitung sekali, saat terjual: laba minuman = harga jual − modal. Dengan begitu laba toko (dari iPos) dan laba gym tidak terhitung dua kali.
+- **Stok minuman** (Pengeluaran kas gym): gym membeli minuman sendiri; stok bertambah, uang laci berkurang, tapi tidak dihitung sebagai biaya (modalnya dihitung saat terjual). Kalau minuman dibayar langsung oleh bos, admin cukup menambah stok di Pengaturan Gym; jangan dicatat lagi di Biaya Operasional.
+- Penjualan minuman sebelum modalnya diisi memakai modal yang diisi belakangan.
 - **Bon toko ditagihkan ke kamar**: di tombol Bon pelanggan, pilih "Tamu homestay". Di detail tamu, bon toko tampil dan bisa dilunasi sekaligus saat Terima pembayaran; uangnya masuk ke toko.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 

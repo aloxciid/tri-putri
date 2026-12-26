@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.0.2',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.1.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -56,7 +56,8 @@ var SKEMA = {
   Gym_Kunjungan: ['id', 'tanggal', 'nama', 'kategori', 'paket', 'paketNama', 'harga', 'metode', 'status', 'dibayar', 'mulai', 'sampai',
                   'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah', 'tutup'],
   Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah'],
-  Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup'],
+  // modal: harga modal per botol saat terjual ('' = modal belum diisi waktu itu; dihitung pakai modal sekarang)
+  Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup', 'modal'],
   Gym_Tutup: ['id', 'tanggal', 'uangKemarin', 'masuk', 'keluar', 'seharusnya', 'fisik', 'selisih', 'setor', 'sisa', 'rincian', 'catatan',
               'sebelum', 'oleh', 'olehNama', 'dibuat'],
   Gym_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
@@ -71,7 +72,8 @@ var SKEMA = {
 
   // Pengeluaran kas oleh staff dari laci lokasinya. lokasi: toko / gym. unit: gym / homestay.
   // Kolom tutup (di sini dan di Gym_*, Hs_Bayar): '' = uang tunai yang belum ikut tutup kasir, '-' = bukan tunai, lainnya = id tutup kasir.
-  Kas: ['id', 'tanggal', 'lokasi', 'unit', 'kategori', 'keterangan', 'jumlah', 'foto', 'tutup', 'oleh', 'olehNama', 'dibuat'],
+  // item/qty: untuk kategori Stok minuman (gym membeli minuman sendiri; stok gym bertambah)
+  Kas: ['id', 'tanggal', 'lokasi', 'unit', 'kategori', 'keterangan', 'jumlah', 'foto', 'tutup', 'oleh', 'olehNama', 'dibuat', 'item', 'qty'],
 
   // Biaya operasional (gaji, listrik, sewa, dll.). unit: toko, gym, homestay, umum. Dicatat admin.
   Biaya: ['id', 'tanggal', 'unit', 'kategori', 'keterangan', 'jumlah', 'metode', 'foto', 'oleh', 'olehNama', 'dibuat', 'diubah'],

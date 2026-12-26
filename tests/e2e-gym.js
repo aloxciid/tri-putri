@@ -89,10 +89,18 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   // Pengeluaran kas lalu tutup kasir gym
   await nav(hp, 'Kasir Gym'); await hp.click('button:text-is("Pengeluaran kas")'); const kd = hp.locator('dialog');
   await kd.locator('.segmen label:has-text("Gym")').first().click(); await kd.locator('label.kolom:has(> span:text-is("Jenis")) select').selectOption('Es batu / galon');
-  await kd.getByLabel('Jumlah').fill('20000'); await kd.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pengeluaran dicatat.'); await siap(hp);
+  await kd.getByLabel('Jumlah uang').fill('20000'); await kd.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pengeluaran dicatat.'); await siap(hp);
+  // Gym membeli minuman sendiri: stok bertambah (uangnya tetap keluar dari laci)
+  await hp.click('button:text-is("Pengeluaran kas")'); const kd2 = hp.locator('dialog');
+  await kd2.locator('label.kolom:has(> span:text-is("Jenis")) select').selectOption('Stok minuman');
+  await kd2.locator('label.kolom:has(> span:text-is("Minuman")) select').selectOption({ label: 'Pocari Sweat · stok 10' });
+  await kd2.getByLabel('Jumlah botol').fill('6'); await kd2.getByLabel('Jumlah uang').fill('42000'); await foto(hp, 'g16-kas-stok');
+  await kd2.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pengeluaran dicatat.'); await siap(hp);
+  await nav(hp, 'Kasir Minuman'); assert.match(await hp.locator('.tombol-barang button:has-text("Pocari Sweat") .sisa').innerText(), /stok 16/);
+  await nav(hp, 'Kasir Gym');
   await nav(hp, 'Tutup Kasir Gym'); await hp.waitForSelector('text=Hitung laci gym');
   const seh = Number((await hp.locator('.kotak-hasil .baris-hasil b').first().innerText()).replace(/\D/g, ''));
-  assert.strictEqual(seh, 15000 + 15000 + 40000 + 200000 + 200000 + 50000 - 20000, 'seharusnya ' + seh); // 2 tamu local + KITAS dilunasi + perpanjang Anna + Lilik + minuman - kas
+  assert.strictEqual(seh, 15000 + 15000 + 40000 + 200000 + 200000 + 50000 - 20000 - 42000, 'seharusnya ' + seh); // 2 tamu local + KITAS dilunasi + perpanjang Anna + Lilik + minuman - kas - stok minuman
   await hp.getByLabel('Uang fisik di laci (hasil hitung)').fill(String(seh)); await hp.getByLabel('Disetor ke bos').fill('250000');
   await hp.locator('.kotak-hasil').scrollIntoViewIfNeeded(); await foto(hp, 'g14-tutup-gym');
   await hp.click('form button:text-is("Tutup kasir gym")'); await hp.click('button:text-is("Ya, tutup kasir")');
@@ -114,7 +122,14 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(await pc.locator('.angka-kartu:has-text("Total pendapatan")').innerText(), /Rp1\.070\.000/); // paket 500+200+200, tamu 15+15+50+40, minuman 50
   await pc.click('li.klik'); await pc.locator('dialog h3').first().waitFor(); await foto(pc, 'g11-detail-hari'); await pc.click('dialog .dialog-kepala button');
   await nav(pc, 'Kasir Minuman'); await foto(pc, 'g12-minuman-pc');
-  await nav(pc, 'Pengaturan Gym'); await foto(pc, 'g13-pengaturan');
+  await nav(pc, 'Pengaturan Gym');
+  const modalPocari = pc.getByLabel('Modal Pocari Sweat');
+  await modalPocari.fill('7000'); await modalPocari.scrollIntoViewIfNeeded(); await foto(pc, 'g13-pengaturan');
+  await pc.click('button:text-is("Simpan barang")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
+  await nav(pc, 'Riwayat Gym'); await pc.waitForSelector('.angka-grid');
+  assert.match(await pc.locator('.angka-kartu:has-text("Modal minuman terjual")').innerText(), /Rp14\.000/); // 2 Pocari × 7.000
+  assert.match(await pc.locator('.angka-kartu:has-text("Laba minuman")').innerText(), /Rp36\.000/); // 50.000 − 14.000 (yang lain belum punya modal)
+  assert.match(await pc.locator('p.galat').innerText(), /belum punya harga modal/); await foto(pc, 'g17-laba-minuman');
 
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e gym lulus');

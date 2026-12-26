@@ -6,7 +6,7 @@
   // Tombol catatan. tanda: + menambah uang kasir, − mengurangi, ± tergantung cara bayar.
   var JENIS = [
     ['transfer', 'Transfer', '+'], ['tarik', 'Tarik tunai', '−'], ['supplier', 'Bayar supplier', '±'], ['galon', 'Galon / gas', '+'],
-    ['bon', 'Bon pelanggan', '−'], ['bayarbon', 'Bayar bon', '±'], ['rumah', 'Rumah', '−'], ['breakfast', 'Breakfast', '−'], ['untukgym', 'Untuk gym', '−'],
+    ['bon', 'Bon pelanggan', '−'], ['bayarbon', 'Bayar bon', '±'], ['rumah', 'Rumah', '−'], ['breakfast', 'Breakfast', '−'], ['stokgym', 'Minuman untuk gym', '−'], ['untukgym', 'Barang pakai gym', '−'],
     ['nontunai', 'Penjualan TF / QRIS', '−'], ['ambilbos', 'Ambil dari bos', '+'], ['agen', 'Isi saldo agen', '±'],
     ['masuk', 'Pemasukan lain', '+'], ['keluar', 'Pengeluaran lain', '−']
   ];
@@ -18,7 +18,8 @@
     bon: 'Barang sudah di-scan di iPos tapi belum dibayar.',
     rumah: 'Barang toko yang diambil untuk rumah bos (sudah di-scan di iPos).',
     breakfast: 'Barang toko untuk breakfast homestay (sudah di-scan di iPos).',
-    untukgym: 'Barang toko yang dipakai gym dan tidak dibayar, misalnya tisu atau galon (sudah di-scan di iPos).',
+    untukgym: 'Barang toko yang habis dipakai gym, misalnya tisu, sabun, atau galon (sudah di-scan di iPos). Langsung jadi biaya gym.',
+    stokgym: 'Minuman toko untuk dijual lagi di gym (sudah di-scan di iPos). Stok gym bertambah otomatis; biayanya dihitung saat minuman terjual di gym.',
     nontunai: 'Penjualan di iPos yang dibayar lewat transfer atau QRIS.',
     ambilbos: 'Uang tunai dari bos, misalnya untuk membayar supplier.',
     agen: 'Isi saldo agen CIMB Niaga.',
@@ -89,6 +90,21 @@
       f.jumlah = h('input', { type: 'number', min: 1, max: 9999, inputmode: 'numeric', value: t.jumlah || '' });
       isian.push(A.kolom('Jumlah barang (boleh kosong)', f.jumlah));
       uang('nominal', 'Harga total');
+    } else if (jenis === 'stokgym') {
+      var mg = data.barangGym || [];
+      if (!mg.length) return A.dialog(NAMA[jenis], h('p', 'Belum ada minuman gym yang memakai stok. Minta admin mengaturnya di Pengaturan Gym.'));
+      f.item = A.pilihan({ required: true }, [['', 'Pilih minuman']].concat(mg.map(function (g) { return [g.id, g.nama + ' · stok gym ' + g.stok]; })), t.item || '');
+      f.jumlah = h('input', { type: 'number', min: 1, max: 500, inputmode: 'numeric', required: true, value: t.jumlah || '' });
+      var ubahManual = !!t.id;
+      var isiTotal = function () {
+        var g = mg.filter(function (x) { return x.id === f.item.value; })[0];
+        if (!ubahManual && g && g.modal) { f.nominal.value = String(g.modal * (Number(f.jumlah.value) || 0)); f.nominal.dispatchEvent(new Event('input')); }
+      };
+      f.item.addEventListener('change', isiTotal); f.jumlah.addEventListener('input', isiTotal);
+      isian.push(A.kolom('Minuman', f.item), A.kolom('Jumlah botol', f.jumlah));
+      uang('nominal', 'Total harga scan iPos');
+      f.nominal.addEventListener('input', function (e) { if (e.isTrusted) ubahManual = true; });
+      isian[isian.length - 1].append(h('small', 'Terisi otomatis dari harga modal di Pengaturan Gym. Samakan dengan total di iPos.'));
     } else if (jenis === 'galon') {
       var total = h('p.total');
       f.item = A.pilihan({ required: true }, [['', 'Pilih galon / tabung']].concat(data.galon.map(function (g) {
@@ -175,16 +191,30 @@
     var lokasi = A.pilihTombol('kas-lokasi', [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']], opsi.lokasi || 'toko', function (v) { kolomUnit.hidden = v !== 'gym'; });
     var unit = A.pilihTombol('kas-unit', [['gym', 'Gym'], ['homestay', 'Homestay']], opsi.unit || 'homestay');
     var kolomUnit = A.kolom('Untuk', unit);
-    var kategori = A.pilihan({ required: true }, [['', 'Pilih jenis']].concat(KAS_KATEGORI.map(function (k) { return [k, k]; })), '');
+    // Stok minuman: hanya dari layar gym (daftar minumannya ikut dikirim)
+    var mg = opsi.barangGym || [], STOK = 'Stok minuman';
+    var kategori = A.pilihan({ required: true }, [['', 'Pilih jenis']].concat(KAS_KATEGORI.concat(mg.length ? [STOK] : []).map(function (k) { return [k, k]; })), '');
+    var item = A.pilihan({}, [['', 'Pilih minuman']].concat(mg.map(function (g) { return [g.id, g.nama + ' · stok ' + g.stok]; })), '');
+    var qty = h('input', { type: 'number', min: 1, max: 500, inputmode: 'numeric' });
+    var kolomStok = h('div.kolom-stok', A.kolom('Minuman', item), A.kolom('Jumlah botol', qty),
+      h('p.redup', 'Stok gym bertambah otomatis. Ini tidak dihitung sebagai biaya, karena modalnya dihitung saat minuman terjual.'));
+    kolomStok.hidden = true;
+    kategori.addEventListener('change', function () {
+      var s = kategori.value === STOK;
+      kolomStok.hidden = !s; item.required = s; qty.required = s;
+      if (s) { unit.querySelector('input[value=gym]').checked = true; }
+    });
     var ket = h('input', { maxlength: 100, placeholder: 'Misalnya: sabun dan tisu kamar' }), jumlah = A.uang({ required: true }), foto = A.isianFoto('Foto nota (boleh kosong)', 'nota');
     var lok = A.user.role === 'stafftoko' ? 'toko' : A.user.role === 'staffgym' ? 'gym' : null;
     kolomUnit.hidden = (lok || opsi.lokasi || 'toko') !== 'gym';
     var dlg = A.dialog('Pengeluaran kas', A.form([
-      h('p.redup', 'Uang diambil dari laci lokasi ini dan mengurangi hitungan tutup kasir. Barang yang diambil dari toko tidak dicatat di sini, tapi di Catatan Toko (Breakfast atau Untuk gym).'),
-      !lok && admin && A.kolom('Lokasi laci', lokasi), kolomUnit, A.kolom('Jenis', kategori), A.kolom('Keterangan', ket), A.kolom('Jumlah', jumlah), foto
+      h('p.redup', 'Uang diambil dari laci lokasi ini dan mengurangi hitungan tutup kasir. Barang yang diambil dari toko tidak dicatat di sini, tapi di Catatan Toko (Breakfast, Minuman untuk gym, atau Barang pakai gym).'),
+      !lok && admin && A.kolom('Lokasi laci', lokasi), kolomUnit, A.kolom('Jenis', kategori), kolomStok, A.kolom('Keterangan', ket), A.kolom('Jumlah uang', jumlah), foto
     ], 'Simpan', function () {
       return foto.ambil().then(function (b64) {
-        return A.api('kasSimpan', { lokasi: lok || lokasi.nilai(), unit: unit.nilai(), kategori: kategori.value, keterangan: ket.value, jumlah: jumlah.nilai(), foto: b64 || undefined });
+        var stok = kategori.value === STOK;
+        return A.api('kasSimpan', { lokasi: lok || lokasi.nilai(), unit: stok ? 'gym' : unit.nilai(), kategori: kategori.value, keterangan: ket.value, jumlah: jumlah.nilai(), foto: b64 || undefined,
+          item: stok ? item.value : undefined, qty: stok ? Number(qty.value) : undefined });
       }).then(function () { dlg.close(); A.pesan('Pengeluaran dicatat.'); A.buka(A.kini); });
     }));
   };

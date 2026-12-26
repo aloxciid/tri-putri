@@ -512,3 +512,5 @@ nav .grup-kepala:hover { background: #1d1a12; color: var(--emas); }
 .log-daftar span:not(.redup) { overflow-wrap: anywhere; }
 .daftar-cari, .cari-baris { min-width: 0; max-width: 100%; }
 .sempit > *, .gym > *, .toko > * { min-width: 0; }
+.kolom-stok { display: grid; gap: 12px; }
+@media (min-width: 860px) { .galon-baris.barang-gym { grid-template-columns: repeat(4, 1fr); } }

@@ -4,11 +4,12 @@
  * Kolom tutup: '' = uang tunai yang belum ikut tutup kasir, '-' = bukan tunai, lainnya = id tutup kasir.
  */
 
-var KAS_KATEGORI = ['Kebersihan', 'Es batu / galon', 'Perlengkapan', 'Perbaikan kecil', 'Bensin / transport', 'Lainnya'];
+var KAS_KATEGORI = ['Kebersihan', 'Es batu / galon', 'Perlengkapan', 'Perbaikan kecil', 'Bensin / transport', 'Stok minuman', 'Lainnya'];
+var KAS_STOK = 'Stok minuman'; // gym membeli minuman sendiri: stok gym bertambah, bukan biaya (biayanya dihitung saat terjual)
 
 function publikKas_(k, sesi) {
   return { id: k.id, tanggal: k.tanggal, lokasi: k.lokasi, unit: k.unit, kategori: k.kategori, keterangan: k.keterangan, jumlah: Number(k.jumlah),
-    foto: k.foto, olehNama: k.olehNama, dibuat: k.dibuat, bolehUbah: !!sesi && k.tutup === '' && (adminRole_(sesi) || (k.oleh === sesi.u && k.tanggal === hariIni_())) };
+    foto: k.foto, olehNama: k.olehNama, dibuat: k.dibuat, qty: Number(k.qty) || 0, bolehUbah: !!sesi && k.tutup === '' && (adminRole_(sesi) || (k.oleh === sesi.u && k.tanggal === hariIni_())) };
 }
 
 function stempelTutup_(ekstra, id) {
@@ -43,8 +44,16 @@ function aksiKasSimpan_(d, sesi) {
     kategori: cekPilihan_(d.kategori, KAS_KATEGORI, 'Jenis pengeluaran'), keterangan: '', jumlah: String(cekUang_(d.jumlah, 'Jumlah')),
     foto: '', tutup: '', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() };
   k.keterangan = cekTeks_(d.keterangan, 'Keterangan', 100, k.kategori === 'Lainnya');
+  if (k.kategori === KAS_STOK) {
+    if (lokasi !== 'gym' || unit !== 'gym') throw tolak_('Stok minuman hanya untuk gym. Minuman dari toko dicatat di Catatan Toko (Minuman untuk gym).');
+    var mg = minumanGym_(d.item);
+    k.item = mg.id; k.qty = String(cekUang_(d.qty, 'Jumlah botol'));
+    if (Number(k.qty) > 500) throw tolak_('Jumlah botol terlalu banyak.');
+    if (!k.keterangan) k.keterangan = k.qty + ' ' + mg.nama;
+  }
   if (Number(k.jumlah) > 5000000) throw tolak_('Pengeluaran kas paling banyak Rp5.000.000. Yang lebih besar dicatat admin di Biaya Operasional.');
   if (d.foto) k.foto = simpanFoto_(d.foto, unit, 'kas', sesi);
+  if (k.item) { var ps = {}; ps[k.item] = Number(k.qty); ubahStokGym_(ps); }
   tambahBaris_('Kas', [k]);
   catat_(sesi, 'KAS_KELUAR', 'lokasi ' + lokasi + ' (' + unit + '): ' + k.kategori + (k.keterangan ? ' ' + k.keterangan : '') + ' ' + rp_(Number(k.jumlah)));
   return { id: k.id };
@@ -57,6 +66,7 @@ function aksiKasHapus_(d, sesi) {
   if ((sesi.r === 'stafftoko' && k.lokasi !== 'toko') || (sesi.r === 'staffgym' && k.lokasi !== 'gym')) throw tolak_('Catatan ini di lokasi lain.', 'AKSES');
   if (!adminRole_(sesi) && (k.oleh !== sesi.u || k.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, k.oleh === sesi.u && k.tanggal === hariIni_());
+  if (k.item) { var ps = {}; ps[k.item] = -Number(k.qty); ubahStokGym_(ps); }
   hapusBaris_('Kas', [k._row]);
   catat_(sesi, 'KAS_HAPUS', k.lokasi + ': ' + k.kategori + ' ' + rp_(Number(k.jumlah)) + ', dicatat ' + k.olehNama + alasan);
   return {};
@@ -70,8 +80,12 @@ function dataKasBulan_(bulan) {
   });
 }
 function rekapKas_(rows) {
-  var a = { gym: 0, homestay: 0, homestay_toko: 0, homestay_gym: 0 };
-  rows.forEach(function (k) { var n = Number(k.jumlah); a[k.unit] += n; if (k.unit === 'homestay') a['homestay_' + k.lokasi] += n; });
+  var a = { gym: 0, homestay: 0, homestay_toko: 0, homestay_gym: 0, stokgym: 0 };
+  rows.forEach(function (k) {
+    var n = Number(k.jumlah);
+    if (k.kategori === KAS_STOK) { a.stokgym += n; return; } // bukan biaya: modalnya dihitung saat minuman terjual
+    a[k.unit] += n; if (k.unit === 'homestay') a['homestay_' + k.lokasi] += n;
+  });
   return a;
 }
 SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'kas', rekapKas_(dataKasBulan_(bulan))); });
@@ -99,7 +113,7 @@ function aksiGymKasir_(d, sesi) {
   sesiGym_(sesi);
   var e = ekstraGym_(), akhir = terakhirGym_();
   return { hariIni: hariIni_(), uangKemarin: Number(akhir.sisa) || 0, terakhir: akhir.tanggal, rincian: e.rincian, masuk: e.totalMasuk, keluar: e.keluar,
-    kas: e.kas.map(function (k) { return publikKas_(k, sesi); }), kategoriKas: KAS_KATEGORI };
+    kas: e.kas.map(function (k) { return publikKas_(k, sesi); }), kategoriKas: KAS_KATEGORI, barangGym: daftarMinumanGym_() };
 }
 
 function aksiGymTutup_(d, sesi) {

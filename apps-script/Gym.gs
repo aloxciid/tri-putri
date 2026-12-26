@@ -238,7 +238,8 @@ function aksiGymJual_(d, sesi) {
     if (n > 200) throw tolak_('Jumlah ' + b.nama + ' terlalu banyak.');
     kurang[b.id] = (kurang[b.id] || 0) + n;
     baris.push({ id: 'J' + Date.now().toString(36) + acakHex_().slice(0, 6), nota: nota, tanggal: hari, item: b.id, nama: b.nama, jumlah: String(n),
-      harga: String(b.harga), total: String(b.harga * n), metode: metode, oleh: sesi.u, olehNama: sesi.n, dibuat: kini, tutup: metode === 'tunai' ? '' : '-' });
+      harga: String(b.harga), total: String(b.harga * n), metode: metode, oleh: sesi.u, olehNama: sesi.n, dibuat: kini, tutup: metode === 'tunai' ? '' : '-',
+      modal: Number(b.modal) > 0 ? String(b.modal) : '' });
   });
   daftar.forEach(function (b) {
     if (!kurang[b.id] || b.pakaiStok === false) return;
@@ -289,7 +290,17 @@ function rekapGym_(kunjungan, jual) {
     if (k.status !== 'lunas') { a.belum += Number(k.harga); a.belumJumlah++; return; }
     if (k.metode === 'tf') a.pendapatanTf += Number(k.harga); else a.pendapatanTunai += Number(k.harga);
   });
-  jual.forEach(function (j) { if (j.metode === 'tf') a.minumanTf += Number(j.total); else a.minumanTunai += Number(j.total); });
+  // Modal minuman: yang tersimpan saat terjual; kalau waktu itu belum diisi, pakai modal sekarang
+  var modalKini = {};
+  if (jual.length) aturGym_('barang').forEach(function (b) { modalKini[b.id] = Number(b.modal) || 0; });
+  a.minumanModal = 0; a.minumanTanpaModal = 0;
+  jual.forEach(function (j) {
+    if (j.metode === 'tf') a.minumanTf += Number(j.total); else a.minumanTunai += Number(j.total);
+    var m = j.modal !== '' && j.modal !== undefined ? Number(j.modal) : (modalKini[j.item] || 0);
+    if (!m) a.minumanTanpaModal += Number(j.jumlah);
+    a.minumanModal += m * Number(j.jumlah);
+  });
+  a.minumanLaba = a.minumanTunai + a.minumanTf - a.minumanModal;
   a.total = a.pendapatanTunai + a.pendapatanTf + a.minumanTunai + a.minumanTf;
   return a;
 }
@@ -337,6 +348,30 @@ function aksiGymRiwayat_(d, sesi) {
 // ---------- Pengaturan (admin) ----------
 
 function aksiGymAtur_() { return { paket: aturGym_('paket'), barang: aturGym_('barang'), kategori: GYM_KATEGORI }; }
+
+/** Stok minuman gym bertambah/berkurang dari luar kasir minuman (minuman dari toko, atau dibeli dengan kas gym). */
+function ubahStokGym_(perubahan) {
+  var ids = Object.keys(perubahan).filter(function (id) { return perubahan[id]; });
+  if (!ids.length) return;
+  var daftar = aturGym_('barang');
+  ids.forEach(function (id) {
+    var b = daftar.filter(function (x) { return x.id === id; })[0];
+    if (!b) throw tolak_('Minuman gym tidak ada.');
+    if (b.pakaiStok === false) return;
+    var stok = Number(b.stok) + perubahan[id];
+    if (stok < 0) throw tolak_('Stok ' + b.nama + ' di gym tinggal ' + b.stok + ', jadi catatan ini tidak bisa dikurangi atau dihapus. Lakukan opname stok gym dulu.');
+    b.stok = stok;
+  });
+  setAtur_('gym.barang', daftar);
+}
+function minumanGym_(id) {
+  var b = aturGym_('barang').filter(function (x) { return x.id === String(id) && x.pakaiStok !== false; })[0];
+  if (!b) throw tolak_('Pilih minuman gym.');
+  return b;
+}
+function daftarMinumanGym_() {
+  return aturGym_('barang').filter(function (b) { return b.pakaiStok !== false; }).map(function (b) { return { id: b.id, nama: b.nama, modal: Number(b.modal) || 0, stok: Number(b.stok) }; });
+}
 
 function aksiGymSimpanAtur_(d, sesi) {
   var ubah = [];

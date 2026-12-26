@@ -17,13 +17,16 @@ function laporanBulan_(bulan, ringan, arsipSet) {
   var biaya = ringan && arsip ? bacaRekap_(bulan, 'biaya') : rekapBiaya_(dataBiayaBulan_(bulan));
   var kas = ringan && arsip ? bacaRekap_(bulan, 'kas') : rekapKas_(dataKasBulan_(bulan));
   var labaToko = n(toko, 'laba') + n(toko, 'admin'), breakfast = n(toko, 'breakfast'), untukGym = n(toko, 'untukgym');
-  var gymBersih = n(gym, 'total') - untukGym - n(kas, 'gym'), hsBersih = n(hs, 'uang') - breakfast - n(kas, 'homestay');
+  // Gym bersih: modal minuman yang terjual dihitung sekali (minuman dari toko/kas untuk stok tidak dipotong lagi)
+  var gymBersih = n(gym, 'total') - n(gym, 'minumanModal') - untukGym - n(kas, 'gym'), hsBersih = n(hs, 'uang') - breakfast - n(kas, 'homestay');
   var laba = labaToko + gymBersih + hsBersih;
   return {
     bulan: bulan, arsip: arsip, toko: toko, gym: gym, homestay: hs, biaya: biaya, kas: kas,
     ringkas: {
       omzetToko: n(toko, 'penjualan'), labaToko: labaToko, gym: n(gym, 'total'), homestay: n(hs, 'uang'), breakfast: breakfast,
       untukGym: untukGym, kasGym: n(kas, 'gym'), kasHomestay: n(kas, 'homestay'), gymBersih: gymBersih,
+      modalMinuman: n(gym, 'minumanModal'), labaMinuman: n(gym, 'minumanLaba'), omzetMinuman: n(gym, 'minumanTunai') + n(gym, 'minumanTf'),
+      stokGymToko: n(toko, 'stokgym'), stokGymKas: n(kas, 'stokgym'),
       homestayToko: n(hs, 'uang_toko'), homestayGym: n(hs, 'uang_gym'),
       homestayBersih: hsBersih, rumah: n(toko, 'rumah'),
       laba: laba, biaya: n(biaya, 'total'), biayaToko: n(biaya, 'toko'), biayaGym: n(biaya, 'gym'), biayaHomestay: n(biaya, 'homestay'), biayaUmum: n(biaya, 'umum'),
@@ -96,7 +99,7 @@ function laporanBulanan() {
     '<h2 style="margin:0 0 4px">Rekap Tri Putri, ' + escHtml_(bulan) + '</h2>' +
     '<p style="margin:0 0 16px;color:#67625a">Dikirim otomatis setiap tanggal 1. Arsip bulan lalu berjalan otomatis tanggal ' + APP.TANGGAL_ARSIP + '.</p>' +
     '<table>' + baris('Laba bersih gabungan', rp_(r.labaBersih)) + baris('Laba kotor gabungan', rp_(r.laba)) + baris('Biaya operasional', rp_(r.biaya)) +
-    baris('Toko: laba iPos + admin', rp_(r.labaToko)) + baris('Gym: pendapatan - barang toko - kas', rp_(r.gymBersih)) + baris('Homestay: uang diterima - breakfast - kas', rp_(r.homestayBersih)) +
+    baris('Toko: laba iPos + admin', rp_(r.labaToko)) + baris('Gym: pendapatan - modal minuman - barang pakai - kas', rp_(r.gymBersih)) + baris('Homestay: uang diterima - breakfast - kas', rp_(r.homestayBersih)) +
     baris('Barang toko untuk rumah', rp_(r.rumah)) + '</table>' +
     '<h3 style="margin:20px 0 6px">Cek Keamanan</h3>' +
     (masalah.length ? '<ul>' + masalah.map(function (x) { return '<li><b>' + escHtml_(x.judul) + '</b>: ' + escHtml_(x.pesan) + '</li>'; }).join('') + '</ul>'

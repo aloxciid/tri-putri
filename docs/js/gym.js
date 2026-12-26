@@ -173,7 +173,7 @@
         h('button.utama.lebar', { type: 'button', onclick: function () { formMember(d); } }, 'Daftar / perpanjang member'),
         d.belum.length > 0 && h('section', h('h2.subjudul', 'Belum bayar (' + d.belum.length + ')'), A.daftarCari({ data: d.belum, kelas: 'ul.daftar.catatan-daftar', per: 5,
           cari: teksKunjungan, placeholder: 'Cari nama', baris: function (t) { return barisKunjungan(t, d, { tanggal: true }); } })),
-        h('div.tombol-dua', h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: 'gym', unit: 'gym' }); } }, 'Pengeluaran kas'),
+        h('div.tombol-dua', h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: 'gym', unit: 'gym', barangGym: d.barang.filter(function (b) { return b.pakaiStok !== false; }) }); } }, 'Pengeluaran kas'),
           h('button', { type: 'button', onclick: function () { A.buka('gymTutup'); } }, 'Tutup kasir gym')),
         d.kas.length > 0 && h('section', h('h2.subjudul', 'Pengeluaran kas (belum tutup kasir)'), A.daftarKas(d.kas)),
         h('h2.subjudul', 'Catatan hari ini (' + d.kunjungan.length + ')'),
@@ -342,6 +342,7 @@
         A.ganti(wadah, 
           h('div.angka-grid', angka('Total pendapatan', x.total), angka('Paket tunai', x.pendapatanTunai), angka('Paket transfer/QRIS', x.pendapatanTf),
             angka('Minuman tunai', x.minumanTunai), angka('Minuman transfer/QRIS', x.minumanTf),
+            angka('Modal minuman terjual', x.minumanModal), angka('Laba minuman', x.minumanLaba, true, x.minumanLaba < 0 ? 'minus' : ''),
             angka('Belum bayar', x.belum, true, x.belum ? 'minus' : ''), angka('Tamu harian', x.tamu, false), angka('Paket member', x.paket, false),
             Object.keys(r.kategori).map(function (k) { return angka('Tamu ' + r.kategori[k], x['tamu_' + k], false); }), angka('Bonus hari diberikan', x.bonusHari, false)),
           h('div.alat-cari', (function () {
@@ -355,6 +356,7 @@
             } }, 'Unduh CSV bulan ini')];
           })()),
           r.arsip && h('p.redup', 'Dibuka dari arsip.'),
+          x.minumanTanpaModal > 0 && h('p.galat', x.minumanTanpaModal + ' botol terjual belum punya harga modal, jadi laba minuman terlihat lebih besar. Isi modalnya di Pengaturan Gym; penjualan itu ikut terhitung ulang.'),
           (function () {
             var semua = [];
             r.hari.forEach(function (x) { x.kunjungan.forEach(function (t) { semua.push(t); }); });
@@ -411,10 +413,11 @@
         b = b || { id: '', nama: '', harga: '', stok: 0 };
         var o = { id: b.id, pakaiStok: b.pakaiStok, nama: h('input', { required: true, maxlength: 40, value: b.nama, 'aria-label': 'Nama barang' }),
           harga: A.uang({ required: true, 'aria-label': 'Harga ' + b.nama }, b.harga),
+          modal: A.uang({ 'aria-label': 'Modal ' + b.nama }, b.modal || ''),
           tambah: h('input', { type: 'number', min: 0, max: 9999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok ' + b.nama }),
           stokCek: h('input', { type: 'checkbox' }) };
         o.stokCek.checked = b.pakaiStok !== false;
-        o.el = h('div.galon-baris', A.kolom('Nama', o.nama), A.kolom('Harga', o.harga),
+        o.el = h('div.galon-baris.barang-gym', A.kolom('Nama', o.nama), A.kolom('Harga jual', o.harga), A.kolom('Modal', o.modal),
           b.id ? h('div.kolom', h('span', 'Stok sekarang'), h('b.stok', b.pakaiStok === false ? '-' : String(b.stok))) : h('label.centang', o.stokCek, 'Pakai stok'),
           (b.pakaiStok !== false || !b.id) ? A.kolom('Tambah stok', o.tambah) : h('span'));
         return o;
@@ -429,10 +432,10 @@
               return { id: o.id, nama: o.nama.value, jenis: o.jenis.value, n: Number(o.n.value), harga: hg };
             }) });
           })),
-        h('section.kartu', h('h2', 'Minuman dan barang'), h('p.redup', 'Harga dipakai otomatis di kasir minuman. Barang tanpa stok (misalnya takaran protein) tidak ikut opname.'),
+        h('section.kartu', h('h2', 'Minuman dan barang'), h('p.redup', 'Harga jual dipakai otomatis di kasir minuman. Modal = harga scan di iPos toko (bukan harga supplier), supaya laba toko tidak terhitung dua kali. Barang tanpa stok (misalnya takaran protein) tidak ikut opname.'),
           A.form([wadahBarang, h('button', { type: 'button', onclick: function () { var o = barisBarang(); barang.push(o); wadahBarang.append(o.el); } }, 'Tambah barang')], 'Simpan barang', function () {
             return simpan({ barang: barang.map(function (o) {
-              return { id: o.id, nama: o.nama.value, harga: o.harga.nilai(), tambah: Number(o.tambah.value) || 0, pakaiStok: o.id ? o.pakaiStok !== false : o.stokCek.checked };
+              return { id: o.id, nama: o.nama.value, harga: o.harga.nilai(), modal: o.modal.nilai(), tambah: Number(o.tambah.value) || 0, pakaiStok: o.id ? o.pakaiStok !== false : o.stokCek.checked };
             }) });
           })));
     });

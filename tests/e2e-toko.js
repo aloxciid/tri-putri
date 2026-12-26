@@ -17,6 +17,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     const r = ok(api('buatAkun', { username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
   }
   const adm = ok(api('masuk', { username: 'budi.admin', kunci: kunci('Pohon9Kelapa', 'budi.admin') })).token;
+  const ga = ok(api('gymAtur', {}, adm));
+  ok(api('gymSimpanAtur', { barang: ga.barang.map((x) => Object.assign({}, x, { modal: x.id === 'aqua' ? 4000 : 0 })) }, adm));
+  const stokAqua = () => ok(api('gymAtur', {}, adm)).barang.find((x) => x.id === 'aqua').stok;
   const atur = ok(api('tokoAtur', {}, adm));
   ok(api('tokoSimpanAtur', { galon: atur.galon.map((g) => Object.assign({}, g, { tambah: 10 })), uangAwal: 1500000 }, adm));
 
@@ -56,6 +59,14 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     assert.match(await d.locator('.total').innerText(), /Rp140\.000/); });
   await catat(hp, 'Bon pelanggan', async (d) => { await d.getByLabel('Nama pelanggan').fill('Bu Sabar'); await d.getByLabel('Jumlah bon').fill('250000'); });
   await catat(hp, 'Breakfast', async (d) => { await d.getByLabel('Nama barang').fill('Telur 1 tray'); await d.getByLabel('Harga total').fill('53000'); });
+  // Minuman untuk stok gym: total terisi dari harga modal, stok gym bertambah; lalu dihapus lagi supaya hitungan berikutnya tetap
+  await catat(hp, 'Minuman untuk gym', async (d) => {
+    await d.getByLabel('Minuman').selectOption('aqua'); await d.getByLabel('Jumlah botol').fill('24');
+    assert.strictEqual(await d.getByLabel('Total harga scan iPos').inputValue(), '96.000'); await foto(hp, 't22-minuman-gym');
+  });
+  assert.strictEqual(stokAqua(), 24);
+  await hp.locator('.catatan-daftar li.catatan:has-text("Minuman untuk gym") button:text-is("Hapus")').click(); await hp.click('dialog button:text-is("Hapus")');
+  await hp.waitForSelector('text=Dihapus.'); await siap(hp); assert.strictEqual(stokAqua(), 0);
 
   // Bayar supplier: foto besar dari kamera langsung dikecilkan
   const nota = Buffer.from(await hp.evaluate(async () => {

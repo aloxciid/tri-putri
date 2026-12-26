@@ -43,7 +43,8 @@
       ['Homestay', 'Uang diterima', r.homestay], ['Homestay', 'Layanan tambahan', hs.layanan || 0], ['Homestay', 'Okupansi (%)', hs.okupansi || 0], ['Homestay', 'Malam terjual', hs.malam || 0],
       ['Biaya', 'Toko', r.biayaToko], ['Biaya', 'Gym', r.biayaGym], ['Biaya', 'Homestay', r.biayaHomestay], ['Biaya', 'Umum (bersama)', r.biayaUmum],
       ['Gabungan', 'Laba kotor', r.laba], ['Gabungan', 'Biaya operasional', r.biaya], ['Gabungan', 'Laba bersih', r.labaBersih], [],
-      ['Gym', 'Barang dari toko', r.untukGym], ['Gym', 'Pengeluaran kas', r.kasGym], ['Homestay', 'Pengeluaran kas', r.kasHomestay],
+      ['Gym', 'Modal minuman terjual', r.modalMinuman], ['Gym', 'Laba minuman', r.labaMinuman], ['Gym', 'Barang pakai dari toko', r.untukGym], ['Gym', 'Pengeluaran kas', r.kasGym],
+      ['Gym', 'Minuman dari toko untuk stok (tidak dipotong)', r.stokGymToko], ['Gym', 'Minuman dibeli dengan kas gym (tidak dipotong)', r.stokGymKas], ['Homestay', 'Pengeluaran kas', r.kasHomestay],
       ['Homestay', 'Uang diterima lokasi toko', r.homestayToko], ['Homestay', 'Uang diterima lokasi gym', r.homestayGym],
       ['Bulan', 'Laba toko', 'Gym bersih', 'Homestay bersih', 'Laba kotor', 'Biaya', 'Laba bersih']].concat(L.tahun.map(function (x) {
         return [A.namaBulan(x.bulan), x.ringkas.labaToko, x.ringkas.gymBersih, x.ringkas.homestayBersih, x.ringkas.laba, x.ringkas.biaya, x.ringkas.labaBersih];
@@ -77,8 +78,10 @@
               baris('Penjualan iPos', A.rp(r.omzetToko)), baris('Laba iPos', A.rp(t.laba || 0)), baris('Biaya admin transfer', A.rp(t.admin || 0)),
               baris('Bayar supplier', A.rp(t.supplier || 0)), baris('Bon baru', A.rp(t.bon || 0)), baris('Hari tutup kasir', String(t.hari || 0)),
               baris('Kurang kas', A.rp(t.kurang || 0), t.kurang ? 'minus' : ''), baris('Lebih kas', A.rp(t.lebih || 0))),
-            h('section.kartu.gym', h('h2', 'The Central Gym'), h('p.angka-unit', A.rp(r.gymBersih)), h('p.redup', 'pendapatan − barang toko − pengeluaran kas'),
-              baris('Pendapatan', A.rp(r.gym)), baris('Barang dari toko', '−' + A.rp(r.untukGym || 0)), baris('Pengeluaran kas', '−' + A.rp(r.kasGym || 0)),
+            h('section.kartu.gym', h('h2', 'The Central Gym'), h('p.angka-unit', A.rp(r.gymBersih)), h('p.redup', 'pendapatan − modal minuman − barang pakai − kas'),
+              baris('Pendapatan (paket + minuman)', A.rp(r.gym)), baris('Modal minuman terjual', '−' + A.rp(r.modalMinuman || 0)),
+              baris('Barang pakai dari toko', '−' + A.rp(r.untukGym || 0)), baris('Pengeluaran kas', '−' + A.rp(r.kasGym || 0)),
+              (r.omzetMinuman || 0) > 0 && baris('Laba minuman', A.rp(r.labaMinuman || 0)),
               baris('Paket tunai', A.rp(g.pendapatanTunai || 0)), baris('Paket transfer/QRIS', A.rp(g.pendapatanTf || 0)),
               baris('Minuman', A.rp((g.minumanTunai || 0) + (g.minumanTf || 0))), baris('Tamu harian', String(g.tamu || 0)), baris('Paket member', String(g.paket || 0)),
               baris('Belum bayar', A.rp(g.belum || 0), g.belum ? 'minus' : '')),
