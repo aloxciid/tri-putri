@@ -15,6 +15,26 @@
       h('span.stat-label', ikon && A.ikon(ikon), label), h('b.stat-nilai', nilai), ket && h('span.stat-ket', ket), bisa && h('span.stat-panah', { 'aria-hidden': 'true' }));
   }
 
+  /** Pengunjung 12 bulan terakhir: kapan ramai. Reservasi batal tidak dihitung. */
+  function grafikPengunjung(data) {
+    if (!data.length || !A.grafikBatang) return null;
+    var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    var ramai = function (k) {
+      var p = data.reduce(function (a, x) { return x[k] > a[k] ? x : a; }, data[0]);
+      return p[k] > 0 ? BLN[Number(p.bulan.slice(5, 7)) - 1] + ' ' + p.bulan.slice(0, 4) : '-';
+    };
+    var hs = data.map(function (x) { return { bulan: x.bulan, nilai: x.hsOrang }; }), gym = data.map(function (x) { return { bulan: x.bulan, nilai: x.gymTamu + x.gymMember }; });
+    var malam = data.map(function (x) { return { bulan: x.bulan, nilai: x.hsMalam }; });
+    var akhir = data[data.length - 1].bulan;
+    return h('section.pengunjung', h('h2.subjudul', 'Pengunjung 12 bulan terakhir'),
+      h('div.grafik-grid.tiga',
+        A.grafikBatang('Orang menginap', 'homestay', hs, akhir, null, { angka: 'orang' }),
+        A.grafikBatang('Malam terjual', 'homestay', malam, akhir, null, { angka: 'malam' }),
+        A.grafikBatang('Pengunjung gym', 'gym', gym, akhir, null, { angka: 'orang' })),
+      h('p.redup', 'Paling ramai: homestay ' + ramai('hsOrang') + ', gym ' + ramai('gymTamu') + ' (tamu harian). ' +
+        'Pengunjung gym = tamu harian + paket member yang dibeli. Reservasi yang dibatalkan tidak dihitung. Bulan berjalan masih bertambah.'));
+  }
+
   P.beranda = { nama: 'Beranda', ikon: 'beranda', urut: 0, isi: function () {
     var admin = ['superadmin', 'admin'].indexOf(A.user.role) !== -1;
     var sapa = h('p.sapaan', 'Halo, ' + A.user.nama);
@@ -47,7 +67,8 @@
           kartuStat('.toko', 'Laba toko', A.rp(r.labaToko), 'omzet ' + A.rp(r.omzetToko), 'tokoRiwayat', 'toko'),
           kartuStat('.gym', 'Gym bersih', A.rp(r.gymBersih), 'pendapatan ' + A.rp(r.gym), 'gymRiwayat', 'gym'),
           kartuStat('.homestay', 'Homestay bersih', A.rp(r.homestayBersih), 'diterima ' + A.rp(r.homestay), 'hsRiwayat', 'rumah'),
-          kartuStat('', 'Biaya', A.rp(r.biaya), 'gaji, listrik, dll.', 'biaya', 'grafik')));
+          kartuStat('', 'Biaya', A.rp(r.biaya), 'gaji, listrik, dll.', 'biaya', 'grafik')),
+        grafikPengunjung(b.pengunjung || []));
     });
   } };
 

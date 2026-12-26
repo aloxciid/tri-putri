@@ -11,24 +11,28 @@
     return a >= 1e9 ? t(a / 1e9, 'M') : a >= 1e6 ? t(a / 1e6, 'jt') : a >= 1e3 ? t(a / 1e3, 'rb') : A.rp(n);
   };
 
-  /** Grafik batang satu seri (satu unit). Tinggi diatur lewat CSSOM, tanpa atribut style. */
-  function grafik(judul, unit, data, aktif, pilih) {
+  /** Grafik batang satu seri (satu unit). Tinggi diatur lewat CSSOM, tanpa atribut style. opsi.angka: untuk jumlah (orang), bukan rupiah. */
+  function grafik(judul, unit, data, aktif, pilih, opsi) {
+    var penuh = opsi && opsi.angka ? function (n) { return n.toLocaleString('id-ID') + ' ' + opsi.angka; } : A.rp;
+    var ringkas = opsi && opsi.angka ? function (n) { return (Math.round(n * 10) / 10).toLocaleString('id-ID'); } : A.rpRingkas;
     // Skala dibulatkan ke angka rapi (1, 2, 2,5, 5 x 10^n) supaya garis bantu mudah dibaca
-    var tertinggi = Math.max.apply(null, data.map(function (x) { return x.nilai; }).concat([1]));
-    var p10 = Math.pow(10, Math.floor(Math.log10(tertinggi))), maks = [1, 2, 2.5, 5, 10].map(function (f) { return f * p10; }).filter(function (v) { return v >= tertinggi; })[0];
+    var tertinggi = Math.max.apply(null, data.map(function (x) { return x.nilai; }).concat([opsi && opsi.angka ? 2 : 1])); // jumlah orang: skala minimal 2
+    var p10 = Math.pow(10, Math.floor(Math.log10(tertinggi))), maks = (opsi && opsi.angka ? [1, 2, 4, 6, 8, 10] : [1, 2, 2.5, 5, 10]).map(function (f) { return f * p10; }).filter(function (v) { return v >= tertinggi; })[0];
     var total = data.reduce(function (a, x) { return a + x.nilai; }, 0), puncak = data.reduce(function (a, x) { return x.nilai > a.nilai ? x : a; }, data[0]);
     var batang = h('div.batang-wadah', data.map(function (x) {
-      var b = h('span.batang'), kolom = h('button.kolom-batang' + (x.bulan === aktif ? '.aktif' : '') + (x.nilai > 0 ? '' : '.nol'), { type: 'button', 'aria-label': judul + ' ' + A.namaBulan(x.bulan) + ': ' + A.rp(x.nilai),
-        onclick: function () { pilih(x.bulan); } },
-        b, h('span.tip', A.namaBulan(x.bulan), h('b', A.rp(x.nilai))), h('span.bln', blnPendek(x.bulan)));
-      if (x === puncak && x.nilai > 0) b.append(h('span.label-puncak', A.rpRingkas(x.nilai)));
+      var b = h('span.batang'), kolom = h('button.kolom-batang' + (x.bulan === aktif ? '.aktif' : '') + (x.nilai > 0 ? '' : '.nol'), { type: 'button', 'aria-label': judul + ' ' + A.namaBulan(x.bulan) + ': ' + penuh(x.nilai),
+        onclick: function () { if (pilih) pilih(x.bulan); } },
+        b, h('span.tip', A.namaBulan(x.bulan), h('b', penuh(x.nilai))), h('span.bln', blnPendek(x.bulan)));
+      if (x === puncak && x.nilai > 0) b.append(h('span.label-puncak', ringkas(x.nilai)));
       b.style.height = Math.max(0, x.nilai) / maks * 100 + '%';
       if (x.nilai > 0) b.style.minHeight = '3px';
       return kolom;
     }));
-    return h('figure.grafik.' + unit, h('figcaption', h('span', judul), h('b', A.rp(total))),
-      h('div.plot', h('span.garis-bantu.atas', h('span.label-sumbu', A.rpRingkas(maks))), h('span.garis-bantu.tengah', h('span.label-sumbu', A.rpRingkas(maks / 2))), h('span.garis-bantu.dasar', h('span.label-sumbu', 'Rp0')), batang));
+    return h('figure.grafik.' + unit, h('figcaption', h('span', judul), h('b', penuh(total))),
+      h('div.plot', h('span.garis-bantu.atas', h('span.label-sumbu', ringkas(maks))), h('span.garis-bantu.tengah', h('span.label-sumbu', ringkas(maks / 2))),
+        h('span.garis-bantu.dasar', h('span.label-sumbu', opsi && opsi.angka ? '0' : 'Rp0')), batang));
   }
+  A.grafikBatang = grafik;
 
   function baris(k, v, kelas) { return h('div.baris-hasil' + (kelas ? '.' + kelas : ''), h('span', k), h('b', v)); }
 

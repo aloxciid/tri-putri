@@ -62,4 +62,23 @@ cek('setelah diarsip angka bulan lalu tetap sama, dan tahun berjalan berisi semu
   assert.strictEqual(L4.tahun.length, 4); assert.strictEqual(L4.tahun[2].ringkas.laba, sebelum.laba); // bulan diarsip pakai rekap tersimpan
   assert.strictEqual(L4.tahun[3].ringkas.labaToko, 610000);
 });
+cek('beranda: grafik pengunjung 12 bulan; jumlah orang dihitung, reservasi batal tidak', () => {
+  setJam('2027-04-06T09:00:00+08:00'); masukSemua();
+  const kamar = ok(api('hsPapan', {}, A.admin)).kamar[0].id;
+  ok(api('hsSimpanAtur', { kamar: ok(api('hsAtur', {}, A.admin)).kamar.concat([{ nama: '102', harga: 300000 }]) }, A.admin));
+  const k2 = ok(api('hsPapan', {}, A.admin)).kamar.find((k) => k.nama === '102').id;
+  ok(api('hsSimpan', { kamar, tamu: 'Keluarga Budi', orang: 4, checkin: '2027-04-20', checkout: '2027-04-23' }, A.staffhomestay));
+  const batal = ok(api('hsSimpan', { kamar: k2, tamu: 'Batal', orang: 3, checkin: '2027-04-20', checkout: '2027-04-25' }, A.staffhomestay)).id;
+  ok(api('hsBatal', { id: batal, alasan: 'tidak jadi datang' }, A.admin));
+  const rk = ok(api('hsRiwayat', { bulan: '2027-04' }, A.admin)).rekap;
+  const b = ok(api('beranda', {}, A.admin)), p = b.pengunjung;
+  assert.strictEqual(p.length, 12); assert.strictEqual(p[11].bulan, '2027-04'); assert.strictEqual(p[0].bulan, '2026-05');
+  assert.strictEqual(p[11].hsOrang, rk.orang); assert.strictEqual(p[11].hsMalam, rk.malam);
+  assert.ok(rk.orang >= 4); assert.ok(!/Batal/.test(JSON.stringify(ok(api('hsRiwayat', { bulan: '2027-04' }, A.admin)).tamu.filter((t) => !t.batal).map((t) => t.tamu))));
+  // Yang batal (3 orang, 5 malam) tidak ikut: orang dan malam sama persis dengan menghitung tanpa reservasi itu
+  const tanpaBatal = ok(api('hsRiwayat', { bulan: '2027-04' }, A.admin)).tamu.filter((t) => !t.batal && t.checkin.slice(0, 7) === '2027-04');
+  assert.strictEqual(rk.tamu, tanpaBatal.length);
+  assert.strictEqual(p[10].bulan, '2027-03'); assert.ok(p[10].hsOrang >= 1); assert.ok(p[10].gymTamu >= 2); // dari arsip Maret
+  tolak(api('beranda', {}, A.staffhomestay), 'AKSES');
+});
 console.log('\n' + n + ' pengujian laporan lulus');

@@ -60,6 +60,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const pc = await buat({ viewport: { width: 1366, height: 900 } });
   await masukLayar(pc);
   await pc.waitForSelector('.beranda-lalu'); await foto(pc, 'l6-beranda-admin');
+  await pc.locator('section.pengunjung').scrollIntoViewIfNeeded(); assert.strictEqual(await pc.locator('section.pengunjung figure.grafik').count(), 3); await foto(pc, 'l11-pengunjung-pc');
   assert.ok(await pc.locator('h2.subjudul:text-is("Rekap Maret 2027")').isVisible());
   // Kartu statistik membuka halamannya
   assert.strictEqual(await pc.locator('button.stat-kartu').count(), 10);
@@ -88,6 +89,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
   const hp = await buat({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await masukLayar(hp); await hp.waitForSelector('.beranda-lalu'); await foto(hp, 'l9-beranda-hp');
+  await hp.locator('section.pengunjung figure.grafik').first().scrollIntoViewIfNeeded(); await foto(hp, 'l12-pengunjung-hp');
   await hp.locator('.beranda-lalu').scrollIntoViewIfNeeded(); await foto(hp, 'l10-beranda-hp-bawah');
   await bukaMenu(hp, 'Laporan Gabungan'); await siap(hp); await hp.waitForSelector('.pahlawan');
   await foto(hp, 'l4-laporan-hp');

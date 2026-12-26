@@ -2692,13 +2692,16 @@ function dataHsBulan_(bulan) {
 
 function rekapHs_(bulan, data) {
   var awal = bulan + '-01', akhir = geserHari_(geserBulan_(bulan, 1) + '-01', 0), hariBulan = malam_(awal, akhir);
-  var a = { malam: 0, tamu: 0, uangTunai: 0, uangTf: 0, layanan: 0, kamarAktif: aturHs_('kamar').filter(function (k) { return k.aktif !== false; }).length };
+  var a = { malam: 0, tamu: 0, orang: 0, uangTunai: 0, uangTf: 0, layanan: 0, kamarAktif: aturHs_('kamar').filter(function (k) { return k.aktif !== false; }).length };
   var grupMasuk = {};
   data.res.forEach(function (r) {
     if (r.status === 'batal') return;
     var mulai = r.checkin > awal ? r.checkin : awal, selesai = r.checkout < akhir ? r.checkout : akhir;
     if (selesai > mulai) a.malam += malam_(mulai, selesai);
-    if (r.checkin.slice(0, 7) === bulan && !grupMasuk[r.grup]) { grupMasuk[r.grup] = true; a.tamu++; a['sumber_' + r.sumber] = (a['sumber_' + r.sumber] || 0) + 1; }
+    // Tamu dihitung pada bulan check-in, sekali per grup; orang = jumlah orang yang menginap (reservasi batal tidak dihitung)
+    if (r.checkin.slice(0, 7) === bulan && !grupMasuk[r.grup]) {
+      grupMasuk[r.grup] = true; a.tamu++; a.orang += Math.max(1, Number(r.orang) || 1); a['sumber_' + r.sumber] = (a['sumber_' + r.sumber] || 0) + 1;
+    }
   });
   data.bayar.forEach(function (b) {
     if (b.tanggal.slice(0, 7) !== bulan) return;
@@ -3430,7 +3433,14 @@ function berandaIsi_() {
   var arsipSet = {};
   bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
   var lalu = laporanBulan_(bulanLalu_(), true, arsipSet);
-  return { lalu: { bulan: lalu.bulan, ringkas: lalu.ringkas, arsip: lalu.arsip }, hariIni: laporanHariIni_() };
+  // Pengunjung 12 bulan terakhir: tamu homestay (orang, malam) dan pengunjung gym (tamu harian, paket member)
+  var kini = bulanIni_(), pengunjung = [];
+  for (var i = 11; i >= 0; i--) {
+    var b = geserBulan_(kini, -i), x = b === lalu.bulan ? lalu : laporanBulan_(b, true, arsipSet), n = function (o, k) { return Number(o[k]) || 0; };
+    pengunjung.push({ bulan: b, hsOrang: n(x.homestay, 'orang') || n(x.homestay, 'tamu'), hsTamu: n(x.homestay, 'tamu'), hsMalam: n(x.homestay, 'malam'),
+      gymTamu: n(x.gym, 'tamu'), gymMember: n(x.gym, 'paket') });
+  }
+  return { lalu: { bulan: lalu.bulan, ringkas: lalu.ringkas, arsip: lalu.arsip }, hariIni: laporanHariIni_(), pengunjung: pengunjung };
 }
 
 function escHtml_(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

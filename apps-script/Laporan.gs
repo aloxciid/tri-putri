@@ -83,7 +83,14 @@ function berandaIsi_() {
   var arsipSet = {};
   bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
   var lalu = laporanBulan_(bulanLalu_(), true, arsipSet);
-  return { lalu: { bulan: lalu.bulan, ringkas: lalu.ringkas, arsip: lalu.arsip }, hariIni: laporanHariIni_() };
+  // Pengunjung 12 bulan terakhir: tamu homestay (orang, malam) dan pengunjung gym (tamu harian, paket member)
+  var kini = bulanIni_(), pengunjung = [];
+  for (var i = 11; i >= 0; i--) {
+    var b = geserBulan_(kini, -i), x = b === lalu.bulan ? lalu : laporanBulan_(b, true, arsipSet), n = function (o, k) { return Number(o[k]) || 0; };
+    pengunjung.push({ bulan: b, hsOrang: n(x.homestay, 'orang') || n(x.homestay, 'tamu'), hsTamu: n(x.homestay, 'tamu'), hsMalam: n(x.homestay, 'malam'),
+      gymTamu: n(x.gym, 'tamu'), gymMember: n(x.gym, 'paket') });
+  }
+  return { lalu: { bulan: lalu.bulan, ringkas: lalu.ringkas, arsip: lalu.arsip }, hariIni: laporanHariIni_(), pengunjung: pengunjung };
 }
 
 function escHtml_(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
