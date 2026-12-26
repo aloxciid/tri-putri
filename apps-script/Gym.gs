@@ -29,7 +29,7 @@ var OPNAME_GYM = { kunci: 'gym.barang', tabel: 'Gym_Opname', log: 'GYM_OPNAME' }
 function aturGym_(k) { return ambilAtur_('gym.' + k, GYM_BAWAAN[k]); }
 
 function sesiGym_(sesi) {
-  if (ROLE[sesi.r].unit.indexOf('gym') === -1) throw tolak_('Anda tidak punya akses ke gym.', 'AKSES');
+  if (unitSesi_(sesi).indexOf('gym') === -1) throw tolak_('Anda tidak punya akses ke gym.', 'AKSES');
 }
 
 // ---------- Tanggal ----------

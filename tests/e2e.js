@@ -47,6 +47,15 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.click('button:text-is("Simpan")'); await hp.waitForSelector('text=tanpa simbol khusus');
   await hp.getByLabel('Nama', { exact: true }).fill('Ani'); await hp.click('button:text-is("Simpan")');
   const kode = await hp.locator('code.kunci').innerText(); await foto(hp, '6-kode-hp'); await hp.click('dialog button[aria-label="Tutup"]'); await foto(hp, '7-akun-hp');
+  // Akun dengan akses tambahan: Staff Homestay yang juga Staff Gym
+  await hp.click('text=Tambah akun'); const fa = hp.locator('dialog');
+  await fa.getByLabel('Nama', { exact: true }).fill('Dewi'); await fa.getByLabel(/^Username/).fill('dewi.multi');
+  await fa.getByLabel('Peran utama').selectOption('staffhomestay');
+  assert.ok(await fa.locator('.akses-tambahan [data-peran="staffhomestay"]').isHidden(), 'peran utama tidak muncul lagi di akses tambahan');
+  await fa.locator('.akses-tambahan label:has-text("Staff Gym")').click(); await fa.getByLabel('Lokasi homestay').selectOption('toko');
+  await foto(hp, '17-akses-tambahan');
+  await fa.locator('button:text-is("Simpan")').click(); const kodeDewi = await hp.locator('code.kunci').innerText(); await hp.click('dialog button[aria-label="Tutup"]');
+  await hp.waitForSelector('text=Staff Homestay + Staff Gym · homestay lokasi toko');
   for (const [n, f] of [['Log Aktivitas', '8-log-hp'], ['Arsip & Backup', '9-arsip-hp'], ['Cek Keamanan', '10-keamanan-hp'], ['Akun Saya', '11-saya-hp']]) { await ke(hp, n); await hp.waitForTimeout(400); await foto(hp, f); }
   await ke(hp, 'Akun Saya'); await hp.getByLabel('Nama tampilan').fill('Pak Bos'); await hp.click('button:text-is("Simpan nama")'); await hp.waitForSelector('text=Nama disimpan.');
   assert.strictEqual(await hp.locator('#nama-saya').innerText(), 'Pak Bos');
@@ -58,6 +67,13 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const pc = await buat({ viewport: { width: 1280, height: 800 } }); await foto(pc, '12-masuk-pc');
   await aktivasi(pc, 'ani.toko', kode, 'Kerang8Pantai'); await masuk(pc, 'ani.toko', 'salahsekali1'); await pc.waitForSelector('text=Username atau password salah');
   await masuk(pc, 'ani.toko', 'Kerang8Pantai'); await pc.waitForSelector('h1:text-is("Catatan Toko")'); await foto(pc, '13-staff-pc');
+  // Dewi: menu Gym dan Homestay terbuka, Toko tidak
+  const pd = await buat({ viewport: { width: 1280, height: 800 } });
+  await aktivasi(pd, 'dewi.multi', kodeDewi, 'Kerang8Pantai'); await masuk(pd, 'dewi.multi', 'Kerang8Pantai'); await pd.waitForSelector('nav.samping .grup-judul');
+  const grupDewi = await pd.locator('nav.samping .grup-judul').allInnerTexts();
+  assert.strictEqual(JSON.stringify(grupDewi.map((x) => x.trim().toUpperCase())), JSON.stringify(['GYM', 'HOMESTAY']));
+  assert.match(await pd.locator('.siapa').innerText(), /Staff Homestay \+ Staff Gym/); await foto(pd, '18-menu-dua-peran');
+  await pd.close();
   assert.strictEqual(await pc.locator('nav >> text=Kelola Akun').count(), 0); assert.strictEqual(await pc.locator('nav >> text=Riwayat Toko').count(), 0);
   assert.strictEqual(await pc.locator('nav >> text=Uji Kompres Foto').count(), 0);
 

@@ -119,7 +119,7 @@ function buatSesi_(user, perangkat) {
   }).sort(function (a, b) { return b.s.t - a.s.t; });
   lain.slice(APP.MAKS_SESI_AKUN - 1).forEach(function (x) { props_().deleteProperty(x.k); });
   props_().setProperty(kunciSesi_(token), JSON.stringify({
-    u: user.id, r: user.role, n: user.nama, k: user.username, v: versiUser_(user.id), b: kini, t: kini, p: perangkat, s: 0,
+    u: user.id, r: user.role, a: peranUser_(user), n: user.nama, k: user.username, v: versiUser_(user.id), b: kini, t: kini, p: perangkat, s: 0,
     w: user.role === 'superadmin' && user.totpAktif !== 'TRUE' ? 1 : 0
   }));
   return token;

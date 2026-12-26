@@ -331,7 +331,7 @@
   }
 
   var tanpaLokasi = function () {
-    return A.user.role === 'staffhomestay' && !(A.user.lokasi || []).length &&
+    return A.punya(['staffhomestay']) && !A.adminKah() && !(A.user.lokasi || []).length &&
       h('div.sempit', h('p.sapaan', 'Lokasi belum diatur'), h('p', 'Akun Anda belum ditentukan memegang homestay lokasi toko atau lokasi gym. Minta superadmin mengaturnya di Kelola Akun, lalu masuk lagi.'));
   };
   P.homestay = { nama: 'Papan Kamar', label: 'Papan kamar', grup: GRUP, urut: 30, role: HS, isi: function () {

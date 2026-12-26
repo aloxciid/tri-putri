@@ -112,6 +112,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Stok minuman** (Pengeluaran kas gym): gym membeli minuman sendiri; stok bertambah, uang laci berkurang, tapi tidak dihitung sebagai biaya (modalnya dihitung saat terjual). Kalau minuman dibayar langsung oleh bos, admin cukup menambah stok di Pengaturan Gym; jangan dicatat lagi di Biaya Operasional.
 - Penjualan minuman sebelum modalnya diisi memakai modal yang diisi belakangan.
 - **Bon toko ditagihkan ke kamar**: di tombol Bon pelanggan, pilih "Tamu homestay". Di detail tamu, bon toko tampil dan bisa dilunasi sekaligus saat Terima pembayaran; uangnya masuk ke toko.
+- **Akses tambahan**: satu akun bisa memegang beberapa peran staff (Kelola Akun → Akses tambahan), misalnya Staff Homestay yang juga Staff Gym. Menu, data, dan lokasi mengikuti gabungan perannya. Hanya peran staff yang bisa ditambahkan; hak admin tidak.
 - **Staff Homestay** juga memegang satu lokasi (diatur superadmin di Kelola Akun). Akun Staff Homestay tanpa lokasi tidak melihat tamu mana pun.
 - **Reservasi**: staff hanya membuat reservasi **Langsung** (menu Reservasi langsung); booking aplikasi (Traveloka, Booking.com) dimasukkan admin. Saat pesan bisa dicatat pembayarannya: belum bayar, lunas, atau sebagian, tunai/transfer/lewat aplikasi. Pembayaran lewat aplikasi tidak masuk laci.
 - **Pindah kamar lintas homestay**: tamu boleh dipindah ke kamar kosong di homestay lokasi lain; setelah itu tamu dan sisa tagihannya diurus staff lokasi tujuan.

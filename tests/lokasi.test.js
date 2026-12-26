@@ -157,4 +157,41 @@ cek('pindah kamar lintas homestay: staff gym memindahkan tamu ke homestay toko, 
   assert.match(ok(api('notif', {}, adm())).notif[0].isi, /Simon pindah/);
   assert.strictEqual(ctx.periksaLog_(), '');
 });
+cek('akses tambahan: staff homestay yang juga staff gym membuka gym dan homestay kedua lokasi, tapi bukan toko', () => {
+  gas.setSekarang(new Date(Date.parse('2027-06-11T20:05:00+08:00')).toISOString());
+  const sa = ok(api('masuk', { username: bos.user, kunci: KB, kode: totp(RAHASIA) })).token; ok(api('konfirmasi', { kunci: KB }, sa));
+  tolak(api('buatAkun', { username: 'multi.x', nama: 'Xavi', role: 'staffhomestay', lokasi: 'toko', akses: ['admin'] }, sa), '', /hanya boleh peran staff/);
+  tolak(api('buatAkun', { username: 'multi.y', nama: 'Yuli', role: 'admin', akses: ['staffgym'] }, sa), '', /tidak perlu akses tambahan/);
+  tolak(api('buatAkun', { username: 'multi.z', nama: 'Zaki', role: 'stafftoko', akses: ['staffhomestay'] }, sa), '', /Lokasi homestay/); // homestay lewat akses tambahan juga wajib lokasi
+  const k = kunci('sandiMulti99', 'multi.dewi'), r = ok(api('buatAkun', { username: 'multi.dewi', nama: 'Dewi', role: 'staffhomestay', lokasi: 'toko', akses: ['staffgym', 'staffhomestay'] }, sa));
+  ok(api('aktivasi', { username: 'multi.dewi', kode: r.kode, kunci: k }));
+  let t = ok(api('masuk', { username: 'multi.dewi', kunci: k })).token;
+  const akun = ok(api('daftarAkun', {}, sa)).akun.find((a) => a.username === 'multi.dewi');
+  assert.strictEqual(JSON.stringify(akun.akses), '["staffgym"]'); assert.strictEqual(akun.peranNama, 'Staff Homestay + Staff Gym');
+  const pr = ok(api('profil', {}, t)).user;
+  assert.strictEqual(JSON.stringify(pr.peran), '["staffhomestay","staffgym"]'); assert.strictEqual(JSON.stringify(pr.unit), '["homestay","gym"]');
+  assert.strictEqual(JSON.stringify(pr.lokasi), '["toko","gym"]'); assert.strictEqual(pr.roleNama, 'Staff Homestay + Staff Gym');
+  ok(api('gymHariIni', {}, t)); tolak(api('tokoHariIni', {}, t), 'AKSES'); tolak(api('gymTutup', {}, t), 'AKSES');
+  const kamar = ok(api('hsPapan', {}, t)).kamar.map((x) => x.lokasi); assert.ok(kamar.includes('toko') && kamar.includes('gym'));
+  // Dua lokasi: pengeluaran kas wajib memilih lokasi; untuk gym boleh karena memegang gym
+  tolak(api('kasSimpan', { kategori: 'Kebersihan', jumlah: 1000 }, t), '', /Lokasi/);
+  const idk = ok(api('kasSimpan', { lokasi: 'gym', unit: 'gym', kategori: 'Kebersihan', jumlah: 1000 }, t)).id;
+  assert.strictEqual(tabel('Kas').find((x) => x.id === idk).unit, 'gym');
+  // Akses dicabut: sesi lama mati, setelah masuk lagi gym tertutup dan hanya homestay lokasi toko
+  ok(api('ubahAkun', { id: akun.id, nama: 'Dewi', role: 'staffhomestay', lokasi: 'toko', aktif: true, akses: [] }, sa));
+  tolak(api('profil', {}, t), 'SESI');
+  t = ok(api('masuk', { username: 'multi.dewi', kunci: k })).token;
+  tolak(api('gymHariIni', {}, t), 'AKSES'); assert.ok(ok(api('hsPapan', {}, t)).kamar.every((x) => x.lokasi === 'toko'));
+  assert.ok(tabel('Log').some((l) => /akses tambahan staffgym > -/.test(l.rincian)));
+});
+cek('akses tambahan: staff toko yang juga staff homestay lokasi gym tidak bisa mencatat pengeluaran untuk gym', () => {
+  gas.setSekarang(new Date(Date.parse('2027-06-11T20:10:00+08:00')).toISOString());
+  const sa = ok(api('masuk', { username: bos.user, kunci: KB, kode: totp(RAHASIA) })).token; ok(api('konfirmasi', { kunci: KB }, sa));
+  const k = kunci('sandiMulti99', 'multi.ani'), r = ok(api('buatAkun', { username: 'multi.ani', nama: 'Ani', role: 'stafftoko', lokasi: 'gym', akses: ['staffhomestay'] }, sa));
+  ok(api('aktivasi', { username: 'multi.ani', kode: r.kode, kunci: k })); const t = ok(api('masuk', { username: 'multi.ani', kunci: k })).token;
+  ok(api('tokoHariIni', {}, t)); tolak(api('gymHariIni', {}, t), 'AKSES');
+  const idk = ok(api('kasSimpan', { lokasi: 'gym', unit: 'gym', kategori: 'Kebersihan', jumlah: 2000 }, t)).id;
+  assert.strictEqual(tabel('Kas').find((x) => x.id === idk).unit, 'homestay');
+  assert.strictEqual(ctx.periksaLog_(), '');
+});
 console.log('\n' + n + ' pengujian lokasi lulus');

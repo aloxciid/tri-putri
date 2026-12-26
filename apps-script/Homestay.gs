@@ -29,15 +29,19 @@ function aturHs_(k) { return ambilAtur_('homestay.' + k, HS_BAWAAN[k]); }
 var HS_LOKASI = { toko: 'Homestay lokasi toko', gym: 'Homestay lokasi gym' };
 var _lokasiHs = null; // lokasi yang boleh dibuka sesi ini; diisi sesiHs_
 
+/** Lokasi homestay/laci yang dipegang akun ini: gabungan dari semua perannya. */
 function lokasiSesi_(sesi) {
-  if (sesi.r === 'stafftoko') return ['toko'];
-  if (sesi.r === 'staffgym') return ['gym'];
-  if (sesi.r === 'staffhomestay') {
-    // Lokasi dibaca dari akunnya; yang belum diatur superadmin tidak melihat tamu mana pun
+  if (adminRole_(sesi)) return ['toko', 'gym'];
+  var l = [];
+  var tambah = function (x) { if (x && l.indexOf(x) === -1) l.push(x); };
+  if (punyaPeran_(sesi, 'stafftoko')) tambah('toko');
+  if (punyaPeran_(sesi, 'staffgym')) tambah('gym');
+  if (punyaPeran_(sesi, 'staffhomestay')) {
+    // Lokasi Staff Homestay dibaca dari akunnya; yang belum diatur superadmin tidak menambah lokasi
     var u = cariId_('Users', sesi.u);
-    return u && (u.lokasi === 'toko' || u.lokasi === 'gym') ? [u.lokasi] : [];
+    if (u && (u.lokasi === 'toko' || u.lokasi === 'gym')) tambah(u.lokasi);
   }
-  return ['toko', 'gym'];
+  return l.sort().reverse(); // toko dulu, lalu gym
 }
 function lokasiKamar_(k) { return k && k.lokasi === 'gym' ? 'gym' : 'toko'; }
 function kamarHs_(lokasi, semuaLokasi) {
@@ -50,7 +54,7 @@ function pastikanLokasi_(kamarId) {
 }
 
 function sesiHs_(sesi) {
-  if (ROLE[sesi.r].unit.indexOf('homestay') === -1) throw tolak_('Anda tidak punya akses ke homestay.', 'AKSES');
+  if (unitSesi_(sesi).indexOf('homestay') === -1) throw tolak_('Anda tidak punya akses ke homestay.', 'AKSES');
   _lokasiHs = lokasiSesi_(sesi);
 }
 

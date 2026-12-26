@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.3.1', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.4.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -30,6 +30,13 @@
   var h = A.h;
 
   /** Ganti isi elemen. Berbeda dengan replaceChildren, nilai kosong (false/null) dilewati, bukan ditulis sebagai teks. */
+  /** Apakah akun ini memegang salah satu peran ini (peran utama atau akses tambahan). */
+  A.punya = function (peran) {
+    var milik = (A.user && (A.user.peran || [A.user.role])) || [];
+    return milik.some(function (p) { return peran.indexOf(p) !== -1; });
+  };
+  A.adminKah = function () { return !!A.user && (A.user.role === 'admin' || A.user.role === 'superadmin'); };
+
   A.ganti = function (el) {
     var isi = [];
     (function rata(a) { a.forEach(function (x) { if (Array.isArray(x)) rata(x); else if (x !== false && x !== null && x !== undefined) isi.push(x); }); })(Array.prototype.slice.call(arguments, 1));

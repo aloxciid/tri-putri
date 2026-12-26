@@ -17,7 +17,7 @@ function kirimNotif_(lokasi, judul, isi, grup, sesi) {
 /** Pemberitahuan 14 hari terakhir untuk lokasi akun ini (admin: semua lokasi), terbaru dulu. */
 function aksiNotif_(d, sesi) {
   var lokasi = lokasiSesi_(sesi), batas = new Date(Date.now() - 14 * 864e5).toISOString();
-  if (sesi.r === 'stafftoko' || sesi.r === 'staffgym' || sesi.r === 'staffhomestay' || adminRole_(sesi)) {
+  if (adminRole_(sesi) || peranSesi_(sesi).some(function (p) { return PERAN_STAFF.indexOf(p) !== -1; })) {
     var rows = bacaEkor_('Notif', function (x) { return x.waktu < batas; }, null, 200);
     return { notif: rows.filter(function (x) { return lokasi.indexOf(x.lokasi) !== -1 && x.oleh !== sesi.u; }).reverse().slice(0, 50).map(function (x) {
       return { id: x.id, waktu: x.waktu, lokasi: x.lokasi, judul: x.judul, isi: x.isi, grup: x.grup, olehNama: x.olehNama };

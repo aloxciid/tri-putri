@@ -17,7 +17,7 @@
     });
   }
 
-  var boleh = function (p) { return p && (!p.role || p.role.indexOf(A.user.role) !== -1); };
+  var boleh = function (p) { return p && (!p.role || A.punya(p.role)); };
 
   // ---------- Tombol kembali (HP dan browser) ----------
   // Setiap halaman yang dibuka masuk riwayat browser, jadi tombol kembali membuka halaman sebelumnya.
@@ -129,7 +129,7 @@
 
   /** Menu dikelompokkan per unit, diurutkan menurut "urut". Staff: kelompok selalu terbuka. Admin: satu kelompok terbuka. */
   function menu() {
-    var kelompok = [], simpan = grupTerbuka(), staff = A.user.role.indexOf('staff') === 0;
+    var kelompok = [], simpan = grupTerbuka(), staff = !A.adminKah();
     Object.keys(A.halaman).filter(function (k) { return boleh(A.halaman[k]) && !A.halaman[k].sembunyi; })
       .sort(function (a, b) { return (A.halaman[a].urut || 0) - (A.halaman[b].urut || 0); }).forEach(function (k) {
         var g = A.halaman[k].grup || '', akhir = kelompok[kelompok.length - 1];
@@ -161,7 +161,12 @@
     admin: [['beranda', 'Beranda', 'beranda'], ['laporan', 'Laporan', 'grafik'], ['homestay', 'Kamar', 'kasur']]
   };
   function pintasan() {
-    var isi = (PINTAS[A.user.role] || PINTAS.admin).filter(function (x) { return boleh(A.halaman[x[0]]); });
+    // Akun dengan beberapa peran: halaman utama tiap peran digabung (paling banyak 3 + Menu)
+    var isi = [], ada = {};
+    (A.adminKah() ? ['admin'] : (A.user.peran || [A.user.role])).forEach(function (p, i, semua) {
+      (PINTAS[p] || []).slice(0, semua.length > 1 ? 2 : 3).forEach(function (x) { if (!ada[x[0]] && boleh(A.halaman[x[0]])) { ada[x[0]] = true; isi.push(x); } });
+    });
+    isi = isi.slice(0, 3);
     return h('nav.bawah', { 'aria-label': 'Pintasan' }, isi.map(function (x) {
       return h('button', { type: 'button', 'data-ke': x[0], onclick: function () { A.buka(x[0]); } }, A.ikon(x[2]), h('span', x[1]));
     }), h('button', { type: 'button', 'aria-label': 'Buka semua menu', onclick: function () { if (document.body.classList.contains('menu')) tutupMenu(); else bukaMenu(); } }, A.ikon('menu'), h('span', 'Menu')));
@@ -170,7 +175,7 @@
   /** Staff yang hanya memegang satu unit langsung masuk ke halaman unitnya. */
   function awal() {
     var u = A.user.unit, ke = { toko: 'toko', gym: 'gym', homestay: 'homestay' };
-    return A.user.role.indexOf('staff') === 0 && ke[u[0]] && boleh(A.halaman[ke[u[0]]]) ? ke[u[0]] : 'beranda';
+    return !A.adminKah() && ke[u[0]] && boleh(A.halaman[ke[u[0]]]) ? ke[u[0]] : 'beranda';
   }
 
   A.tampil = function () {

@@ -11,6 +11,23 @@ function bukaSS_(id) {
 
 function adminRole_(sesi) { return sesi.r === 'superadmin' || sesi.r === 'admin'; }
 
+// Satu akun bisa memegang beberapa peran staff: peran utama + akses tambahan (diatur superadmin).
+var PERAN_STAFF = ['stafftoko', 'staffgym', 'staffhomestay'];
+function peranSesi_(sesi) { return sesi.a && sesi.a.length ? sesi.a : [sesi.r]; }
+function punyaPeran_(sesi, peran) { return peranSesi_(sesi).indexOf(peran) !== -1; }
+/** Gabungan unit dari semua peran akun ini. */
+function unitSesi_(sesi) {
+  var u = [];
+  peranSesi_(sesi).forEach(function (p) { (ROLE[p] ? ROLE[p].unit : []).forEach(function (x) { if (u.indexOf(x) === -1) u.push(x); }); });
+  return u;
+}
+/** Peran dari baris Users: utama + tambahan (hanya peran staff, dan hanya kalau peran utama juga staff). */
+function peranUser_(u) {
+  var a = [u.role];
+  if (PERAN_STAFF.indexOf(u.role) !== -1) String(u.akses || '').split(',').forEach(function (p) { p = p.trim(); if (PERAN_STAFF.indexOf(p) !== -1 && a.indexOf(p) === -1) a.push(p); });
+  return a;
+}
+
 var _dbUji = null; // diisi hanya saat ujiBeban berjalan: semua baca/tulis diarahkan ke file uji
 
 function dbUtama_() {

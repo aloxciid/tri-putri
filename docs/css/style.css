@@ -146,6 +146,7 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
   color: var(--redup); font-size: 30px; line-height: 1; text-decoration: none; }
 .dialog-kepala .tutup-x:hover { background: #f0ece2; color: var(--tinta); }
 .catatan-tutup { margin: 4px 0 8px; text-align: center; }
+.akses-tambahan { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--garis); border-radius: 10px; }
 /* Lonceng pemberitahuan di kepala layar */
 header .lonceng { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 44px; margin-left: auto; padding: 0;
   border: 0; border-radius: 50%; background: none; color: inherit; }

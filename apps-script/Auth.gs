@@ -24,8 +24,9 @@ function userSesi_(sesi) {
 }
 
 function profil_(sesi) {
-  return { id: sesi.u, nama: sesi.n, username: sesi.k, role: sesi.r, roleNama: ROLE[sesi.r].nama, unit: ROLE[sesi.r].unit, wajib2fa: !!sesi.w,
-    lokasi: lokasiSesi_(sesi) };
+  var peran = peranSesi_(sesi);
+  return { id: sesi.u, nama: sesi.n, username: sesi.k, role: sesi.r, peran: peran, roleNama: peran.map(function (p) { return ROLE[p].nama; }).join(' + '),
+    unit: unitSesi_(sesi), wajib2fa: !!sesi.w, lokasi: lokasiSesi_(sesi) };
 }
 
 function labelPerangkat_(p) { return String(p || 'Tidak dikenal').replace(/[^A-Za-z0-9 .,\/()-]/g, '').slice(0, 40); }

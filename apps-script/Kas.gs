@@ -31,20 +31,17 @@ function lepasTutup_(id) {
 }
 
 function lokasiStaff_(sesi, d) {
-  if (sesi.r === 'stafftoko') return 'toko';
-  if (sesi.r === 'staffgym') return 'gym';
-  if (sesi.r === 'staffhomestay') {
-    var l = lokasiSesi_(sesi);
-    if (!l.length) throw tolak_('Lokasi homestay akun Anda belum diatur. Minta superadmin mengaturnya di Kelola Akun.');
-    return l[0];
-  }
-  return cekPilihan_(d.lokasi, ['toko', 'gym'], 'Lokasi');
+  var l = lokasiSesi_(sesi);
+  if (!l.length) throw tolak_('Lokasi homestay akun Anda belum diatur. Minta superadmin mengaturnya di Kelola Akun.');
+  if (l.length === 1) return l[0];
+  return cekPilihan_(d.lokasi, l, 'Lokasi'); // admin, atau staff yang memegang dua lokasi
 }
 
 function aksiKasSimpan_(d, sesi) {
   var lokasi = lokasiStaff_(sesi, d);
   // Lokasi toko: pengeluaran toko sendiri tetap lewat "Pengeluaran lain" di Catatan Toko; di sini untuk homestay
-  var unit = lokasi === 'toko' ? 'homestay' : cekPilihan_(d.unit, ['gym', 'homestay'], 'Untuk');
+  // Pengeluaran untuk gym hanya oleh yang memegang gym; selain itu untuk homestay
+  var unit = lokasi === 'toko' || !(adminRole_(sesi) || punyaPeran_(sesi, 'staffgym')) ? 'homestay' : cekPilihan_(d.unit, ['gym', 'homestay'], 'Untuk');
   var k = { id: 'X' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: hariIni_(), lokasi: lokasi, unit: unit,
     kategori: cekPilihan_(d.kategori, KAS_KATEGORI, 'Jenis pengeluaran'), keterangan: '', jumlah: String(cekUang_(d.jumlah, 'Jumlah')),
     foto: '', tutup: '', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() };

@@ -124,7 +124,7 @@ function jalankan_(req, panjang) {
 
     if (r.role) {
       sesi = cekSesi_(req.token);
-      if (r.role !== '*' && r.role.indexOf(sesi.r) === -1) throw tolak_('Anda tidak punya akses ke fitur ini.', 'AKSES');
+      if (r.role !== '*' && !peranSesi_(sesi).some(function (p) { return r.role.indexOf(p) !== -1; })) throw tolak_('Anda tidak punya akses ke fitur ini.', 'AKSES');
       if (sesi.w && !r.dasar) throw tolak_('Pasang verifikasi 2 langkah dulu.', 'WAJIB_2FA');
       batasLaju_(sesi._k);
     }

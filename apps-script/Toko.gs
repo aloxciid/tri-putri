@@ -92,7 +92,7 @@ function ringkasToko_(rows, ekstra) {
 }
 
 function sesiToko_(sesi) {
-  if (ROLE[sesi.r].unit.indexOf('toko') === -1) throw tolak_('Anda tidak punya akses ke toko.', 'AKSES');
+  if (unitSesi_(sesi).indexOf('toko') === -1) throw tolak_('Anda tidak punya akses ke toko.', 'AKSES');
 }
 
 function terakhirToko_() { return ambilAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' }); }

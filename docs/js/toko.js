@@ -188,7 +188,8 @@
   A.formKas = function (opsi) {
     opsi = opsi || {};
     var admin = ['superadmin', 'admin'].indexOf(A.user.role) !== -1;
-    var lokasi = A.pilihTombol('kas-lokasi', [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']], opsi.lokasi || 'toko', function (v) { kolomUnit.hidden = v !== 'gym'; });
+    var lokasi = A.pilihTombol('kas-lokasi', [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']].filter(function (x) { return admin || (A.user.lokasi || []).indexOf(x[0]) !== -1; }),
+      opsi.lokasi || (A.user.lokasi || [])[0] || 'toko', function (v) { aturUnit(v); });
     var unit = A.pilihTombol('kas-unit', [['gym', 'Gym'], ['homestay', 'Homestay']], opsi.unit || 'homestay');
     var kolomUnit = A.kolom('Untuk', unit);
     // Stok minuman: hanya dari layar gym (daftar minumannya ikut dikirim)
@@ -205,11 +206,14 @@
       if (s) { unit.querySelector('input[value=gym]').checked = true; }
     });
     var ket = h('input', { maxlength: 100, placeholder: 'Misalnya: sabun dan tisu kamar' }), jumlah = A.uang({ required: true }), foto = A.isianFoto('Foto nota (boleh kosong)', 'nota');
-    var lok = A.user.role === 'stafftoko' ? 'toko' : A.user.role === 'staffgym' ? 'gym' : A.user.role === 'staffhomestay' ? (A.user.lokasi || [])[0] : null;
-    kolomUnit.hidden = (lok || opsi.lokasi || 'toko') !== 'gym' || A.user.role === 'staffhomestay';
+    // Lokasi laci: staff dengan satu lokasi langsung terpakai; admin dan staff dengan dua lokasi memilih
+    var milik = A.user.lokasi || [], lok = !admin && milik.length === 1 ? milik[0] : null;
+    var bolehGym = admin || A.punya(['staffgym']);
+    var aturUnit = function (v) { kolomUnit.hidden = v !== 'gym' || !bolehGym; if (kolomUnit.hidden) unit.querySelector('input[value=homestay]').checked = true; };
+    aturUnit(lok || opsi.lokasi || 'toko');
     var dlg = A.dialog('Pengeluaran kas', A.form([
       h('p.redup', 'Uang diambil dari laci lokasi ini dan mengurangi hitungan tutup kasir. Barang yang diambil dari toko tidak dicatat di sini, tapi di Catatan Toko (Breakfast, Minuman untuk gym, atau Barang pakai gym).'),
-      !lok && admin && A.kolom('Lokasi laci', lokasi), kolomUnit, A.kolom('Jenis', kategori), kolomStok, A.kolom('Keterangan', ket), A.kolom('Jumlah uang', jumlah), foto
+      !lok && A.kolom('Lokasi laci', lokasi), kolomUnit, A.kolom('Jenis', kategori), kolomStok, A.kolom('Keterangan', ket), A.kolom('Jumlah uang', jumlah), foto
     ], 'Simpan', function () {
       return foto.ambil().then(function (b64) {
         var stok = kategori.value === STOK;

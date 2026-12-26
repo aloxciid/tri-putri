@@ -10,7 +10,7 @@
 
   /** Kartu statistik yang bisa ditekan: membuka halaman tujuannya. */
   function kartuStat(kelas, label, nilai, ket, ke, ikon) {
-    var bisa = ke && A.halaman[ke] && (!A.halaman[ke].role || A.halaman[ke].role.indexOf(A.user.role) !== -1);
+    var bisa = ke && A.halaman[ke] && (!A.halaman[ke].role || A.punya(A.halaman[ke].role));
     return h(bisa ? 'button.stat-kartu' + kelas : 'div.stat-kartu' + kelas, bisa ? { type: 'button', onclick: function () { A.buka(ke); } } : {},
       h('span.stat-label', ikon && A.ikon(ikon), label), h('b.stat-nilai', nilai), ket && h('span.stat-ket', ket), bisa && h('span.stat-panah', { 'aria-hidden': 'true' }));
   }
@@ -22,7 +22,7 @@
       // Staff: pintasan ke halaman kerjanya
       var tujuan = [['toko', 'Catatan harian', 'catatan', '.toko'], ['tokoTutup', 'Tutup kasir toko', 'kasir', '.toko'], ['gym', 'Kasir tamu & member', 'kasir', '.gym'],
         ['gymMinuman', 'Kasir minuman', 'gelas', '.gym'], ['gymTutup', 'Tutup kasir gym', 'kasir', '.gym'], ['homestay', 'Papan kamar', 'kasur', '.homestay'], ['hsTamu', 'Daftar tamu', 'orang', '.homestay']];
-      return h('div', sapa, h('div.stat-grid', tujuan.filter(function (x) { var p = A.halaman[x[0]]; return p && (!p.role || p.role.indexOf(A.user.role) !== -1); })
+      return h('div', sapa, h('div.stat-grid', tujuan.filter(function (x) { var p = A.halaman[x[0]]; return p && (!p.role || A.punya(p.role)); })
         .map(function (x) { return kartuStat(x[3], x[1], '', '', x[0], x[2]); })));
     }
     return A.api('beranda').then(function (b) {
@@ -77,17 +77,38 @@
     var role = A.pilihan({ required: true }, ROLE, u ? u.role : 'stafftoko');
     // Staff Homestay memegang satu homestay saja
     var lokasi = A.pilihan({}, [['', 'Pilih lokasi'], ['toko', 'Homestay lokasi toko'], ['gym', 'Homestay lokasi gym']], u ? u.lokasi || '' : '');
-    var kolomLokasi = A.kolom('Lokasi homestay', lokasi, 'Staff ini hanya melihat kamar dan tamu di lokasi ini.');
-    var aturLokasi = function () { kolomLokasi.hidden = role.value !== 'staffhomestay'; lokasi.required = !kolomLokasi.hidden; };
-    role.addEventListener('change', aturLokasi); aturLokasi();
+    var kolomLokasi = A.kolom('Lokasi homestay', lokasi, 'Staff ini hanya melihat kamar dan tamu homestay di lokasi ini.');
+    // Akses tambahan: peran staff lain yang ikut dipegang (misalnya Staff Homestay juga Staff Gym)
+    var STAFF = [['stafftoko', 'Staff Toko'], ['staffgym', 'Staff Gym'], ['staffhomestay', 'Staff Homestay']], cek = {};
+    var daftarAkses = h('div.akses-tambahan', STAFF.map(function (x) {
+      cek[x[0]] = h('input', { type: 'checkbox', value: x[0] });
+      cek[x[0]].checked = !!u && (u.akses || []).indexOf(x[0]) !== -1;
+      cek[x[0]].addEventListener('change', atur);
+      return h('label.centang', { 'data-peran': x[0] }, cek[x[0]], x[1]);
+    }));
+    var kolomAkses = h('div.kolom', h('span', 'Akses tambahan (boleh kosong)'), daftarAkses,
+      h('small', 'Centang kalau orang ini juga bertugas di bagian lain. Menu bagian itu ikut terbuka di akunnya.'));
+    function atur() {
+      var staff = role.value.indexOf('staff') === 0;
+      kolomAkses.hidden = !staff;
+      STAFF.forEach(function (x) {
+        var lbl = daftarAkses.querySelector('[data-peran="' + x[0] + '"]');
+        lbl.hidden = x[0] === role.value;
+        if (lbl.hidden || !staff) cek[x[0]].checked = false;
+      });
+      kolomLokasi.hidden = !(role.value === 'staffhomestay' || cek.staffhomestay.checked); lokasi.required = !kolomLokasi.hidden;
+    }
+    role.addEventListener('change', atur); atur();
     var aktif = h('input', { type: 'checkbox' });
     aktif.checked = !u || u.aktif;
     var d = A.dialog(u ? 'Ubah ' + u.username : 'Tambah akun', A.form([
       A.kolom('Nama', nama), !u && A.kolom('Username', user, 'Huruf kecil, angka, titik, atau garis bawah. Tidak bisa diubah lagi.'),
-      A.kolom('Role', role), kolomLokasi, u && h('label.centang', aktif, 'Akun aktif'),
+      A.kolom('Peran utama', role), kolomAkses, kolomLokasi, u && h('label.centang', aktif, 'Akun aktif'),
       u && h('p.redup', 'Kalau disimpan, orang ini harus masuk lagi di semua perangkatnya.')
     ], 'Simpan', function () {
-      return A.api(u ? 'ubahAkun' : 'buatAkun', { id: u && u.id, nama: nama.value, username: user.value, role: role.value, aktif: aktif.checked, lokasi: lokasi.value })
+      var akses = STAFF.map(function (x) { return x[0]; }).filter(function (p) { return cek[p].checked; });
+      return A.api(u ? 'ubahAkun' : 'buatAkun', { id: u && u.id, nama: nama.value, username: user.value, role: role.value, aktif: aktif.checked,
+        lokasi: kolomLokasi.hidden ? '' : lokasi.value, akses: akses })
         .then(function (r) { d.close(); segarkan(); if (r.kode) tampilkanKode(r); else A.pesan('Tersimpan.'); });
     }));
   }
@@ -106,9 +127,9 @@
         A.daftarCari({ data: r.akun, per: 15, placeholder: 'Cari nama, username, atau role', cari: function (u) { return u.nama + ' ' + u.username + ' ' + u.roleNama; }, baris: function (u) {
           var status = !u.aktif ? ['Nonaktif', 'mati'] : u.terkunci ? ['Terkunci sementara', 'awas'] : u.status === 'menunggu' ? ['Menunggu aktivasi', 'awas'] :
             u.status === 'kedaluwarsa' ? ['Kode kedaluwarsa', 'awas'] : ['Aktif', 'baik'];
-          var tanpaLokasi = u.role === 'staffhomestay' && !u.lokasi;
+          var tanpaLokasi = (u.role === 'staffhomestay' || (u.akses || []).indexOf('staffhomestay') !== -1) && !u.lokasi;
           if (tanpaLokasi) status = ['Lokasi belum diatur', 'awas'];
-          return h('li', h('div', h('b', u.nama), h('span.redup', u.username + ' · ' + u.roleNama + (u.lokasi ? ' · lokasi ' + u.lokasi : '')),
+          return h('li', h('div', h('b', u.nama), h('span.redup', u.username + ' · ' + (u.peranNama || u.roleNama) + (u.lokasi ? ' · homestay lokasi ' + u.lokasi : '')),
             h('span.redup', 'Terakhir masuk: ' + A.waktu(u.loginAkhir))),
           h('span.tanda.' + status[1], status[0]),
           u.id !== A.user.id && h('div.aksi', h('button', { type: 'button', onclick: function () { formAkun(u); } }, 'Ubah'),
