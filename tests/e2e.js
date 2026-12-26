@@ -74,6 +74,16 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.strictEqual(JSON.stringify(grupDewi.map((x) => x.trim().toUpperCase())), JSON.stringify(['GYM', 'HOMESTAY']));
   assert.match(await pd.locator('.siapa').innerText(), /Staff Homestay \+ Staff Gym/); await foto(pd, '18-menu-dua-peran');
   await pd.close();
+  // Dewi resign: dinonaktifkan, hilang dari daftar utama; lalu kembali bekerja: diaktifkan lagi dengan kode baru
+  await ke(hp, 'Kelola Akun'); await hp.locator('main li:has-text("dewi.multi") button:text-is("Ubah")').click();
+  await hp.locator('dialog label.centang:has-text("Akun aktif") input').uncheck(); await hp.locator('dialog button:text-is("Simpan")').click();
+  await hp.waitForSelector('text=Tersimpan.'); await hp.waitForSelector('main .segmen label:has-text("Nonaktif (1)")');
+  assert.strictEqual(await hp.locator('main li:has-text("dewi.multi")').count(), 0, 'akun nonaktif disembunyikan');
+  await hp.locator('main .segmen label:has-text("Nonaktif (1)")').click(); await hp.locator('main li:has-text("dewi.multi")').waitFor(); await foto(hp, '19-akun-nonaktif');
+  await hp.locator('main li:has-text("dewi.multi") button:text-is("Aktifkan lagi")').click();
+  assert.match(await hp.locator('dialog').innerText(), /Staff Homestay \+ Staff Gym · homestay lokasi toko/);
+  await hp.locator('dialog button:text-is("Aktifkan lagi")').click(); await hp.locator('code.kunci').waitFor(); await hp.click('dialog button[aria-label="Tutup"]');
+  await hp.locator('main li:has-text("dewi.multi")').waitFor(); assert.strictEqual(await hp.locator('main .segmen').count(), 0, 'tidak ada akun nonaktif lagi, tab disembunyikan'); assert.match(await hp.locator('main li:has-text("dewi.multi")').innerText(), /Menunggu aktivasi/);
   assert.strictEqual(await pc.locator('nav >> text=Kelola Akun').count(), 0); assert.strictEqual(await pc.locator('nav >> text=Riwayat Toko').count(), 0);
   assert.strictEqual(await pc.locator('nav >> text=Uji Kompres Foto').count(), 0);
 

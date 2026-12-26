@@ -142,10 +142,29 @@
     }, 'bahaya'));
   }
 
+  /** Mengaktifkan lagi akun yang dinonaktifkan (misalnya staff kembali bekerja). Peran, lokasi, dan akses lamanya dipakai lagi. */
+  function aktifkanLagi(u) {
+    var baru = h('input', { type: 'checkbox' });
+    baru.checked = true;
+    var d = A.dialog('Aktifkan lagi ' + u.nama + '?', A.form([
+      h('p', u.username + ' · ' + (u.peranNama || u.roleNama) + (u.lokasi ? ' · homestay lokasi ' + u.lokasi : '') + '. Peran, lokasi, dan akses tambahannya sama seperti dulu; bisa diubah setelah ini.'),
+      h('label.centang', baru, 'Buat kode aktivasi baru (password lama tidak berlaku lagi). Disarankan kalau sudah lama tidak bekerja.')
+    ], 'Aktifkan lagi', function () {
+      return A.api('ubahAkun', { id: u.id, nama: u.nama, role: u.role, aktif: true, lokasi: u.lokasi, akses: u.akses || [] }).then(function () {
+        if (!baru.checked) { d.close(); A.pesan(u.nama + ' aktif lagi.'); segarkan(); return; }
+        return A.api('resetAkun', { id: u.id }).then(function (r) { d.close(); segarkan(); tampilkanKode(r); });
+      });
+    }));
+  }
+
   P.akun = { nama: 'Kelola Akun', label: 'Kelola akun', grup: 'Sistem', urut: 70, role: ['superadmin'], isi: function () {
     return A.api('daftarAkun').then(function (r) {
-      return h('div', h('div.alat', h('p.redup', r.akun.length + ' akun'), h('button.utama', { type: 'button', onclick: function () { formAkun(); } }, 'Tambah akun')),
-        A.daftarCari({ data: r.akun, per: 15, placeholder: 'Cari nama, username, atau role', cari: function (u) { return u.nama + ' ' + u.username + ' ' + u.roleNama; }, baris: function (u) {
+      // Akun nonaktif (misalnya staff yang sudah keluar) disembunyikan dari daftar utama, tapi bisa dibuka dan diaktifkan lagi
+      var aktif = r.akun.filter(function (u) { return u.aktif; }).length, mati = r.akun.length - aktif;
+      var tab = A.pilihTombol('akun-tab', [['aktif', 'Aktif (' + aktif + ')'], ['mati', 'Nonaktif (' + mati + ')']], 'aktif', function () { daftar.segarkan(); });
+      tab.classList.add('pil');
+      var daftar = A.daftarCari({ data: r.akun, per: 15, alat: mati > 0 && tab, placeholder: 'Cari nama, username, atau role', saring: function (u) { return u.aktif === (tab.nilai() === 'aktif'); },
+        kosong: 'Tidak ada akun di sini.', cari: function (u) { return u.nama + ' ' + u.username + ' ' + (u.peranNama || u.roleNama); }, baris: function (u) {
           var status = !u.aktif ? ['Nonaktif', 'mati'] : u.terkunci ? ['Terkunci sementara', 'awas'] : u.status === 'menunggu' ? ['Menunggu aktivasi', 'awas'] :
             u.status === 'kedaluwarsa' ? ['Kode kedaluwarsa', 'awas'] : ['Aktif', 'baik'];
           var tanpaLokasi = (u.role === 'staffhomestay' || (u.akses || []).indexOf('staffhomestay') !== -1) && !u.lokasi;
@@ -153,9 +172,12 @@
           return h('li', h('div', h('b', u.nama), h('span.redup', u.username + ' · ' + (u.peranNama || u.roleNama) + (u.lokasi ? ' · homestay lokasi ' + u.lokasi : '')),
             h('span.redup', 'Terakhir masuk: ' + A.waktu(u.loginAkhir))),
           h('span.tanda.' + status[1], status[0]),
-          u.id !== A.user.id && h('div.aksi', h('button', { type: 'button', onclick: function () { formAkun(u); } }, 'Ubah'),
-            h('button', { type: 'button', onclick: function () { resetAkun(u); } }, 'Reset')));
-        } }));
+          u.id !== A.user.id && (u.aktif ? h('div.aksi', h('button', { type: 'button', onclick: function () { formAkun(u); } }, 'Ubah'),
+            h('button', { type: 'button', onclick: function () { resetAkun(u); } }, 'Reset'))
+            : h('div.aksi', h('button.utama', { type: 'button', onclick: function () { aktifkanLagi(u); } }, 'Aktifkan lagi'),
+              h('button', { type: 'button', onclick: function () { formAkun(u); } }, 'Ubah'))));
+        } });
+      return h('div', h('div.alat', h('p.redup', aktif + ' akun aktif' + (mati ? ', ' + mati + ' nonaktif' : '')), h('button.utama', { type: 'button', onclick: function () { formAkun(); } }, 'Tambah akun')), daftar);
     });
   } };
 
