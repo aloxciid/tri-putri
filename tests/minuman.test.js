@@ -15,7 +15,7 @@ const sa = ok(api('masuk', { username: bos.user, kunci: KB })).token; ok(api('ko
 ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
 const T = {};
 ['admin', 'stafftoko', 'staffgym'].forEach((role) => {
-  const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u), r = ok(api('buatAkun', { username: u, nama: 'Uji ' + role, role }, sa));
+  const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u), r = ok(api('buatAkun', { lokasi: 'toko', username: u, nama: 'Uji ' + role, role }, sa));
   ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); T[role] = ok(api('masuk', { username: u, kunci: k })).token;
 });
 const toko = () => T.stafftoko, gym = () => T.staffgym, adm = () => T.admin;

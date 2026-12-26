@@ -73,6 +73,7 @@ function rute_() {
     gymRiwayatTutup: { f: aksiGymRiwayatTutup_, role: A },
     gymBukaUlang:  { f: aksiGymBukaUlang_, role: A, tulis: true, ulang: true },
     kasSimpan:     { f: aksiKasSimpan_, role: H, tulis: true, besar: true },
+    notif:         { f: aksiNotif_, role: H },
     kasHapus:      { f: aksiKasHapus_, role: H, tulis: true },
 
     hsPapan:       { f: aksiHsPapan_, role: H },

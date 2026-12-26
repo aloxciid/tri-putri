@@ -182,11 +182,46 @@
           h('div.siapa-tombol', h('button', { type: 'button', 'data-ke': 'saya', onclick: function () { A.buka('saya'); } }, 'Akun saya'), h('button', { type: 'button', onclick: A.keluar }, 'Keluar')),
           h('small.hak-cipta', A.hakCipta()))),
       h('div.tirai', { onclick: tutupMenu }),
-      h('div.badan', h('header', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), h('h1', { id: 'judul' })),
+      h('div.badan', h('header', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), h('h1', { id: 'judul' }),
+        boleh(A.halaman.notif) && h('button.lonceng', { type: 'button', 'aria-label': 'Pemberitahuan', title: 'Pemberitahuan', onclick: function () { A.buka('notif'); } },
+          A.ikon('lonceng'), h('span.lencana', { id: 'lencana', hidden: true }))),
         h('main', { id: 'isi' }), pintasan())));
     riwayatSiap = false;
+    mulaiNotif();
     A.buka(awal());
   };
+
+  // ---------- Pemberitahuan di aplikasi ----------
+  // Dibaca saat aplikasi dibuka, setiap 2 menit selama layar terlihat, dan saat kembali ke aplikasi.
+  // Yang sudah dilihat diingat di HP ini (waktu pemberitahuan terakhir yang dibuka).
+  var jamNotif = null, notifTerlihat = {}, notifPertama = true;
+  var kunciLihat = function () { return 'triputri_notif_' + A.user.id; };
+  A.notifDilihat = function () { return localStorage.getItem(kunciLihat()) || ''; };
+  A.tandaiNotif = function () { if (A.notifTerakhir && A.notifTerakhir.length) localStorage.setItem(kunciLihat(), A.notifTerakhir[0].waktu); perbaruiLencana(); };
+  function perbaruiLencana() {
+    var l = document.getElementById('lencana');
+    if (!l) return;
+    var n = (A.notifTerakhir || []).filter(function (x) { return x.waktu > A.notifDilihat(); }).length;
+    l.textContent = n > 9 ? '9+' : String(n); l.hidden = !n;
+  }
+  A.cekNotif = function () {
+    if (!A.user || !boleh(A.halaman.notif) || document.visibilityState === 'hidden') return Promise.resolve();
+    return A.api('notif').then(function (r) {
+      var baru = r.notif.filter(function (x) { return !notifTerlihat[x.id] && x.waktu > A.notifDilihat(); });
+      r.notif.forEach(function (x) { notifTerlihat[x.id] = true; });
+      A.notifTerakhir = r.notif;
+      perbaruiLencana();
+      if (!notifPertama && baru.length) A.pesan(baru.length === 1 ? baru[0].judul + ': ' + baru[0].isi.slice(0, 90) : baru.length + ' pemberitahuan baru. Ketuk lonceng di atas.');
+      notifPertama = false;
+    }, function () {});
+  };
+  function mulaiNotif() {
+    clearInterval(jamNotif); notifTerlihat = {}; notifPertama = true; A.notifTerakhir = [];
+    if (!boleh(A.halaman.notif)) return;
+    A.cekNotif();
+    jamNotif = setInterval(A.cekNotif, 120000);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && A.user) A.cekNotif(); });
 
   A.mulai = function () {
     document.querySelectorAll('dialog').forEach(function (d) { d.close(); });

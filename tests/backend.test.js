@@ -52,18 +52,18 @@ cek('masuk dengan 2 langkah; kode tidak bisa dipakai ulang', () => {
 
 const akun = {};
 cek('buat akun semua role; perlu password lagi; kode tidak tersimpan di cache', () => {
-  tolak(api('buatAkun', { username: 'staf.toko', nama: 'Ani', role: 'stafftoko' }, tokBos), 'KONFIRMASI');
+  tolak(api('buatAkun', { lokasi: 'toko', username: 'staf.toko', nama: 'Ani', role: 'stafftoko' }, tokBos), 'KONFIRMASI');
   konfirm(tokBos, K);
   ['admin', 'staffgym', 'stafftoko', 'staffhomestay'].forEach((role) => {
-    const username = 'uji.' + role, r = ok(api('buatAkun', { username, nama: 'Uji ' + role, role }, tokBos));
+    const username = 'uji.' + role, r = ok(api('buatAkun', { lokasi: 'toko', username, nama: 'Uji ' + role, role }, tokBos));
     assert.ok(!JSON.stringify(gas.cacheData).includes(r.kode));
     const k = kunci('sandiUji' + role + '9', username);
     ok(api('aktivasi', { username, kode: r.kode, kunci: k }));
     akun[role] = { username, k, token: ok(api('masuk', { username, kunci: k })).token, id: tabel('Users').find((u) => u.username === username).id };
   });
-  tolak(api('buatAkun', { username: 'uji.admin', nama: 'Dobel', role: 'admin' }, tokBos));
-  ['x', 'Aa bb', '1abcd', "a'or'1"].forEach((u) => tolak(api('buatAkun', { username: u, nama: 'Tes', role: 'admin' }, tokBos)));
-  ['bos', '__proto__', 'constructor', ''].forEach((r) => tolak(api('buatAkun', { username: 'baru.tes', nama: 'Tes', role: r }, tokBos)));
+  tolak(api('buatAkun', { lokasi: 'toko', username: 'uji.admin', nama: 'Dobel', role: 'admin' }, tokBos));
+  ['x', 'Aa bb', '1abcd', "a'or'1"].forEach((u) => tolak(api('buatAkun', { lokasi: 'toko', username: u, nama: 'Tes', role: 'admin' }, tokBos)));
+  ['bos', '__proto__', 'constructor', ''].forEach((r) => tolak(api('buatAkun', { lokasi: 'toko', username: 'baru.tes', nama: 'Tes', role: r }, tokBos)));
 });
 cek('setiap aksi ditolak untuk role yang tidak terdaftar dan tanpa login', () => {
   const rute = ctx.rute_();

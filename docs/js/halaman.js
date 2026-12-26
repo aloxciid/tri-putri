@@ -51,6 +51,20 @@
     });
   } };
 
+  // ---------- Pemberitahuan ----------
+  P.notif = { nama: 'Pemberitahuan', sembunyi: true, urut: 89, role: ['superadmin', 'admin', 'stafftoko', 'staffgym', 'staffhomestay'], isi: function () {
+    return (A.cekNotif ? A.cekNotif() : Promise.resolve()).then(function () {
+      var dilihat = A.notifDilihat(), daftar = A.notifTerakhir || [];
+      A.tandaiNotif();
+      return h('div.sempit', h('p.redup', 'Pemberitahuan 14 hari terakhir untuk lokasi Anda.'),
+        A.daftarCari({ data: daftar, per: 15, kosong: 'Belum ada pemberitahuan.', cari: function (x) { return x.judul + ' ' + x.isi; }, placeholder: 'Cari nama tamu atau kamar', baris: function (x) {
+          var bisa = x.grup && A.detailTamu;
+          return h('li' + (bisa ? '.klik' : '') + (x.waktu > dilihat ? '.notif-baru' : ''), bisa ? { tabindex: 0, role: 'button', onclick: function () { A.detailTamu(x.grup); } } : {},
+            h('div', h('b', x.judul), h('span', x.isi), h('span.redup', A.waktu(x.waktu) + ' · dari ' + x.olehNama)));
+        } }));
+    });
+  } };
+
   // ---------- Kelola akun ----------
   function tampilkanKode(r) {
     A.dialog('Kode aktivasi', h('div', h('p', 'Kirim ke pemilik akun secara pribadi. Kode ini hanya tampil sekali dan berlaku ' + r.jam + ' jam.'),
@@ -61,14 +75,19 @@
     var nama = h('input', { required: true, maxlength: 40, value: u ? u.nama : '' });
     var user = h('input', { required: true, maxlength: 24, autocapitalize: 'none', spellcheck: 'false' });
     var role = A.pilihan({ required: true }, ROLE, u ? u.role : 'stafftoko');
+    // Staff Homestay memegang satu homestay saja
+    var lokasi = A.pilihan({}, [['', 'Pilih lokasi'], ['toko', 'Homestay lokasi toko'], ['gym', 'Homestay lokasi gym']], u ? u.lokasi || '' : '');
+    var kolomLokasi = A.kolom('Lokasi homestay', lokasi, 'Staff ini hanya melihat kamar dan tamu di lokasi ini.');
+    var aturLokasi = function () { kolomLokasi.hidden = role.value !== 'staffhomestay'; lokasi.required = !kolomLokasi.hidden; };
+    role.addEventListener('change', aturLokasi); aturLokasi();
     var aktif = h('input', { type: 'checkbox' });
     aktif.checked = !u || u.aktif;
     var d = A.dialog(u ? 'Ubah ' + u.username : 'Tambah akun', A.form([
       A.kolom('Nama', nama), !u && A.kolom('Username', user, 'Huruf kecil, angka, titik, atau garis bawah. Tidak bisa diubah lagi.'),
-      A.kolom('Role', role), u && h('label.centang', aktif, 'Akun aktif'),
+      A.kolom('Role', role), kolomLokasi, u && h('label.centang', aktif, 'Akun aktif'),
       u && h('p.redup', 'Kalau disimpan, orang ini harus masuk lagi di semua perangkatnya.')
     ], 'Simpan', function () {
-      return A.api(u ? 'ubahAkun' : 'buatAkun', { id: u && u.id, nama: nama.value, username: user.value, role: role.value, aktif: aktif.checked })
+      return A.api(u ? 'ubahAkun' : 'buatAkun', { id: u && u.id, nama: nama.value, username: user.value, role: role.value, aktif: aktif.checked, lokasi: lokasi.value })
         .then(function (r) { d.close(); segarkan(); if (r.kode) tampilkanKode(r); else A.pesan('Tersimpan.'); });
     }));
   }
@@ -87,7 +106,9 @@
         A.daftarCari({ data: r.akun, per: 15, placeholder: 'Cari nama, username, atau role', cari: function (u) { return u.nama + ' ' + u.username + ' ' + u.roleNama; }, baris: function (u) {
           var status = !u.aktif ? ['Nonaktif', 'mati'] : u.terkunci ? ['Terkunci sementara', 'awas'] : u.status === 'menunggu' ? ['Menunggu aktivasi', 'awas'] :
             u.status === 'kedaluwarsa' ? ['Kode kedaluwarsa', 'awas'] : ['Aktif', 'baik'];
-          return h('li', h('div', h('b', u.nama), h('span.redup', u.username + ' · ' + u.roleNama),
+          var tanpaLokasi = u.role === 'staffhomestay' && !u.lokasi;
+          if (tanpaLokasi) status = ['Lokasi belum diatur', 'awas'];
+          return h('li', h('div', h('b', u.nama), h('span.redup', u.username + ' · ' + u.roleNama + (u.lokasi ? ' · lokasi ' + u.lokasi : '')),
             h('span.redup', 'Terakhir masuk: ' + A.waktu(u.loginAkhir))),
           h('span.tanda.' + status[1], status[0]),
           u.id !== A.user.id && h('div.aksi', h('button', { type: 'button', onclick: function () { formAkun(u); } }, 'Ubah'),

@@ -33,6 +33,11 @@ function lepasTutup_(id) {
 function lokasiStaff_(sesi, d) {
   if (sesi.r === 'stafftoko') return 'toko';
   if (sesi.r === 'staffgym') return 'gym';
+  if (sesi.r === 'staffhomestay') {
+    var l = lokasiSesi_(sesi);
+    if (!l.length) throw tolak_('Lokasi homestay akun Anda belum diatur. Minta superadmin mengaturnya di Kelola Akun.');
+    return l[0];
+  }
   return cekPilihan_(d.lokasi, ['toko', 'gym'], 'Lokasi');
 }
 
@@ -63,7 +68,7 @@ function aksiKasHapus_(d, sesi) {
   var k = cariId_('Kas', d.id);
   if (!k) throw tolak_('Catatan tidak ditemukan.');
   if (k.tutup !== '') throw tolak_('Pengeluaran ini sudah ikut tutup kasir. Admin bisa membuka ulang tutup kasir terakhir.');
-  if ((sesi.r === 'stafftoko' && k.lokasi !== 'toko') || (sesi.r === 'staffgym' && k.lokasi !== 'gym')) throw tolak_('Catatan ini di lokasi lain.', 'AKSES');
+  if (!adminRole_(sesi) && lokasiSesi_(sesi).indexOf(k.lokasi) === -1) throw tolak_('Catatan ini di lokasi lain.', 'AKSES');
   if (!adminRole_(sesi) && (k.oleh !== sesi.u || k.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, k.oleh === sesi.u && k.tanggal === hariIni_());
   if (k.item) { var ps = {}; ps[k.item] = -Number(k.qty); ubahStokGym_(ps); }

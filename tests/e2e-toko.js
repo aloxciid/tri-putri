@@ -14,7 +14,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const sa = ok(api('masuk', { username: b.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa));
   ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
   for (const [u, nama, role, sandi] of [['ani.toko', 'Ani', 'stafftoko', 'Kerang8Pantai'], ['budi.admin', 'Budi', 'admin', 'Pohon9Kelapa']]) {
-    const r = ok(api('buatAkun', { username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
+    const r = ok(api('buatAkun', { lokasi: 'toko', username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
   }
   const adm = ok(api('masuk', { username: 'budi.admin', kunci: kunci('Pohon9Kelapa', 'budi.admin') })).token;
   const ga = ok(api('gymAtur', {}, adm));
@@ -131,7 +131,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.evaluate(() => { delete A.halaman.uji; A.buka('toko'); }); await siap(hp);
   await foto(hp, 't20-kepala-hp');
   // Di HP, menu dibuka dari pintasan bawah; kepala layar hanya logo dan judul
-  assert.strictEqual(await hp.locator('header button').count(), 0);
+  assert.strictEqual(await hp.locator('header button').count(), 1); assert.ok(await hp.locator('header button.lonceng').isVisible()); // hanya lonceng pemberitahuan
   const kotak = await hp.locator('nav.bawah button[aria-label="Buka semua menu"]').boundingBox(), logo = await hp.locator('header img').boundingBox();
   assert.ok(kotak.x > 250 && kotak.y > 750 && logo.x < 30, 'tombol menu di kanan bawah, logo di kiri atas');
   await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, 't9-menu-staff');

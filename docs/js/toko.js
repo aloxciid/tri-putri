@@ -205,8 +205,8 @@
       if (s) { unit.querySelector('input[value=gym]').checked = true; }
     });
     var ket = h('input', { maxlength: 100, placeholder: 'Misalnya: sabun dan tisu kamar' }), jumlah = A.uang({ required: true }), foto = A.isianFoto('Foto nota (boleh kosong)', 'nota');
-    var lok = A.user.role === 'stafftoko' ? 'toko' : A.user.role === 'staffgym' ? 'gym' : null;
-    kolomUnit.hidden = (lok || opsi.lokasi || 'toko') !== 'gym';
+    var lok = A.user.role === 'stafftoko' ? 'toko' : A.user.role === 'staffgym' ? 'gym' : A.user.role === 'staffhomestay' ? (A.user.lokasi || [])[0] : null;
+    kolomUnit.hidden = (lok || opsi.lokasi || 'toko') !== 'gym' || A.user.role === 'staffhomestay';
     var dlg = A.dialog('Pengeluaran kas', A.form([
       h('p.redup', 'Uang diambil dari laci lokasi ini dan mengurangi hitungan tutup kasir. Barang yang diambil dari toko tidak dicatat di sini, tapi di Catatan Toko (Breakfast, Minuman untuk gym, atau Barang pakai gym).'),
       !lok && admin && A.kolom('Lokasi laci', lokasi), kolomUnit, A.kolom('Jenis', kategori), kolomStok, A.kolom('Keterangan', ket), A.kolom('Jumlah uang', jumlah), foto

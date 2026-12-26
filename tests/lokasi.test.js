@@ -12,10 +12,10 @@ ctx.setup();
 const bos = m.aktivasiLog(), KB = kunci('rahasiaBesar77', bos.user);
 ok(api('aktivasi', { username: bos.user, kode: bos.kode, kunci: KB }));
 const sa = ok(api('masuk', { username: bos.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa));
-ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
+const RAHASIA = ok(api('mulai2fa', {}, sa)).rahasia; ok(api('aktifkan2fa', { kode: totp(RAHASIA) }, sa));
 const T = {};
 ['admin', 'stafftoko', 'staffgym'].forEach((role) => {
-  const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u), r = ok(api('buatAkun', { username: u, nama: 'Uji ' + role, role }, sa));
+  const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u), r = ok(api('buatAkun', { lokasi: 'toko', username: u, nama: 'Uji ' + role, role }, sa));
   ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); T[role] = ok(api('masuk', { username: u, kunci: k })).token;
 });
 const toko = () => T.stafftoko, gym = () => T.staffgym, adm = () => T.admin;
@@ -110,6 +110,51 @@ cek('laporan: barang toko untuk gym dan pengeluaran kas mengurangi laba unitnya'
   assert.strictEqual(r.gymBersih, r.gym - 30000 - 20000); assert.strictEqual(r.homestayBersih, r.homestay - 35000);
   assert.strictEqual(r.homestayToko, 700000); assert.strictEqual(r.homestayGym, 250000);
   assert.strictEqual(r.laba, r.labaToko + r.gymBersih + r.homestayBersih);
+  assert.strictEqual(ctx.periksaLog_(), '');
+});
+cek('staff homestay memegang satu lokasi; yang belum diatur tidak melihat tamu', () => {
+  const sa = ok(api('masuk', { username: bos.user, kunci: KB, kode: totp(RAHASIA) })).token; ok(api('konfirmasi', { kunci: KB }, sa));
+  tolak(api('buatAkun', { username: 'hs.baru', nama: 'HS', role: 'staffhomestay' }, sa), '', /Lokasi homestay/);
+  const buat = (u, lokasi) => { const k = kunci('sandiUjiHs99', u), r = ok(api('buatAkun', { username: u, nama: 'HS ' + lokasi, role: 'staffhomestay', lokasi }, sa));
+    ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); return ok(api('masuk', { username: u, kunci: k })).token; };
+  const hsGym = buat('hs.gym', 'gym');
+  assert.strictEqual(JSON.stringify(ok(api('hsPapan', {}, hsGym)).kamar.map((k) => k.nama)), '["G1"]');
+  assert.strictEqual(JSON.stringify(ok(api('profil', {}, hsGym)).user.lokasi), '["gym"]');
+  tolak(api('hsDetail', { grup: grupAnna }, hsGym), 'AKSES');
+  // Akun lama tanpa lokasi: tidak melihat apa pun
+  const u = ctx.bacaTabel_('Users').find((x) => x.username === 'hs.gym'); u.lokasi = ''; ctx.ubahBaris_('Users', u);
+  assert.strictEqual(ok(api('hsPapan', {}, hsGym)).kamar.length, 0);
+  tolak(api('kasSimpan', { kategori: 'Kebersihan', jumlah: 1000 }, hsGym), '', /belum diatur/);
+});
+let grupSimon;
+cek('reservasi: staff hanya langsung; admin memasukkan booking aplikasi yang sudah lunas, staff lokasi diberi tahu', () => {
+  ['staffgym', 'stafftoko', 'admin'].forEach((role) => { const u = 'uji.' + role; T[role] = ok(api('masuk', { username: u, kunci: kunci('sandiUji' + role + '9', u) })).token; });
+  ok(api('hsSimpanAtur', { kamar: ok(api('hsAtur', {}, adm())).kamar.concat([{ nama: '103', harga: 250000, lokasi: 'toko' }, { nama: 'G2', harga: 250000, lokasi: 'gym' }]) }, adm()));
+  ok(api('hsPapan', {}, adm())).kamar.forEach((k) => { K[k.nama] = k.id; });
+  tolak(api('hsSimpan', { kamar: K.G2, tamu: 'X', checkin: '2027-06-12', checkout: '2027-06-13', sumber: 'Traveloka' }, gym()), 'AKSES', /reservasi langsung/);
+  tolak(api('hsSimpan', { kamar: K.G2, tamu: 'Simon', checkin: '2027-06-11', checkout: '2027-06-14', sumber: 'Traveloka', bayar: { jumlah: 800000, metode: 'ota' } }, adm()), '', /lebih besar/);
+  grupSimon = ok(api('hsSimpan', { kamar: K.G2, tamu: 'Simon', checkin: '2027-06-11', checkout: '2027-06-14', sumber: 'Traveloka', bayar: { jumlah: 750000, metode: 'ota' } }, adm())).grup;
+  const b = tabel('Hs_Bayar').find((x) => x.grup === grupSimon); assert.strictEqual(b.metode, 'ota'); assert.strictEqual(b.tutup, '-'); assert.strictEqual(b.lokasi, 'gym');
+  assert.strictEqual(ok(api('hsDetail', { grup: grupSimon }, gym())).sisa, 0);
+  const ng = ok(api('notif', {}, gym())).notif; assert.strictEqual(ng.length, 1); assert.match(ng[0].isi, /Sudah lunas lewat Traveloka/);
+  assert.strictEqual(ok(api('notif', {}, toko())).notif.length, 0); assert.strictEqual(ok(api('notif', {}, adm())).notif.length, 0); // pembuatnya sendiri tidak diberi tahu
+  // Staff: reservasi langsung dengan DP tunai; sisanya ditagih, DP masuk laci
+  const g2 = ok(api('hsSimpan', { kamar: K['103'], tamu: 'Rina', checkin: '2027-06-11', checkout: '2027-06-13', bayar: { jumlah: 200000, metode: 'tunai' } }, toko())).grup;
+  assert.strictEqual(ok(api('hsDetail', { grup: g2 }, toko())).sisa, 300000);
+  assert.strictEqual(tabel('Hs_Bayar').find((x) => x.grup === g2).tutup, '');
+  assert.strictEqual(ok(api('hsRiwayat', { bulan: '2027-06' }, adm())).rekap.uangOta, 750000);
+});
+cek('pindah kamar lintas homestay: staff gym memindahkan tamu ke homestay toko, staff toko diberi tahu', () => {
+  ok(api('hsCheckin', { id: tabel('Hs_Reservasi').find((x) => x.grup === grupSimon).id }, gym()));
+  const id = tabel('Hs_Reservasi').find((x) => x.grup === grupSimon).id;
+  const c = ok(api('hsPindah', { id, cek: true }, gym()));
+  assert.ok(c.kosong.some((k) => k.lokasi === 'toko')); assert.strictEqual(c.kosong[0].lokasi, 'gym'); // lokasi sendiri dulu
+  const r = ok(api('hsPindah', { id, kamar: K['102'], alasan: 'AC rusak, kamar gym penuh' }, gym()));
+  assert.ok(r.lintas); assert.strictEqual(r.masihBoleh, false);
+  tolak(api('hsDetail', { grup: grupSimon }, gym()), 'AKSES');
+  assert.strictEqual(ok(api('hsDetail', { grup: grupSimon }, toko())).reservasi.length, 1);
+  const nt = ok(api('notif', {}, toko())).notif; assert.strictEqual(nt.length, 1); assert.match(nt[0].judul, /lokasi toko/); assert.match(nt[0].isi, /Simon pindah dari kamar G2/);
+  assert.match(ok(api('notif', {}, adm())).notif[0].isi, /Simon pindah/);
   assert.strictEqual(ctx.periksaLog_(), '');
 });
 console.log('\n' + n + ' pengujian lokasi lulus');

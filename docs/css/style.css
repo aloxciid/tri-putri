@@ -146,6 +146,15 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
   color: var(--redup); font-size: 30px; line-height: 1; text-decoration: none; }
 .dialog-kepala .tutup-x:hover { background: #f0ece2; color: var(--tinta); }
 .catatan-tutup { margin: 4px 0 8px; text-align: center; }
+/* Lonceng pemberitahuan di kepala layar */
+header .lonceng { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-height: 44px; margin-left: auto; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: inherit; }
+header .lonceng .ikon { width: 24px; height: 24px; }
+.lencana { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #d93a2b; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.notif-baru { background: #fff8e3; }
+.bayar-pesan { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--garis); border-radius: 12px; background: #fffdf6; }
+.bayar-pesan h3 { margin: 0; }
+.pilih-kamar .lokasi-lain { border-style: dashed; }
 #pesan { position: fixed; inset: 72px 12px auto; z-index: 9; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 .roti { max-width: 520px; padding: 12px 16px; border-radius: 10px; background: var(--hijau); color: #fff; font-weight: 600; }
 .roti.salah { background: var(--merah); }
@@ -519,3 +528,4 @@ nav .grup-kepala:hover { background: #1d1a12; color: var(--emas); }
 .sempit > *, .gym > *, .toko > * { min-width: 0; }
 .kolom-stok { display: grid; gap: 12px; }
 @media (min-width: 860px) { .galon-baris.barang-gym { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 859px) { header .lonceng { color: var(--emas); } }

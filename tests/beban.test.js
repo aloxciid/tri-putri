@@ -11,8 +11,8 @@ const bos = m.aktivasiLog(), KB = kunci('rahasiaBesar77', bos.user);
 ok(api('aktivasi', { username: bos.user, kode: bos.kode, kunci: KB }));
 const sa = ok(api('masuk', { username: bos.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa));
 ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
-const r = ok(api('buatAkun', { username: 'uji.toko', nama: 'Ani', role: 'stafftoko' }, sa)); ok(api('aktivasi', { username: 'uji.toko', kode: r.kode, kunci: kunci('sandiUjiToko9', 'uji.toko') }));
-const g = ok(api('buatAkun', { username: 'uji.gym', nama: 'Dewi', role: 'staffgym' }, sa)); ok(api('aktivasi', { username: 'uji.gym', kode: g.kode, kunci: kunci('sandiUjiGym9', 'uji.gym') }));
+const r = ok(api('buatAkun', { lokasi: 'toko', username: 'uji.toko', nama: 'Ani', role: 'stafftoko' }, sa)); ok(api('aktivasi', { username: 'uji.toko', kode: r.kode, kunci: kunci('sandiUjiToko9', 'uji.toko') }));
+const g = ok(api('buatAkun', { lokasi: 'toko', username: 'uji.gym', nama: 'Dewi', role: 'staffgym' }, sa)); ok(api('aktivasi', { username: 'uji.gym', kode: g.kode, kunci: kunci('sandiUjiGym9', 'uji.gym') }));
 const staf = ok(api('masuk', { username: 'uji.toko', kunci: kunci('sandiUjiToko9', 'uji.toko') })).token;
 const gym = ok(api('masuk', { username: 'uji.gym', kunci: kunci('sandiUjiGym9', 'uji.gym') })).token;
 

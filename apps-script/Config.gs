@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.2.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.3.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -38,9 +38,11 @@ var ROLE = {
 // Urutan kolom setiap sheet. Semua sel disimpan sebagai teks.
 var SKEMA = {
   Users: ['id', 'username', 'nama', 'role', 'aktif', 'salt', 'hash', 'aktivasiHash', 'aktivasiSampai',
-          'totp', 'totpAktif', 'totpLangkah', 'dibuat', 'loginAkhir'],
+          'totp', 'totpAktif', 'totpLangkah', 'dibuat', 'loginAkhir', 'lokasi'], // lokasi: homestay yang dipegang Staff Homestay (toko/gym)
   Pengaturan: ['kunci', 'nilai'],
   Log: ['id', 'waktu', 'userId', 'username', 'aksi', 'rincian', 'sebelum', 'hash'],
+  // Pemberitahuan di aplikasi untuk staff satu lokasi (dan admin), misalnya tamu pindah ke homestay lokasi lain
+  Notif: ['id', 'waktu', 'lokasi', 'judul', 'isi', 'grup', 'oleh', 'olehNama'],
   Foto: ['id', 'unit', 'jenis', 'fileId', 'tipe', 'ukuran', 'oleh', 'dibuat'],
 
   // Toko. jenis: transfer, tarik, supplier, bon, bayarbon, rumah, breakfast, galon, nontunai, ambilbos, agen, masuk, keluar
@@ -85,6 +87,7 @@ var SKEMA = {
 // Tabel yang dipindah ke arsip tiap bulan -> kolom tanggalnya.
 var TABEL_BULANAN = {
   Log: { kolom: 'waktu' },
+  Notif: { kolom: 'waktu' },
   // Transaksi toko yang belum ditutup kasir tidak ikut diarsip
   Toko_Transaksi: { kolom: 'tanggal', syarat: function (r) { return r.tutupId !== ''; } },
   Toko_Tutup: { kolom: 'tanggal' },

@@ -18,7 +18,7 @@ const rahasia = ok(api('mulai2fa', {}, sa)).rahasia; ok(api('aktifkan2fa', { kod
 const A = {};
 const buatAkun = () => ['admin', 'staffhomestay', 'staffhomestay2', 'staffgym'].forEach((nama) => {
   const role = nama.replace(/2$/, ''), username = 'uji.' + nama, k = kunci('sandiUji' + nama + '9', username);
-  if (!A[nama]) { const r = ok(api('buatAkun', { username, nama: 'Uji ' + nama, role }, sa)); ok(api('aktivasi', { username, kode: r.kode, kunci: k })); }
+  if (!A[nama]) { const r = ok(api('buatAkun', { lokasi: 'toko', username, nama: 'Uji ' + nama, role }, sa)); ok(api('aktivasi', { username, kode: r.kode, kunci: k })); }
   A[nama] = { k, t: ok(api('masuk', { username, kunci: k })).token };
 });
 buatAkun();
@@ -50,7 +50,8 @@ cek('pesan kamar: tanggal bentrok ditolak dan kamar kosong ditawarkan', () => {
 });
 cek('harga: ikut harga kamar; harga khusus boleh untuk semua, alasan wajib dan tercatat', () => {
   tolak(api('hsSimpan', { kamar: K['103'], tamu: 'C', checkin: '2027-08-10', checkout: '2027-08-11', harga: 100000 }, hs()), '', /Alasan harga khusus/);
-  R.ota = ok(api('hsSimpan', { kamar: K['103'], tamu: 'Chen', sumber: 'Booking.com', checkin: '2027-08-10', checkout: '2027-08-12', harga: 350000, alasanHarga: 'harga Booking.com' }, hs()));
+  tolak(api('hsSimpan', { kamar: K['103'], tamu: 'Chen', sumber: 'Booking.com', checkin: '2027-08-10', checkout: '2027-08-12', harga: 350000, alasanHarga: 'x' }, hs()), 'AKSES');
+  R.ota = ok(api('hsSimpan', { kamar: K['103'], tamu: 'Chen', sumber: 'Booking.com', checkin: '2027-08-10', checkout: '2027-08-12', harga: 350000, alasanHarga: 'harga Booking.com' }, adm()));
   const x = tabel('Hs_Reservasi').find((r) => r.id === R.ota.id); assert.strictEqual(x.harga, '350000'); assert.strictEqual(x.alasanHarga, 'harga Booking.com');
   assert.ok(tabel('Log').some((l) => /harga khusus, patokan Rp400\.000: harga Booking\.com/.test(l.rincian)));
   ok(api('hsSimpan', { id: R.ota.id, kamar: K['103'], tamu: 'Chen Wei', sumber: 'Booking.com', checkin: '2027-08-10', checkout: '2027-08-12', harga: 350000 }, hs())); // ubah nama: alasan lama tetap

@@ -13,7 +13,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const sa = ok(api('masuk', { username: b.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa));
   ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
   for (const [u, nama, role, sandi] of [['sari.hs', 'Sari', 'staffhomestay', 'Kerang8Pantai'], ['budi.admin', 'Budi', 'admin', 'Pohon9Kelapa']]) {
-    const r = ok(api('buatAkun', { username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
+    const r = ok(api('buatAkun', { lokasi: 'toko', username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
   }
 
   const br = await chromium.launch(), galat = [];
@@ -70,7 +70,13 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await d.getByLabel('Nama tamu').fill('Anna Schmidt'); await d.getByLabel('Nomor HP / WA').fill('+49 151 2345'); await d.getByLabel('Asal / negara (boleh kosong)').fill('Jerman');
   await d.getByText('Tamu sudah datang (langsung check-in)').click();
   assert.match(await d.locator('.kotak-hasil').innerText(), /3 malam × Rp250\.000/); await foto(hp, 'h3-reservasi');
-  await d.locator('button:text-is("Simpan")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
+  // Staff: sumber terkunci Langsung; ada bagian pembayaran
+  assert.ok(await d.getByText('Sumber: Langsung.').isVisible()); assert.ok(await d.locator('.bayar-pesan').isVisible());
+  await d.locator('.bayar-pesan .segmen label:has-text("Bayar sebagian")').click(); assert.ok(await d.getByLabel('Jumlah yang sudah dibayar').isVisible());
+  await d.getByLabel('Jumlah yang sudah dibayar').fill('100000'); assert.match(await d.locator('.kotak-hasil').innerText(), /Sisa yang harus ditagih\s*Rp650\.000/);
+  await d.locator('.bayar-pesan').scrollIntoViewIfNeeded(); await foto(hp, 'h17-bayar-pesan');
+  await d.locator('.bayar-pesan .segmen label:has-text("Belum bayar")').click();
+  await d.locator('button:text-is("Simpan reservasi")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
   // Reservasi 2: Budi di 101 mulai hari ke-3 (setelah Anna)
   ok(api('hsSimpan', { kamar: (await hp.evaluate(() => A.api('hsPapan').then((x) => x.kamar[0].id))), tamu: 'Budi Santoso', checkin: geser(hari, 3), checkout: geser(hari, 5) }, ok(api('masuk', { username: 'sari.hs', kunci: kunci('Kerang8Pantai', 'sari.hs') })).token));
   // Reservasi bentrok lewat layar: tawarkan kamar kosong
@@ -79,8 +85,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.ok(await d.getByLabel('Alasan harga khusus').isHidden());
   await d.getByLabel('Harga per malam').fill('200000'); assert.ok(await d.getByLabel('Alasan harga khusus').isVisible());
   await d.getByLabel('Alasan harga khusus').fill('Tamu langganan'); await d.getByLabel('Alasan harga khusus').scrollIntoViewIfNeeded(); await foto(hp, 'h15-harga-khusus');
-  await d.locator('button:text-is("Simpan")').click(); await d.locator('.saran').waitFor();
-  await d.locator('.pilih-kamar button:has-text("102")').click(); await d.locator('button:text-is("Simpan")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
+  await d.locator('button:text-is("Simpan reservasi")').click(); await d.locator('.saran').waitFor();
+  await d.locator('.pilih-kamar button:has-text("102")').click(); await d.locator('button:text-is("Simpan reservasi")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
   await hp.reload(); await siap(hp); await foto(hp, 'h4-papan');
 
   // Buka kamar 101 -> tamu -> extend (bentrok dengan Budi) -> pindah kamar
@@ -126,6 +132,22 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await nav(pc, 'Riwayat Homestay'); await pc.waitForSelector('.angka-grid'); await foto(pc, 'h12-riwayat');
   assert.match(await pc.locator('.angka-kartu:has-text("Uang diterima")').innerText(), /Rp1\.000\.000/);
   await nav(pc, 'Papan Kamar'); await foto(pc, 'h13-papan-pc');
+
+  // ---------- Admin memasukkan booking Traveloka yang sudah lunas: staff mendapat pemberitahuan ----------
+  await pc.click('button:text-is("Reservasi baru")'); const rd = pc.locator('dialog');
+  await rd.locator('label.kolom:has(> span:text-is("Kamar")) select').selectOption({ index: 6 });
+  const ci = rd.getByLabel('Check-in', { exact: true }); await ci.fill(geser(hari, 10)); await ci.dispatchEvent('change');
+  await rd.getByLabel('Nama tamu').fill('Simon Rossi'); await rd.getByLabel('Sumber pemesanan').selectOption('Traveloka');
+  await rd.locator('.bayar-pesan .segmen label:has-text("Sudah lunas")').click();
+  assert.ok(await rd.locator('.bayar-pesan .segmen label:has-text("Lewat aplikasi") input').isChecked());
+  assert.match(await rd.locator('.kotak-hasil').innerText(), /Sisa yang harus ditagih\s*Lunas/); await rd.locator('.bayar-pesan').scrollIntoViewIfNeeded(); await foto(pc, 'h18-booking-ota');
+  await rd.locator('button:text-is("Simpan reservasi")').click(); await rd.waitFor({ state: 'detached' }); await siap(pc);
+  await hp.reload(); await siap(hp); await hp.waitForSelector('#lencana:not([hidden])'); assert.strictEqual(await hp.locator('#lencana').innerText(), '1');
+  await hp.click('header button.lonceng'); await hp.waitForSelector('h1:text-is("Pemberitahuan")'); await siap(hp);
+  assert.match(await hp.locator('main li').first().innerText(), /Simon Rossi.*Sudah lunas lewat Traveloka/s); assert.ok(await hp.locator('#lencana').isHidden());
+  await foto(hp, 'h19-pemberitahuan');
+  await hp.locator('main li.klik').first().click(); await hp.locator('dialog .hasil-kas').waitFor(); assert.strictEqual(await hp.locator('dialog .hasil-kas').innerText(), 'LUNAS');
+  await hp.locator('dialog .dialog-kepala button').first().click();
 
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e homestay lulus');
