@@ -163,20 +163,24 @@
         + d.penjualan.filter(function (n) { return n.metode === 'tf'; }).reduce(function (a, n) { return a + n.total; }, 0);
       var tamu = d.kunjungan.filter(function (k) { return !k.memberId; }).length;
       return h('div.gym',
-        h('section.ringkas-kas', h('p', 'Pendapatan hari ini'), h('p.besar', A.rp(tunai + tf)),
-          h('p.redup', 'Tunai ' + A.rp(tunai) + ' · Transfer/QRIS ' + A.rp(tf)),
-          h('p.redup', tamu + ' tamu harian · ' + (d.kunjungan.length - tamu) + ' paket member' + (d.belum.length ? ' · ' + d.belum.length + ' belum bayar' : ''))),
-        h('h2.subjudul', p1 ? p1.nama : 'Tamu harian'),
-        p1 ? h('div.tombol-tamu', Object.keys(d.kategori).map(function (k) {
-          return h('button', { type: 'button', onclick: function () { formTamu(d, k); } }, h('span', d.kategori[k]), h('b', A.rp(p1.harga[k])));
-        })) : h('p.galat', 'Paket 1 hari belum diatur.'),
-        h('button.utama.lebar', { type: 'button', onclick: function () { formMember(d); } }, 'Daftar / perpanjang member'),
-        d.belum.length > 0 && h('section', h('h2.subjudul', 'Belum bayar (' + d.belum.length + ')'), A.daftarCari({ data: d.belum, kelas: 'ul.daftar.catatan-daftar', per: 5,
+        h('section.ringkas-kas',
+          h('div.ringkas-kas-isi', h('p', 'Pendapatan hari ini'), h('p.besar', A.rp(tunai + tf)),
+            h('div.kas-pecah', h('span', 'Tunai ', h('b', A.rp(tunai))), h('span', 'Transfer/QRIS ', h('b', A.rp(tf)))),
+            h('p.redup', tamu + ' tamu harian · ' + (d.kunjungan.length - tamu) + ' paket member' + (d.belum.length ? ' · ' + d.belum.length + ' belum bayar' : ''))),
+          d.admin && h('button.tutup-di-kas', { type: 'button', onclick: function () { A.buka('gymTutup'); } }, A.ikon('kunci'), 'Tutup kasir gym')),
+        h('div.gym-masuk',
+          h('section.kartu-kasir', h('h2', A.ikon('kasir'), 'Tamu harian', p1 && h('small', p1.nama)),
+            p1 ? h('div.tombol-tamu', Object.keys(d.kategori).map(function (k) {
+              return h('button', { type: 'button', onclick: function () { formTamu(d, k); } }, h('span', d.kategori[k]), h('b', A.rp(p1.harga[k])));
+            })) : h('p.galat', 'Paket 1 hari belum diatur.')),
+          h('section.kartu-kasir', h('h2', A.ikon('orang'), 'Member'),
+            h('button.utama.lebar', { type: 'button', onclick: function () { formMember(d); } }, 'Daftar / perpanjang member'),
+            h('button.polos', { type: 'button', onclick: function () { A.buka('gymMember'); } }, 'Lihat daftar member ›'))),
+        d.belum.length > 0 && h('section.belum-bayar', h('h2.subjudul', 'Belum bayar (' + d.belum.length + ')'), A.daftarCari({ data: d.belum, kelas: 'ul.daftar.catatan-daftar', per: 5,
           cari: teksKunjungan, placeholder: 'Cari nama', baris: function (t) { return barisKunjungan(t, d, { tanggal: true }); } })),
-        h('div.tombol-dua', h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: 'gym', unit: 'gym', barangGym: d.barang.filter(function (b) { return b.pakaiStok !== false; }) }); } }, 'Pengeluaran kas'),
-          d.admin && h('button', { type: 'button', onclick: function () { A.buka('gymTutup'); } }, 'Tutup kasir gym')),
         d.kas.length > 0 && h('section', h('h2.subjudul', 'Pengeluaran kas (belum tutup kasir)'), A.daftarKas(d.kas)),
-        h('h2.subjudul', 'Catatan hari ini (' + d.kunjungan.length + ')'),
+        h('div.judul-dengan-aksi', h('h2.subjudul', 'Catatan hari ini (' + d.kunjungan.length + ')'),
+          h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: 'gym', unit: 'gym', barangGym: d.barang.filter(function (b) { return b.pakaiStok !== false; }) }); } }, 'Pengeluaran kas')),
         A.daftarCari({ data: d.kunjungan, kelas: 'ul.daftar.catatan-daftar', per: 15, cari: teksKunjungan, placeholder: 'Cari nama, paket, nominal',
           kosong: 'Belum ada tamu hari ini.', baris: function (t) { return barisKunjungan(t, d); } }));
     });

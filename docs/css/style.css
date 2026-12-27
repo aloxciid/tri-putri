@@ -861,3 +861,38 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
   .toko .ringkas-kas { padding: 16px; }
   .tutup-di-kas { width: 100%; justify-content: center; }
 }
+
+/* ---------- Kasir gym ---------- */
+.gym .ringkas-kas { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.kas-pecah { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 2px 0 4px; color: #b0a894; font-size: 14px; }
+.kas-pecah b { color: #f1ead8; font-weight: 700; }
+.gym-masuk { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; margin-bottom: 18px; align-items: stretch; }
+.kartu-kasir { display: grid; gap: 10px; align-content: start; padding: 14px 16px 16px; border: 1px solid var(--garis); border-top: 4px solid var(--gym); border-radius: 14px; background: var(--kertas); }
+.kartu-kasir h2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; color: var(--gym); font-size: 17px; }
+.kartu-kasir h2 .ikon { width: 20px; height: 20px; }
+.kartu-kasir h2 small { color: var(--redup); font-size: 13px; font-weight: 600; }
+.kartu-kasir .tombol-tamu { margin: 0; }
+.kartu-kasir .polos { justify-self: start; min-height: 36px; padding: 4px 0; text-decoration: none; font-weight: 600; }
+.belum-bayar { margin-bottom: 10px; padding: 4px 14px 8px; border: 1px solid #ecd9a6; border-radius: 12px; background: #fdf8ea; }
+.belum-bayar .daftar li { border-top-color: #ecd9a6; }
+.judul-dengan-aksi { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin: 18px 0 6px; }
+.judul-dengan-aksi .subjudul { margin: 0; }
+.judul-dengan-aksi button { min-height: 40px; padding: 6px 14px; font-size: 14.5px; }
+@media (max-width: 760px) {
+  .gym-masuk { grid-template-columns: 1fr; }
+  .gym .ringkas-kas { padding: 16px; }
+  .gym .tutup-di-kas { width: 100%; justify-content: center; }
+}
+/* Baris catatan di HP: info di kiri, nominal di kanan, tombol di bawah selebar baris */
+@media (max-width: 700px) {
+  .catatan-daftar li.catatan { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; }
+  .catatan-daftar li.catatan > div:first-child { grid-column: 1; grid-row: 1 / span 2; }
+  .catatan-daftar li.catatan > .kanan { display: contents; }
+  .catatan-daftar li.catatan > .kanan > :first-child { grid-column: 2; grid-row: 1; justify-self: end; }
+  .catatan-daftar li.catatan > .kanan > .redup { grid-column: 2; grid-row: 2; justify-self: end; text-align: right; }
+  .catatan-daftar li.catatan > .kanan > .aksi { grid-column: 1 / -1; grid-row: 3; margin-top: 8px; }
+  .catatan-daftar li.catatan > .kanan > .aksi:empty { display: none; }
+  .catatan-daftar li.catatan .aksi button, .catatan-daftar li.catatan .aksi a { flex: 1 1 0; justify-content: center; }
+}
+.kartu-kasir .lebar { margin: 0; width: 100%; }
+.kartu-kasir .polos, .kartu-kasir .polos:hover { border-color: transparent; background: none; }

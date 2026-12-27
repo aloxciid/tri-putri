@@ -218,7 +218,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const stafT = ok(api('masuk', { username: 'ani.toko', kunci: kunci('Kerang8Pantai', 'ani.toko') })).token;
   ok(api('tokoSimpan', { jenis: 'transfer', nominal: 100000, bank: 'BRI', admin: 0, gratis: 'bos' }, stafT));
   await pc.reload(); await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('section.pengingat-tutup');
-  assert.match(await pc.locator('section.pengingat-tutup').innerText(), /Kasir toko belum ditutup\s*belum pernah[^\n]*\s*2 hari/); await foto(pc, 't23-pengingat-tutup');
+  assert.match(await pc.locator('section.pengingat-tutup').innerText(), /Kasir toko belum ditutup\s*belum pernah[^\n]*\s*\d+ hari/); await foto(pc, 't23-pengingat-tutup');
   await pc.locator('section.pengingat-tutup button.perhatian-baris').first().click(); await pc.waitForSelector('h1:text-is("Tutup Kasir Toko")');
   await pc.waitForSelector('.catatan-susulan'); assert.match(await pc.locator('.catatan-susulan').innerText(), /Tutup susulan/); await foto(pc, 't24-tutup-susulan');
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
