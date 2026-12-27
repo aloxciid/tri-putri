@@ -165,7 +165,7 @@ function buatGas(opsi) {
     getProjectTriggers: () => triggers.slice(),
     deleteTrigger: (t) => { triggers.splice(triggers.indexOf(t), 1); },
     newTrigger: (fn) => {
-      const b = { timeBased: () => b, onMonthDay: () => b, atHour: () => b, onWeekDay: () => b, everyDays: () => b,
+      const b = { timeBased: () => b, onMonthDay: () => b, atHour: () => b, onWeekDay: () => b, everyDays: () => b, everyHours: () => b,
         create: () => { const t = { getHandlerFunction: () => fn }; triggers.push(t); return t; } };
       return b;
     },

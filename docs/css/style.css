@@ -169,6 +169,23 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
   body.mencetak > *:not(#cetak-formulir), body.mencetak dialog, body.mencetak #pesan { display: none !important; }
   body.mencetak #cetak-formulir { display: block; border: 0; }
 }
+.kamar.keluar:not(.telat) { border-left-color: #c77a00; background: #fff5e0; }
+.kw-judul { margin-left: auto; display: grid; justify-items: end; text-align: right; }
+.kw-judul b { font-size: 24px; letter-spacing: .08em; }
+.kw-dari { margin: 0 0 12px; }
+.kw-tabel { width: 100%; margin: 0 0 14px; border-collapse: collapse; font-size: 14px; }
+.kw-tabel th, .kw-tabel td { padding: 6px 4px; border-bottom: 1px solid #000; text-align: left; vertical-align: top; }
+.kw-tabel .angka { text-align: right; white-space: nowrap; }
+.kw-tabel tfoot th { border-bottom: 2px solid #000; }
+.kw-status { margin: 4px 0 10px; padding: 8px; border: 2px solid #000; font-size: 18px; font-weight: 800; text-align: center; }
+.kw-terbilang { margin: 0 0 18px; }
+.kw-terbilang i { text-transform: capitalize; }
+.kw-ttd { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 20px; text-align: center; }
+.kw-ttd > div { display: grid; justify-items: center; gap: 6px; }
+.kw-ttd .garis-ttd { width: 180px; }
+/* Kertas F4 (215 x 330 mm) untuk formulir dan kwitansi */
+@page f4 { size: 215mm 330mm; margin: 14mm; }
+@media print { body.mencetak #cetak-formulir { page: f4; } }
 .catatan-tutup { margin: 4px 0 8px; text-align: center; }
 .kamar.mati { opacity: .55; }
 .motor-baris { grid-template-columns: 1fr 1fr; }
@@ -564,3 +581,14 @@ form > *, .kolom, .dua > * { min-width: 0; }
 .aksi.aksi-res { flex-wrap: wrap; margin: 12px 0; }
 .aksi.aksi-res button { flex: 1 0 auto; min-width: calc(33% - 6px); }
 input[type=date], input[type=month] { min-width: 0; max-width: 100%; }
+/* Formulir dan kwitansi tetap rapi di layar sempit (pratinjau cetak di HP) */
+.formulir-tamu { box-sizing: border-box; width: 100%; overflow-wrap: anywhere; }
+.form-kop { flex-wrap: wrap; }
+.kw-judul { min-width: 0; }
+.kw-tabel { table-layout: fixed; }
+.kw-tabel th.angka, .kw-tabel td.angka { width: 34%; }
+.kw-ttd .garis-ttd { width: 100%; max-width: 180px; }
+@media (max-width: 480px) { .formulir-tamu { padding: 16px; } .form-baris { grid-template-columns: 110px 10px 1fr; } }
+
+.kw-tabel th, .kw-tabel td { white-space: normal; }
+.kw-tabel th.angka, .kw-tabel td.angka { white-space: nowrap; }

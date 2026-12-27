@@ -14,13 +14,21 @@
   var bayarPilihan = function () { return adminKah() ? BAYAR.concat([['ota', 'Lewat aplikasi']]) : BAYAR; };
 
   /** Keadaan kamar pada hari ini. */
+  // Jam sekarang di Lombok (WITA), "HH:MM"
+  var jamWita = function () { return new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', minute: '2-digit', hour12: false }); };
+  var jamTeks = function (j) { return (j || '11:00').replace(':', '.'); };
   function keadaan(k, d) {
     var res = d.reservasi.filter(function (r) { return r.kamar === k.id; }).sort(function (a, b) { return a.checkin < b.checkin ? -1 : 1; });
     var isi = res.filter(function (r) { return r.status === 'menginap'; })[0];
     var datang = res.filter(function (r) { return r.status === 'pesan' && r.checkin <= d.hariIni; })[0];
     var berikut = res.filter(function (r) { return r.status === 'pesan' && r.checkin > d.hariIni; })[0];
-    if (isi) return { kelas: isi.checkout <= d.hariIni ? 'keluar' : 'isi', r: isi, berikut: berikut, res: res,
-      ket: isi.checkout < d.hariIni ? 'Lewat tanggal check-out (' + tgl(isi.checkout) + ')' : isi.checkout === d.hariIni ? 'Check-out hari ini' : 's.d. ' + tgl(isi.checkout) + ' · ' + malam(d.hariIni, isi.checkout) + ' malam lagi' };
+    if (isi) {
+      // Check-out hari ini: pengingat sampai jam check-out, lalu merah kalau tamu belum di-check-out
+      var lewatJam = isi.checkout < d.hariIni || (isi.checkout === d.hariIni && jamWita() >= (d.jamCheckout || '11:00'));
+      return { kelas: isi.checkout <= d.hariIni ? 'keluar' : 'isi', telat: isi.checkout <= d.hariIni && lewatJam, r: isi, berikut: berikut, res: res,
+        ket: isi.checkout < d.hariIni ? 'Lewat tanggal check-out (' + tgl(isi.checkout) + ')' : isi.checkout === d.hariIni ? (lewatJam ? 'Lewat jam check-out (' + jamTeks(d.jamCheckout) + ')' : 'Check-out hari ini, jam ' + jamTeks(d.jamCheckout))
+          : 's.d. ' + tgl(isi.checkout) + ' · ' + malam(d.hariIni, isi.checkout) + ' malam lagi' };
+    }
     if (datang) return { kelas: 'datang', r: datang, berikut: berikut, res: res, ket: datang.checkin === d.hariIni ? 'Check-in hari ini' : 'Belum datang sejak ' + tgl(datang.checkin) };
     return { kelas: 'kosong', berikut: berikut, res: res, ket: berikut ? 'Dipesan mulai ' + tgl(berikut.checkin) : 'Siap ditempati' };
   }
@@ -151,21 +159,91 @@
         baris('Guest Name', r0.tamu), baris('Nationality', r0.asal), baris('No. ID/Passport', d.identitas),
         baris('Room Rate', seg.map(function (r) { return A.rp(r.harga) + ' / night'; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ')),
         baris('Room No.', seg.map(function (r) { return r.kamarNama; }).join(' → ')),
-        baris('Check In', tglInggris(r0.checkin)), baris('Check Out', tglInggris(akhir.checkout)),
+        baris('Check In', tglInggris(r0.checkin)), baris('Check Out', tglInggris(akhir.checkout) + ', ' + (d.jamCheckout || '11:00')),
         h('p.form-judul', 'Motorbike Rent ', h('i', '(No insurance)')),
         motor.length ? motor.map(function (v) {
           return [baris('Rate /day', A.rp(v.harga) + ' · ' + v.motorNama + ' ' + v.plat), baris('Time', tglInggris(v.mulai) + ' – ' + tglInggris(v.kembali || v.sampai) + ' (' + v.hari + ' day' + (v.hari > 1 ? 's' : '') + ')')];
         }) : [baris('Rate /day', ''), baris('Time', '')],
         h('div.form-ttd', h('span', 'Guest Signature'), h('span.garis-ttd'), h('span', '( ' + r0.tamu + ' )')),
         h('p.form-terima', 'Enjoy your time... Thank you')));
+    cetakLembar(lembar);
+  }
+
+  /** Cetak satu lembar (formulir atau kwitansi) di kertas F4; elemen lain disembunyikan saat mencetak. */
+  function cetakLembar(lembar) {
     var lama = document.getElementById('cetak-formulir');
     if (lama) lama.remove();
+    lembar.id = 'cetak-formulir';
     document.body.append(lembar);
     document.body.classList.add('mencetak');
     var selesai = function () { document.body.classList.remove('mencetak'); lembar.remove(); window.removeEventListener('afterprint', selesai); };
     window.addEventListener('afterprint', selesai);
     setTimeout(function () { window.print(); }, 150);
   }
+
+  /** Angka ke kata (terbilang) untuk kwitansi. */
+  function terbilang(n, en) {
+    n = Math.floor(Math.abs(n));
+    if (en) {
+      var s = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+      var p = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+      var ratus = function (x) { var o = []; if (x >= 100) { o.push(s[Math.floor(x / 100)] + ' hundred'); x %= 100; } if (x >= 20) { o.push(p[Math.floor(x / 10)] + (x % 10 ? '-' + s[x % 10] : '')); } else if (x) o.push(s[x]); return o.join(' '); };
+      if (!n) return 'zero';
+      var bag = [[1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand'], [1, '']], o = [];
+      bag.forEach(function (b) { var x = Math.floor(n / b[0]); if (x) { o.push(ratus(x) + (b[1] ? ' ' + b[1] : '')); n %= b[0]; } });
+      return o.join(' ');
+    }
+    var a = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+    var f = function (x) {
+      if (x < 12) return a[x];
+      if (x < 20) return f(x - 10) + ' belas';
+      if (x < 100) return f(Math.floor(x / 10)) + ' puluh' + (x % 10 ? ' ' + f(x % 10) : '');
+      if (x < 200) return 'seratus' + (x - 100 ? ' ' + f(x - 100) : '');
+      if (x < 1000) return f(Math.floor(x / 100)) + ' ratus' + (x % 100 ? ' ' + f(x % 100) : '');
+      if (x < 2000) return 'seribu' + (x - 1000 ? ' ' + f(x - 1000) : '');
+      if (x < 1e6) return f(Math.floor(x / 1000)) + ' ribu' + (x % 1000 ? ' ' + f(x % 1000) : '');
+      if (x < 1e9) return f(Math.floor(x / 1e6)) + ' juta' + (x % 1e6 ? ' ' + f(x % 1e6) : '');
+      return f(Math.floor(x / 1e9)) + ' miliar' + (x % 1e9 ? ' ' + f(x % 1e9) : '');
+    };
+    return n ? f(n) : 'nol';
+  }
+
+  /** Kwitansi tertulis untuk dicetak (F4): rincian, pembayaran, terbilang, tanda tangan. */
+  function cetakKwitansi(d) {
+    var r0 = d.reservasi[0], en = r0.asal && !/indonesia|lokal|^wni$/i.test(r0.asal);
+    var L = en ? { j: 'RECEIPT', no: 'No.', tgl: 'Date', dari: 'Received from', urai: 'Description', jml: 'Amount', kamar: 'Room', malam: 'night(s)', tot: 'Total', bayar: 'Payments',
+      dibayar: 'Total paid', sisa: 'Balance due', lunas: 'PAID IN FULL', terb: 'Amount in words', mata: 'rupiah', tamu: 'Guest', terima: 'Received by', motor: 'Motorbike',
+      toko: 'Shop purchases (unpaid)', metode: { tunai: 'Cash', tf: 'Transfer / QRIS', ota: 'Via booking app' } }
+      : { j: 'KWITANSI', no: 'No.', tgl: 'Tanggal', dari: 'Telah terima dari', urai: 'Uraian', jml: 'Jumlah', kamar: 'Kamar', malam: 'malam', tot: 'Total', bayar: 'Pembayaran',
+      dibayar: 'Total dibayar', sisa: 'Sisa tagihan', lunas: 'LUNAS', terb: 'Terbilang', mata: 'rupiah', tamu: 'Tamu', terima: 'Penerima', motor: 'Rental motor',
+      toko: 'Belanja toko (belum dibayar)', metode: { tunai: 'Tunai', tf: 'Transfer / QRIS', ota: 'Lewat aplikasi pemesanan' } };
+    var tglP = function (t) { return new Date(t + 'T00:00:00Z').toLocaleDateString(en ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+    var item = [];
+    d.reservasi.filter(function (r) { return r.status !== 'batal'; }).forEach(function (r) {
+      item.push([L.kamar + ' ' + r.kamarNama + ': ' + tglP(r.checkin) + ' – ' + tglP(r.checkout) + ', ' + r.malam + ' ' + L.malam + ' × ' + A.rp(r.harga), r.malam * r.harga]);
+    });
+    d.tambahan.forEach(function (t) { item.push([t.nama + (t.keterangan ? ' (' + t.keterangan + ')' : '') + ', ' + t.jumlah + ' ' + t.satuan + ' × ' + A.rp(t.harga), t.total]); });
+    (d.rental || []).filter(function (v) { return v.status !== 'batal'; }).forEach(function (v) {
+      item.push([L.motor + ' ' + v.motorNama + ' (' + v.plat + '): ' + tglP(v.mulai) + ' – ' + tglP(v.kembali || v.sampai) + ', ' + v.hari + ' × ' + A.rp(v.harga) + (v.biayaLain ? ' + ' + v.ketBiayaLain : ''), v.total]);
+    });
+    var lembar = h('div.formulir-tamu.kwitansi-cetak',
+      h('div.form-kop', h('span.form-logo', { 'aria-hidden': 'true' }, 'TP'),
+        h('div', h('b.form-nama', 'TRI PUTRI'), h('span.form-sub', 'Homestay'), d.kop && d.kop.alamat && h('small', d.kop.alamat), d.kop && d.kop.kontak && h('small', d.kop.kontak)),
+        h('div.kw-judul', h('b', L.j), h('small', L.no + ' ' + String(r0.grup || '').slice(1, 9).toUpperCase()), h('small', L.tgl + ': ' + tglP(d.hariIni)))),
+      h('p.kw-dari', L.dari + ': ', h('b', r0.tamu)),
+      h('table.kw-tabel', h('thead', h('tr', h('th', L.urai), h('th.angka', L.jml))),
+        h('tbody', item.map(function (x) { return h('tr', h('td', x[0]), h('td.angka', A.rp(x[1]))); })),
+        h('tfoot', h('tr', h('th', L.tot), h('th.angka', A.rp(d.tagihan))))),
+      d.bayar.length > 0 && h('table.kw-tabel', h('thead', h('tr', h('th', L.bayar), h('th.angka', L.jml))),
+        h('tbody', d.bayar.map(function (b) { return h('tr', h('td', tglP(b.tanggal) + ' · ' + (L.metode[b.metode] || b.metode) + (b.catatan ? ' · ' + b.catatan : '')), h('td.angka', A.rp(b.jumlah))); })),
+        h('tfoot', h('tr', h('th', L.dibayar), h('th.angka', A.rp(d.dibayar))))),
+      h('p.kw-status', d.sisa > 0 ? L.sisa + ': ' + A.rp(d.sisa) : L.lunas),
+      h('p.kw-terbilang', L.terb + ': ', h('i', terbilang(d.dibayar, en) + ' ' + L.mata)),
+      d.bonToko && d.bonToko.saldo > 0 && h('p.redup', L.toko + ': ' + A.rp(d.bonToko.saldo)),
+      h('div.kw-ttd', h('div', h('span', L.tamu), h('span.garis-ttd'), h('span', r0.tamu)), h('div', h('span', L.terima), h('span.garis-ttd'), h('span', A.user.nama))));
+    cetakLembar(lembar);
+  }
+  A.cetakKwitansiTamu = cetakKwitansi;
   A.cetakFormulirTamu = cetakFormulir;
 
   A.detailTamu = function (grup) { detail(grup); };
@@ -191,9 +269,14 @@
           if (r.status === 'menginap') tombol.push(h('button.utama', { type: 'button', onclick: function () {
             var pesan = (d.sisa > 0 ? 'Masih ada sisa tagihan ' + A.rp(d.sisa) + '. ' : '') + (d.bonToko && d.bonToko.saldo > 0 ? 'Bon toko ' + A.rp(d.bonToko.saldo) + ' belum dilunasi. ' : '') + (r.checkout > d.hariIni ? 'Tamu pulang lebih awal: malamnya dihitung sampai hari ini. ' : '') +
               (d.rental.some(function (v) { return v.status === 'sewa'; }) ? 'Motor sewaan belum dikembalikan. ' : '') + 'Kamar ' + r.kamarNama + ' akan menjadi kosong.';
-            A.yakin('Check-out ' + r.tamu + '?', pesan, 'Check-out').then(function (ya) {
-              if (ya) A.api('hsCheckout', { id: r.id }).then(function () { A.pesan('Check-out tercatat.'); muatUlang(); }, function (e) { A.pesan(e.message, true); });
-            }); } }, 'Check-out'));
+            // Lewat jam check-out di hari keluarnya: boleh dikenakan biaya late check-out (jarang, jadi tidak otomatis)
+            var lewat = r.checkout < d.hariIni || (r.checkout === d.hariIni && jamWita() >= (d.jamCheckout || '11:00'));
+            var biaya = A.uang({}), ketB = h('input', { maxlength: 80, placeholder: 'Misalnya: keluar jam 15.00' });
+            var dco = A.dialog('Check-out ' + r.tamu + '?', A.form([h('p', pesan),
+              lewat && h('div.kolom-stok', h('p.catatan-susulan', 'Sudah lewat jam check-out (' + jamTeks(d.jamCheckout) + '). Kalau dikenakan biaya late check-out, isi di bawah.'),
+                A.kolom('Biaya late check-out (boleh kosong)', biaya), A.kolom('Keterangan (boleh kosong)', ketB))], 'Check-out', function () {
+              return A.api('hsCheckout', { id: r.id, biayaTelat: lewat ? biaya.nilai() : 0, ketTelat: ketB.value }).then(function () { dco.close(); A.pesan('Check-out tercatat.'); muatUlang(); });
+            })); } }, 'Check-out'));
           if (r.status === 'pesan' || r.status === 'menginap') {
             tombol.push(h('button', { type: 'button', onclick: function () { formExtend(r, muatUlang); } }, 'Extend'));
             tombol.push(h('button', { type: 'button', onclick: function () { formPindah(r, muatUlang); } }, 'Pindah kamar'));
@@ -241,7 +324,8 @@
             h('ul.riwayat', d.bonToko.riwayat.map(function (t) { return h('li', h('span', tgl(t.tanggal) + ' · ' + (t.jenis === 'bon' ? 'Belanja' : 'Bayar' + (t.metode === 'tf' ? ' (TF)' : ''))), h('b', A.rp(t.nominal))); }))),
           h('button.utama.lebar', { type: 'button', onclick: function () { formBayar(grup, d.sisa, muatUlang, d.bonToko && d.bonToko.saldo > 0 && d.lokasi === 'toko' ? d.bonToko : null); } }, 'Terima pembayaran'),
           A.tombolWa('Kirim kwitansi lewat WhatsApp', r0.hp, function () { return kwitansi(d); }),
-          h('button.lebar', { type: 'button', onclick: function () { cetakFormulir(d); } }, 'Cetak formulir tamu'),
+          h('div.tombol-dua', h('button', { type: 'button', onclick: function () { cetakFormulir(d); } }, 'Cetak formulir tamu'),
+            h('button', { type: 'button', onclick: function () { cetakKwitansi(d); } }, 'Cetak kwitansi')),
           h('details', h('summary', 'Riwayat perubahan'), h('ul.riwayat', d.reservasi.map(function (r) {
             return r.riwayat.map(function (x) { return h('li', h('span', A.waktu(x.w) + ' · ' + r.kamarNama + ' · ' + x.a), h('span.redup', x.o)); });
           }))));
@@ -273,6 +357,7 @@
       var belanja = d.bonToko.riwayat.filter(function (t) { return t.jenis === 'bon'; }).reduce(function (a, t) { return a + t.nominal; }, 0);
       baris.push((en ? 'Shop purchases' : 'Belanja toko') + ': ' + A.rp(belanja) + (d.bonToko.saldo > 0 ? (en ? ' (unpaid ' : ' (belum dibayar ') + A.rp(d.bonToko.saldo) + ')' : (en ? ' (paid)' : ' (lunas)')));
     }
+    if (d.reservasi.some(function (r) { return r.status === 'menginap' || r.status === 'pesan'; })) baris.push((en ? 'Check-out by ' : 'Check-out paling lambat jam ') + (d.jamCheckout || '11:00'));
     baris.push(garis, L.tot + ': ' + A.rp(d.tagihan), L.bay + ': ' + A.rp(d.dibayar), d.sisa > 0 ? '*' + L.sisa + ': ' + A.rp(d.sisa) + '*' : '*' + L.lunas + '*', '', L.ty);
     return baris.join('\n');
   }
@@ -408,7 +493,7 @@
         if (!tampak.length) { A.ganti(papan, h('p.redup', q ? 'Tidak ada kamar atau tamu yang cocok dengan "' + cariKamar.value.trim() + '".' : 'Tidak ada kamar di sini.')); return; }
         A.ganti(papan, tampak.map(function (x) {
           var r = x.s.r;
-          return h('button.kamar.' + x.s.kelas, { type: 'button', onclick: function () { bukaKamar(x.k, d); } },
+          return h('button.kamar.' + x.s.kelas + (x.s.telat ? '.telat' : ''), { type: 'button', onclick: function () { bukaKamar(x.k, d); } },
             h('span.kamar-no', x.k.nama), h('span.kamar-tipe', x.k.tipe || ''),
             r ? h('b.kamar-tamu', r.tamu) : h('b.kamar-tamu', 'Kosong'),
             h('span.kamar-ket', x.s.ket), r && r.sisa > 0 && h('span.kamar-sisa', 'Sisa ' + A.rp(r.sisa)), x.k.foto.length > 0 && h('span.kamar-foto', x.k.foto.length + ' foto'));
@@ -623,8 +708,11 @@
           (function () {
             var alamat = h('input', { maxlength: 100, value: (d.kop || {}).alamat || '', placeholder: 'Misalnya: Jln. Raya Kuta Beach, Lombok - Indonesia' });
             var kontak = h('input', { maxlength: 100, value: (d.kop || {}).kontak || '', placeholder: 'Misalnya: Email / WhatsApp homestay' });
-            return h('section.kartu', h('h2', 'Kop formulir tamu'), h('p.redup', 'Tampil di bagian atas formulir tamu yang dicetak dari detail tamu.'),
-              A.form([A.kolom('Alamat', alamat), A.kolom('Kontak', kontak)], 'Simpan kop', function () { return simpan({ kop: { alamat: alamat.value, kontak: kontak.value } }); }));
+            var jamCo = h('input', { type: 'time', required: true, value: d.jamCheckout || '11:00' });
+            return h('section.kartu', h('h2', 'Check-out, formulir, dan kwitansi'), h('p.redup', 'Jam check-out dipakai di papan kamar, pengingat, formulir tamu, dan kwitansi. Alamat dan kontak tampil di kop formulir dan kwitansi yang dicetak.'),
+              A.form([A.kolom('Batas jam check-out', jamCo), A.kolom('Alamat', alamat), A.kolom('Kontak', kontak)], 'Simpan', function () {
+                return simpan({ jamCheckout: jamCo.value, kop: { alamat: alamat.value, kontak: kontak.value } });
+              }));
           })(),
           h('section.kartu', h('h2', 'Sumber pemesanan'), A.form([A.kolom('Satu per baris. Baris pertama = tamu langsung.', sumber)], 'Simpan sumber', function () {
             return simpan({ sumber: sumber.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) });

@@ -124,9 +124,16 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.emulateMedia({ media: 'print' });
   const form = await hp.locator('#cetak-formulir').innerText();
   assert.match(form, /Guest Name\s*:\s*Anna Schmidt/); assert.match(form, /Nationality\s*:\s*Jerman/); assert.match(form, /No\. ID\/Passport\s*:\s*C01X00T47/);
-  assert.match(form, /Guest Signature/); await foto(hp, 'h24-formulir-tamu');
+  assert.match(form, /Guest Signature/); await hp.screenshot({ path: path.join(OUT, 'h24-formulir-tamu.png'), fullPage: true });
   await hp.emulateMedia({ media: 'screen' }); await hp.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   assert.strictEqual(await hp.locator('#cetak-formulir').count(), 0);
+  // Kwitansi tertulis (F4): tamu asing -> bahasa Inggris, dengan terbilang dan tanda tangan
+  await hp.evaluate(() => { window._cetak = false; }); await det.locator('button:text-is("Cetak kwitansi")').click(); await hp.waitForFunction(() => window._cetak);
+  await hp.emulateMedia({ media: 'print' });
+  const kw = await hp.locator('#cetak-formulir').innerText();
+  assert.match(kw, /RECEIPT/); assert.match(kw, /Received from:\s*Anna Schmidt/); assert.match(kw, /Balance due: Rp450\.000/); assert.match(kw, /Amount in words:/i); assert.match(kw, /Received by/);
+  await hp.screenshot({ path: path.join(OUT, 'h25-kwitansi.png'), fullPage: true }); // tampilan cetak memakai lebar kertas F4
+  await hp.emulateMedia({ media: 'screen' }); await hp.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await det.locator('.dialog-kepala button').click(); await siap(hp);
 
   await nav(hp, 'Kalender Kamar'); await hp.locator('table.kalender').waitFor(); await foto(hp, 'h8-kalender');

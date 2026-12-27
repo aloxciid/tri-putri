@@ -219,9 +219,9 @@ function aksiCekKeamanan_() {
     var n = users.filter(function (u) { return u.role === 'superadmin'; }).length;
     return n > 2 ? 'Ada ' + n + ' superadmin. Sebaiknya paling banyak 2.' : '';
   });
-  cek('Arsip, backup, email laporan, dan pengingat tutup kasir otomatis terpasang', function () {
+  cek('Arsip, backup, email laporan, dan pengingat otomatis terpasang', function () {
     var ada = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-    return ['arsipOtomatis', 'backupMingguan', 'laporanBulanan', 'pengingatTutupKasir'].some(function (f) { return ada.indexOf(f) === -1; }) ? 'Jalankan setup sekali lagi.' : '';
+    return ['arsipOtomatis', 'backupMingguan', 'laporanBulanan', 'pengingatTutupKasir', 'pengingatCheckout'].some(function (f) { return ada.indexOf(f) === -1; }) ? 'Jalankan setup sekali lagi.' : '';
   });
   return { hasil: hasil };
 }

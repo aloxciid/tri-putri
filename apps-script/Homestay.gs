@@ -15,6 +15,7 @@ var HS_BAWAAN = {
   ],
   motor: [], // rental motor: { id, nama, plat, harga, aktif }
   kop: { alamat: '', kontak: '' }, // kop formulir tamu yang dicetak
+  jamCheckout: '11:00',            // batas jam check-out
   sumber: ['Langsung', 'Booking.com', 'Traveloka', 'Agoda', 'Airbnb', 'Lainnya']
 };
 var HS_SATUAN = ['hari', 'jam', 'kg', 'kali'];
@@ -125,7 +126,7 @@ function aksiHsPapan_(d, sesi) {
   var akhir = geserHari_(hari, 45), awal = geserHari_(hari, -7);
   return {
     hariIni: hari, admin: adminRole_(sesi), sumber: aturHs_('sumber'), layanan: aturHs_('layanan'),
-    lokasi: _lokasiHs, namaLokasi: HS_LOKASI,
+    lokasi: _lokasiHs, namaLokasi: HS_LOKASI, jamCheckout: aturHs_('jamCheckout'), jam: sekarangIso_().slice(11, 16),
     kamar: kamarHs_().filter(function (k) { return k.aktif !== false; }).map(function (k) { return { id: k.id, nama: k.nama, tipe: k.tipe, harga: k.harga, foto: k.foto || [], lokasi: lokasiKamar_(k) }; }),
     reservasi: res.filter(function (r) { return r.status !== 'batal' && (r.status === 'menginap' || (r.checkout > awal && r.checkin < akhir)) && (_lokasiHs || []).indexOf(lokasiKamarId_(r.kamar)) !== -1; })
       .map(function (r) { var o = publikRes_(r); o.sisa = sisa[r.grup]; return o; })
@@ -235,8 +236,16 @@ function aksiHsCheckout_(d, sesi) {
     ket = 'Check-out lebih awal (rencana ' + r.checkout + ')';
     r.checkout = baru;
   }
+  // Late check-out (jarang): biaya boleh ditambahkan bersamaan dengan check-out
+  var telat = cekUang_(d.biayaTelat || 0, 'Biaya late check-out', true), tambahan = null;
+  if (telat) {
+    tambahan = { id: 'A' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: r.grup, tanggal: hari, jenis: 'lain', nama: 'Late check-out', satuan: 'kali',
+      keterangan: cekTeks_(d.ketTelat, 'Keterangan late check-out', 80), jumlah: '1', harga: String(telat), total: String(telat), arsip: '', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() };
+    ket += ', late check-out ' + rp_(telat);
+  }
   r.status = 'selesai'; r.diubah = sekarangIso_(); catatRiwayat_(r, ket, sesi);
   ubahBaris_('Hs_Reservasi', r);
+  if (tambahan) tambahBaris_('Hs_Tambahan', [tambahan]);
   perbaruiArsip_(r.grup);
   catat_(sesi, 'HS_CHECKOUT', r.tamu + ', ' + r.kamarNama + '. ' + ket);
   return {};
@@ -426,7 +435,7 @@ function aksiHsDetail_(d, sesi) {
   return {
     hariIni: hari, admin: adminRole_(sesi), layanan: aturHs_('layanan'),
     reservasi: g.seg.map(function (r) { var o = publikRes_(r); o.identitas = r.identitas || ''; try { o.riwayat = JSON.parse(r.riwayat || '[]'); } catch (e) { o.riwayat = []; } return o; }),
-    identitas: (g.seg.filter(function (r) { return r.identitas; }).pop() || {}).identitas || '', kop: aturHs_('kop'),
+    identitas: (g.seg.filter(function (r) { return r.identitas; }).pop() || {}).identitas || '', kop: aturHs_('kop'), jamCheckout: aturHs_('jamCheckout'),
     tambahan: g.tambah.map(function (x) { return { id: x.id, tanggal: x.tanggal, jenis: x.jenis, nama: x.nama || x.jenis, satuan: x.satuan || '', keterangan: x.keterangan,
       jumlah: Number(x.jumlah), harga: Number(x.harga), total: Number(x.total), olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
     bayar: g.bayar.map(function (x) { return { id: x.id, tanggal: x.tanggal, jumlah: Number(x.jumlah), metode: x.metode, catatan: x.catatan, olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
@@ -515,7 +524,7 @@ function aksiHsRiwayat_(d, sesi) {
 
 // ---------- Pengaturan dan foto kamar (admin) ----------
 
-function aksiHsAtur_() { return { kop: aturHs_('kop'), motor: motorSemua_(), lokasi: HS_LOKASI, kamar: aturHs_('kamar').map(function (k) { k.lokasi = lokasiKamar_(k); return k; }), layanan: aturHs_('layanan'), satuan: HS_SATUAN, sumber: aturHs_('sumber') }; }
+function aksiHsAtur_() { return { jamCheckout: aturHs_('jamCheckout'), kop: aturHs_('kop'), motor: motorSemua_(), lokasi: HS_LOKASI, kamar: aturHs_('kamar').map(function (k) { k.lokasi = lokasiKamar_(k); return k; }), layanan: aturHs_('layanan'), satuan: HS_SATUAN, sumber: aturHs_('sumber') }; }
 
 function aksiHsSimpanAtur_(d, sesi) {
   var ubah = [];
@@ -555,6 +564,11 @@ function aksiHsSimpanAtur_(d, sesi) {
     ubah.push('daftar layanan');
   }
   if (d.sumber) { setAtur_('homestay.sumber', cekDaftar_(d.sumber, 'sumber')); ubah.push('daftar sumber'); }
+  if (d.jamCheckout !== undefined) {
+    var j = String(d.jamCheckout);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(j)) throw tolak_('Jam check-out tidak valid (contoh 11:00).');
+    setAtur_('homestay.jamCheckout', j); ubah.push('jam check-out ' + j);
+  }
   if (d.kop) {
     // Kop formulir tamu yang dicetak (alamat dan kontak homestay)
     setAtur_('homestay.kop', { alamat: cekTeks_(d.kop.alamat, 'Alamat', 100), kontak: cekTeks_(d.kop.kontak, 'Kontak', 100) });

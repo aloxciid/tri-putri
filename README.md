@@ -126,6 +126,9 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **No. KTP / paspor** dicatat saat reservasi atau saat check-in (cukup nomornya, tidak perlu foto). Hanya tampil di detail tamu, tidak di papan kamar, dan ikut tersalin saat pindah kamar atau extend.
 - **Cetak formulir tamu** (detail tamu): formulir seperti formulir kertas homestay, terisi otomatis (nama, kewarganegaraan, No. ID/paspor, harga kamar, nomor kamar, check-in/out, rental motor), dengan tempat tanda tangan tamu. Alamat dan kontak di kopnya diatur di Pengaturan Homestay → Kop formulir tamu (tidak ditulis di kode).
 
+- **Jam check-out** (awal 11:00, diatur di Pengaturan Homestay): papan kamar menampilkan "Check-out hari ini, jam 11.00" lalu merah "Lewat jam check-out"; setengah jam sesudahnya staff homestay lokasi itu mendapat pemberitahuan kalau masih ada tamu yang belum di-check-out. Saat check-out lewat jam, biaya **late check-out** boleh diisi (tidak otomatis). Jam check-in tidak dicatat.
+- **Cetak kwitansi** (detail tamu): kwitansi tertulis untuk kertas F4, bahasa Inggris untuk tamu asing dan Indonesia untuk tamu lokal: rincian kamar, biaya tambahan, rental motor, pembayaran, sisa/lunas, terbilang, tanda tangan tamu dan penerima.
+
 ## Rental motor
 
 Menu sendiri (Homestay → Rental motor). Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym, dan diurus staff homestay mana pun.
