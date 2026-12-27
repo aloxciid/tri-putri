@@ -794,3 +794,46 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .isian-batang[data-persen="90"] { width: 90%; }
 .isian-batang[data-persen="95"] { width: 95%; }
 .isian-batang[data-persen="100"] { width: 100%; }
+
+/* ---------- Papan kamar ---------- */
+.info-lokasi { margin: 0 0 10px; font-size: 14px; }
+.papan-alat { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; margin-bottom: 12px; }
+.papan-alat .papan-cari { margin: 0; }
+.papan-alat .cari { margin: 0; }
+.papan-saring-baris { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.papan-saring-baris .segmen { margin: 0; }
+.saring-papan { display: flex; gap: 6px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+.saring-papan::-webkit-scrollbar { display: none; }
+.saring-papan button { flex: none; display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 6px 12px; border-radius: 999px; background: var(--kertas); font-size: 14px; font-weight: 600; }
+.saring-papan button b { min-width: 22px; padding: 0 6px; border-radius: 999px; background: #efece4; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.saring-papan button[aria-pressed="true"] { border-color: var(--hitam); background: var(--hitam); color: var(--emas); }
+.saring-papan button[aria-pressed="true"] b { background: #3a331f; color: #fff; }
+.saring-papan .titik { width: 10px; height: 10px; border-radius: 50%; background: #8a8170; }
+.saring-isi .titik { background: #1c1a15; box-shadow: 0 0 0 1.5px var(--emas); } .saring-kosong .titik { background: #6fb08a; }
+.saring-datang .titik { background: #d9a520; } .saring-keluar .titik { background: #c77a00; }
+.saring-semua .titik { display: none; }
+.papan-bagian { margin-top: 14px; }
+.papan-bagian .subjudul { margin: 6px 0 0; }
+.papan-kosong { margin-top: 16px; }
+.papan-kamar { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); margin-top: 10px; }
+.papan-kamar .kamar { min-height: 116px; gap: 1px; padding: 10px 12px 12px; }
+.kamar-atas { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.kamar-status { padding: 2px 8px; border-radius: 999px; background: #e3f1e8; color: var(--hijau); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.kamar.isi .kamar-status { background: #3a331f; color: var(--emas); }
+.kamar.datang .kamar-status { background: #f6e3a9; color: #6b4d00; }
+.kamar.keluar .kamar-status { background: #fbdcb0; color: #7a4600; }
+.kamar.telat .kamar-status { background: var(--merah); color: #fff; }
+.papan-kamar .kamar-tamu { margin-top: 8px; }
+@media (max-width: 700px) {
+  .papan-alat { grid-template-columns: 1fr 1fr; }
+  .papan-alat .papan-cari { grid-column: 1 / -1; }
+  .papan-kamar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .papan-kamar .kamar { min-height: 104px; padding: 9px 10px 10px; }
+  .papan-kamar .kamar-no { font-size: 19px; }
+  .papan-kamar .kamar-tamu { margin-top: 5px; font-size: 14.5px; }
+  .papan-kamar .kamar-ket, .papan-kamar .kamar-sisa { font-size: 12.5px; }
+}
+
+.papan-kamar .kamar.kosong { min-height: 0; }
+.papan-kamar .kamar.kosong .kamar-ket { margin-top: 6px; }
+@media (max-width: 700px) { .papan-kamar .kamar.kosong { min-height: 0; } }

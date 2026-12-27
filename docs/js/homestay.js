@@ -492,42 +492,55 @@
       if (!d.kamar.length) return h('div.sempit', h('p.sapaan', 'Belum ada kamar'), h('p', adminKah() ? 'Tambahkan kamar dulu di Pengaturan Homestay.' : 'Minta admin menambahkan kamar di Pengaturan Homestay.'),
         adminKah() && h('button.utama', { type: 'button', onclick: function () { A.buka('hsAtur'); } }, 'Buka Pengaturan Homestay'));
       var st = d.kamar.map(function (k) { return { k: k, s: keadaan(k, d) }; });
-      var hitung = function (kelas) { return st.filter(function (x) { return kelas.indexOf(x.s.kelas) !== -1; }).length; };
-      var keluarHariIni = st.filter(function (x) { return x.s.kelas === 'keluar'; }).length;
-      var saring = A.pilihTombol('saring-kamar', [['', 'Semua'], ['kosong', 'Kosong'], ['isi', 'Terisi'], ['datang', 'Check-in'], ['keluar', 'Check-out']], '', function () { tampil(); });
+      var cocok = function (x, v) { return !v || x.s.kelas === v || (v === 'isi' && x.s.kelas === 'keluar'); };
       var duaLokasi = d.lokasi.length > 1 && d.kamar.some(function (k) { return k.lokasi === 'gym'; }) && d.kamar.some(function (k) { return k.lokasi === 'toko'; });
-      var pilihLokasi = A.pilihTombol('lokasi-kamar', [['', 'Semua lokasi'], ['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']], '', function () { tampil(); });
-      saring.classList.add('pil'); pilihLokasi.classList.add('pil');
-      var papan = h('div.papan');
+      var lokasiAktif = '', saringAktif = '';
+      var papan = h('div.papan-wadah');
+      // Saring sekaligus ringkasan: setiap tombol menampilkan jumlahnya
+      var SARING = [['', 'Semua'], ['isi', 'Terisi'], ['kosong', 'Kosong'], ['datang', 'Check-in'], ['keluar', 'Check-out']];
+      var tombolSaring = {}, barSaring = h('div.saring-papan', { role: 'group', 'aria-label': 'Saring kamar' }, SARING.map(function (x) {
+        tombolSaring[x[0]] = h('button.saring-' + (x[0] || 'semua'), { type: 'button', 'aria-pressed': x[0] === '' ? 'true' : 'false', onclick: function () {
+          saringAktif = x[0]; SARING.forEach(function (y) { tombolSaring[y[0]].setAttribute('aria-pressed', y[0] === saringAktif ? 'true' : 'false'); }); tampil();
+        } }, h('span.titik', { 'aria-hidden': 'true' }), h('span', x[1]), h('b', '0'));
+        return tombolSaring[x[0]];
+      }));
+      var pilihLokasi = duaLokasi && A.pilihTombol('lokasi-kamar', [['', 'Semua lokasi'], ['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']], '', function () { lokasiAktif = pilihLokasi.nilai(); tampil(); });
+      if (pilihLokasi) pilihLokasi.classList.add('pil');
       var cariKamar = h('input.cari', { type: 'search', placeholder: 'Cari nomor kamar atau nama tamu', 'aria-label': 'Cari kamar atau tamu', autocomplete: 'off' });
       cariKamar.addEventListener('input', function () { tampil(); });
-      function tampil(v) {
-        v = v === undefined ? saring.nilai() : v;
-        var lok = duaLokasi ? pilihLokasi.nilai() : '', q = cariKamar.value.trim().toLowerCase();
-        var tampak = st.filter(function (x) {
-          return (!lok || x.k.lokasi === lok) && (!v || x.s.kelas === v || (v === 'isi' && x.s.kelas === 'keluar')) &&
-            (!q || (x.k.nama + ' ' + (x.k.tipe || '') + ' ' + (x.s.r ? x.s.r.tamu : '')).toLowerCase().indexOf(q) !== -1);
+      var STATUS = { kosong: 'Kosong', isi: 'Menginap', datang: 'Check-in', keluar: 'Check-out' };
+      var kartu = function (x) {
+        var r = x.s.r;
+        return h('button.kamar.' + x.s.kelas + (x.s.telat ? '.telat' : ''), { type: 'button', onclick: function () { bukaKamar(x.k, d); } },
+          h('span.kamar-atas', h('span.kamar-no', x.k.nama), h('span.kamar-status', x.s.telat ? 'Lewat jam' : STATUS[x.s.kelas] || '')),
+          x.k.tipe && h('span.kamar-tipe', x.k.tipe),
+          r && h('b.kamar-tamu', r.tamu),
+          (r || x.s.berikut) && h('span.kamar-ket', x.s.ket), r && r.sisa > 0 && h('span.kamar-sisa', 'Sisa ' + A.rp(r.sisa)));
+      };
+      function tampil() {
+        var q = cariKamar.value.trim().toLowerCase();
+        var dasar = st.filter(function (x) {
+          return (!lokasiAktif || x.k.lokasi === lokasiAktif) && (!q || (x.k.nama + ' ' + (x.k.tipe || '') + ' ' + (x.s.r ? x.s.r.tamu : '')).toLowerCase().indexOf(q) !== -1);
         });
-        if (!tampak.length) { A.ganti(papan, h('p.redup', q ? 'Tidak ada kamar atau tamu yang cocok dengan "' + cariKamar.value.trim() + '".' : 'Tidak ada kamar di sini.')); return; }
-        A.ganti(papan, tampak.map(function (x) {
-          var r = x.s.r;
-          return h('button.kamar.' + x.s.kelas + (x.s.telat ? '.telat' : ''), { type: 'button', onclick: function () { bukaKamar(x.k, d); } },
-            h('span.kamar-no', x.k.nama), h('span.kamar-tipe', x.k.tipe || ''),
-            r ? h('b.kamar-tamu', r.tamu) : h('b.kamar-tamu', 'Kosong'),
-            h('span.kamar-ket', x.s.ket), r && r.sisa > 0 && h('span.kamar-sisa', 'Sisa ' + A.rp(r.sisa)), x.k.foto.length > 0 && h('span.kamar-foto', x.k.foto.length + ' foto'));
+        SARING.forEach(function (y) { tombolSaring[y[0]].querySelector('b').textContent = String(dasar.filter(function (x) { return cocok(x, y[0]); }).length); });
+        var tampak = dasar.filter(function (x) { return cocok(x, saringAktif); });
+        if (!tampak.length) { A.ganti(papan, h('p.redup.papan-kosong', q ? 'Tidak ada kamar atau tamu yang cocok dengan "' + cariKamar.value.trim() + '".' : 'Tidak ada kamar di sini.')); return; }
+        // Dua lokasi: kamar dikelompokkan per homestay
+        var bagian = duaLokasi && !lokasiAktif ? ['toko', 'gym'] : [''];
+        A.ganti(papan, bagian.map(function (l) {
+          var isi = tampak.filter(function (x) { return !l || x.k.lokasi === l; });
+          return isi.length > 0 && h('section.papan-bagian', l && h('h2.subjudul', d.namaLokasi[l] || ('Lokasi ' + l), h('span.redup', ' · ' + isi.length + ' kamar')), h('div.papan.papan-kamar', isi.map(kartu)));
         }));
       }
-      tampil('');
-      return h('div',
-        h('div.angka-grid.ringkas-papan',
-          h('div.angka-kartu', h('span', 'Terisi'), h('b', hitung(['isi', 'keluar']) + ' / ' + d.kamar.length)),
-          h('div.angka-kartu', h('span', 'Kosong'), h('b', String(hitung(['kosong'])))),
-          h('div.angka-kartu', h('span', 'Check-in hari ini'), h('b', String(hitung(['datang'])))),
-          h('div.angka-kartu' + (keluarHariIni ? '.minus' : ''), h('span', 'Check-out hari ini'), h('b', String(keluarHariIni)))),
-        d.lokasi.length === 1 && h('p.redup', d.namaLokasi[d.lokasi[0]] + '. Uang tunai tamu masuk ke laci ' + (d.lokasi[0] === 'toko' ? 'toko' : 'gym') + ' dan ikut tutup kasirnya.'),
-        h('div.tombol-dua', h('button.utama', { type: 'button', onclick: function () { formPesan(d); } }, 'Reservasi baru'),
+      tampil();
+      return h('div.halaman-papan',
+        d.lokasi.length === 1 && h('p.redup.info-lokasi', d.namaLokasi[d.lokasi[0]] + ' · uang tunai tamu masuk ke laci ' + (d.lokasi[0] === 'toko' ? 'toko' : 'gym') + ' dan ikut tutup kasirnya.'),
+        h('div.papan-alat',
+          h('div.dengan-ikon.papan-cari', A.ikon('cari'), cariKamar),
+          h('button.utama', { type: 'button', onclick: function () { formPesan(d); } }, 'Reservasi baru'),
           h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: d.lokasi.length === 1 ? d.lokasi[0] : 'toko', unit: 'homestay' }); } }, 'Pengeluaran kas')),
-        d.kamar.length > 8 && h('div.dengan-ikon.papan-cari', A.ikon('cari'), cariKamar), duaLokasi && pilihLokasi, saring, papan);
+        h('div.papan-saring-baris', barSaring, pilihLokasi),
+        papan);
     });
   } };
 
