@@ -247,8 +247,28 @@
         return tombol[b.id] = h('button', { type: 'button', onclick: function () { if (stokSisa(b) > 0) { keranjang[b.id] = (keranjang[b.id] || 0) + 1; gambar(); } } },
           h('span.jumlah'), h('b', b.nama), h('span', A.rp(b.harga)), h('small.sisa'));
       }));
+      // Cari minuman: ketik sebagian nama; Enter menambahkan kalau hanya satu yang cocok
+      var cari = h('input.cari', { type: 'search', placeholder: 'Cari minuman', 'aria-label': 'Cari minuman', autocomplete: 'off', enterkeyhint: 'done' });
+      var kosong = h('p.redup', { hidden: true });
+      var rata = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+      var saring = function () {
+        var kata = rata(cari.value).trim().split(/\s+/).filter(Boolean), cocok = [];
+        d.barang.forEach(function (b) {
+          var ya = kata.every(function (k) { return rata(b.nama).indexOf(k) !== -1; });
+          tombol[b.id].hidden = !ya; if (ya) cocok.push(b);
+        });
+        kosong.textContent = 'Tidak ada minuman yang cocok dengan "' + cari.value.trim() + '".'; kosong.hidden = cocok.length > 0;
+        return cocok;
+      };
+      cari.addEventListener('input', saring);
+      cari.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var cocok = saring().filter(function (b) { return stokSisa(b) > 0; });
+        if (cocok.length === 1) { keranjang[cocok[0].id] = (keranjang[cocok[0].id] || 0) + 1; gambar(); cari.select(); }
+      });
       gambar();
-      return h('div.minuman', grid,
+      return h('div.minuman', h('div.minuman-kiri', h('div.dengan-ikon.cari-minuman', A.ikon('cari'), cari), kosong, grid),
         h('section.kartu.kasir-kartu', h('h2', 'Keranjang'), isiKeranjang, A.form([A.kolom('Dibayar dengan', bayar)], 'Bayar', function () {
           var isi = Object.keys(keranjang).filter(function (k) { return keranjang[k] > 0; }).map(function (k) { return { id: k, jumlah: keranjang[k] }; });
           if (!isi.length) throw new Error('Keranjang masih kosong.');

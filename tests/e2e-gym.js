@@ -80,6 +80,11 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
   // Kasir minuman
   await nav(hp, 'Kasir Minuman');
+  // Cari minuman: yang tidak cocok disembunyikan
+  await hp.getByLabel('Cari minuman').fill('pocari');
+  assert.strictEqual(await hp.locator('.tombol-barang button:visible').count(), 1); await foto(hp, 'g18-cari-minuman');
+  await hp.getByLabel('Cari minuman').fill('xyz'); await hp.waitForSelector('text=Tidak ada minuman yang cocok');
+  await hp.getByLabel('Cari minuman').fill('');
   for (const x of ['Pocari Sweat', 'Pocari Sweat', 'Aqua', 'Protein 1 takar']) await hp.click(`.tombol-barang button:has-text("${x}")`);
   assert.match(await hp.locator('.keranjang-total').innerText(), /Rp50\.000/);
   await hp.locator('.kasir-kartu').scrollIntoViewIfNeeded(); await foto(hp, 'g5-minuman');

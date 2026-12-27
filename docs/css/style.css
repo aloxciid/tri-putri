@@ -147,6 +147,8 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
 .dialog-kepala .tutup-x:hover { background: #f0ece2; color: var(--tinta); }
 .catatan-susulan { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff3d6; color: #5c4300; font-size: 14px; }
 .pengingat-tutup .stat-kartu { background: #fdecea; }
+.minuman-kiri { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.cari-minuman input { margin: 0; }
 .catatan-tutup { margin: 4px 0 8px; text-align: center; }
 .kamar.mati { opacity: .55; }
 .motor-baris { grid-template-columns: 1fr 1fr; }
