@@ -211,7 +211,13 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 
   // ---------- Admin: kalender dan riwayat di laptop ----------
-  await nav(pc, 'Kalender Kamar'); await pc.locator('table.kalender').waitFor(); await foto(pc, 'h11-kalender-pc');
+  await nav(pc, 'Kalender Kamar'); await pc.locator('table.kalender').waitFor();
+  // Layar lebar: bawaan 1 bulan kalender, ada baris jumlah kamar terisi
+  assert.ok(await pc.locator('table.kalender.rentang-bulan').count()); assert.ok((await pc.locator('table.kalender thead th').count()) >= 29);
+  assert.match(await pc.locator('.judul-kalender').innerText(), /^[A-Z][a-z]+ \d{4}$/); await foto(pc, 'h11-kalender-pc');
+  await pc.click('.alat-kalender button[aria-label="Bulan berikutnya"]'); await pc.locator('table.kalender').waitFor();
+  await pc.click('.segmen label:has-text("2 minggu")'); await pc.waitForSelector('table.kalender.rentang-minggu'); assert.strictEqual(await pc.locator('table.kalender thead th').count(), 15);
+  await foto(pc, 'h11b-kalender-2minggu'); await pc.click('.segmen label:has-text("1 bulan")'); await pc.waitForSelector('table.kalender.rentang-bulan');
   await nav(pc, 'Riwayat Homestay'); await pc.waitForSelector('.angka-grid'); await foto(pc, 'h12-riwayat');
   assert.match(await pc.locator('.angka-kartu:has-text("Uang diterima")').innerText(), /Rp1\.200\.000/); // termasuk DP rental motor Rp200.000
   await nav(pc, 'Papan Kamar'); await foto(pc, 'h13-papan-pc');

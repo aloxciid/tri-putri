@@ -998,3 +998,39 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .papan-motor .kamar.mati .kamar-status { background: #ebe8e0; color: var(--redup); }
 .avatar.hs .ikon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 520px) { .tamu-ringkas.tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------- Kalender kamar ---------- */
+.alat-kalender { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.alat-kalender .segmen { margin: 0; }
+.nav-kalender { display: flex; gap: 6px; align-items: center; }
+.nav-kalender > button { min-width: 44px; padding: 6px 12px; font-size: 18px; line-height: 1; }
+.nav-kalender .hari-ini-btn { font-size: 14px; }
+.judul-kalender { min-width: 150px; font-size: 17px; text-align: center; }
+.kalender { width: 100%; }
+.kalender thead th b { display: block; font-size: 15px; }
+.kalender .kamar-kol small { display: block; color: var(--redup); font-size: 11px; font-weight: 400; }
+.kalender td.libur:not(.terisi), .kalender thead th.libur:not(.hari-ini) { background: #faf7ef; }
+.kalender td.hari-ini:not(.terisi) { background: #fff6dc; }
+.kalender td.terisi { padding: 4px 2px; background: none !important; }
+.bar-tamu { display: block; overflow: hidden; padding: 0 8px; border-radius: 7px; line-height: 34px; text-overflow: ellipsis; white-space: nowrap; }
+.bar-tamu.dari-kiri { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.bar-tamu.ke-kanan { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.kalender td.menginap .bar-tamu { background: #1c1a15; color: var(--emas); }
+.kalender td.pesan .bar-tamu { background: #f6e3a9; color: #5a4100; }
+.kalender td.selesai .bar-tamu { background: #e7e4dc; color: var(--redup); }
+.kalender td.terisi:hover .bar-tamu { filter: brightness(1.08); box-shadow: 0 0 0 2px var(--emas2) inset; }
+.kalender tr.kal-grup th { position: sticky; left: 0; padding: 8px 10px 4px; background: var(--kertas); text-align: left; }
+.kalender tr.kal-grup th span { color: var(--homestay); font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.kalender tfoot td, .kalender tfoot th { height: 34px; border-top: 2px solid var(--garis); background: #faf8f2; color: var(--redup); font-size: 12px; font-weight: 700; }
+.kalender tfoot td.penuh { color: var(--merah); }
+.kalender.rentang-bulan thead th { min-width: 36px; padding: 4px 2px; }
+.kalender.rentang-bulan td { height: 40px; }
+.kalender.rentang-bulan .bar-tamu { padding: 0 5px; font-size: 12px; line-height: 30px; }
+.kaki-kalender { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 10px; }
+.kaki-kalender .redup { font-size: 13.5px; }
+@media (max-width: 600px) { .alat-kalender { flex-direction: column; align-items: stretch; } .nav-kalender { justify-content: space-between; } .judul-kalender { flex: 1; } }
+@media (min-width: 1250px) {
+  .kalender.rentang-bulan { table-layout: fixed; }
+  .kalender.rentang-bulan .kamar-kol { width: 72px; }
+  .kalender.rentang-bulan thead th:not(.kamar-kol) { min-width: 0; }
+}

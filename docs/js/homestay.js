@@ -556,34 +556,70 @@
   } };
 
   P.hsKalender = { nama: 'Kalender Kamar', label: 'Kalender', grup: GRUP, urut: 31, role: HS, isi: function () {
-    var mulai = null, wadah = h('div');
+    // Rentang: 2 minggu (bawaan di HP) atau 1 bulan kalender (bawaan di layar lebar); pilihan terakhir diingat
+    var KUNCI = 'triputri_rentang_kalender', mulai = null, wadah = h('div');
+    var rentang = localStorage.getItem(KUNCI) || (window.matchMedia('(min-width: 860px)').matches ? 'bulan' : 'minggu');
+    var NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    var awalBulan = function (t) { return t.slice(0, 8) + '01'; };
+    var geserBulan = function (t, n) { var y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + ('0' + (m + 1)).slice(-2) + '-01'; };
     function muat() {
       A.ganti(wadah, A.memuat(2));
       A.api('hsPapan').then(function (d) {
-        mulai = mulai || d.hariIni;
-        var hari = []; for (var i = 0; i < 14; i++) hari.push(geser(mulai, i));
+        if (!mulai) mulai = rentang === 'bulan' ? awalBulan(d.hariIni) : d.hariIni;
+        var n = rentang === 'bulan' ? malam(mulai, geserBulan(mulai, 1)) : 14, hari = [];
+        for (var i = 0; i < n; i++) hari.push(geser(mulai, i));
+        var akhir = hari[hari.length - 1];
+        var judul = rentang === 'bulan' ? NAMA_BULAN[Number(mulai.slice(5, 7)) - 1] + ' ' + mulai.slice(0, 4) : tgl(mulai) + ' – ' + tgl(akhir);
+        var libur = function (t) { var w = new Date(t + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6; };
+        var kelasHari = function (t) { return (t === d.hariIni ? '.hari-ini' : '') + (libur(t) ? '.libur' : ''); };
         var kepala = h('tr', h('th.kamar-kol', 'Kamar'), hari.map(function (t) {
           var w = new Date(t + 'T00:00:00Z').getUTCDay();
-          return h('th' + (t === d.hariIni ? '.hari-ini' : '') + (w === 0 || w === 6 ? '.libur' : ''), h('span', ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][w]), h('b', t.slice(8, 10)));
+          return h('th' + kelasHari(t), h('span', ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][w]), h('b', String(Number(t.slice(8, 10)))));
         }));
-        var baris = d.kamar.map(function (k) {
-          var sel = [h('th.kamar-kol', k.nama)], i = 0;
+        var barisKamar = function (k) {
+          var sel = [h('th.kamar-kol', k.nama, k.tipe && h('small', k.tipe))], i = 0;
           while (i < hari.length) {
             var t = hari[i], r = d.reservasi.filter(function (x) { return x.kamar === k.id && x.checkin <= t && t < x.checkout; })[0];
-            if (!r) { sel.push(h('td.kosong', { tabindex: 0, 'aria-label': 'Pesan ' + k.nama + ' ' + t, onclick: (function (tt) { return function () { formPesan(d, { kamar: k.id, tanggal: tt }); }; })(t) })); i++; continue; }
+            if (!r) { sel.push(h('td.kosong' + kelasHari(t), { tabindex: 0, 'aria-label': 'Pesan ' + k.nama + ' ' + t, onclick: (function (tt) { return function () { formPesan(d, { kamar: k.id, tanggal: tt }); }; })(t) })); i++; continue; }
             var span = 1; while (i + span < hari.length && hari[i + span] < r.checkout) span++;
-            sel.push(h('td.terisi.' + r.status, { colspan: span, tabindex: 0, title: r.tamu, onclick: (function (g) { return function () { detail(g); }; })(r.grup) }, h('span', r.tamu)));
+            var lanjutKiri = r.checkin < hari[0], lanjutKanan = r.checkout > geser(akhir, 1);
+            sel.push(h('td.terisi.' + r.status, { colspan: span, tabindex: 0, title: r.tamu + ' · ' + tgl(r.checkin) + ' – ' + tgl(r.checkout), onclick: (function (g) { return function () { detail(g); }; })(r.grup) },
+              h('span.bar-tamu' + (lanjutKiri ? '.dari-kiri' : '') + (lanjutKanan ? '.ke-kanan' : ''), r.tamu)));
             i += span;
           }
           return h('tr', sel);
+        };
+        // Dua homestay: kamar dikelompokkan per lokasi
+        var dua = d.lokasi.length > 1 && d.kamar.some(function (k) { return k.lokasi === 'gym'; }) && d.kamar.some(function (k) { return k.lokasi === 'toko'; });
+        var badan = (dua ? ['toko', 'gym'] : ['']).reduce(function (a, l) {
+          var isi = d.kamar.filter(function (k) { return !l || k.lokasi === l; });
+          if (dua && isi.length) a.push(h('tr.kal-grup', h('th', { colspan: hari.length + 1 }, h('span', d.namaLokasi[l] || ('Lokasi ' + l)))));
+          return a.concat(isi.map(barisKamar));
+        }, []);
+        // Baris bawah: berapa kamar terisi tiap malam
+        var terisi = h('tr.kal-terisi', h('th.kamar-kol', 'Terisi'), hari.map(function (t) {
+          var x = d.kamar.filter(function (k) { return d.reservasi.some(function (r) { return r.kamar === k.id && r.checkin <= t && t < r.checkout && r.status !== 'batal'; }); }).length;
+          return h('td' + kelasHari(t) + (x === d.kamar.length && x ? '.penuh' : ''), String(x));
+        }));
+        var pilihRentang = A.pilihTombol('rentang-kalender', [['minggu', '2 minggu'], ['bulan', '1 bulan']], rentang, function (v) {
+          rentang = v; localStorage.setItem(KUNCI, v); mulai = v === 'bulan' ? awalBulan(mulai) : (mulai.slice(0, 7) === d.hariIni.slice(0, 7) ? d.hariIni : mulai); muat();
         });
-        A.ganti(wadah, h('div.alat-kalender',
-          h('button', { type: 'button', onclick: function () { mulai = geser(mulai, -7); muat(); } }, '← Minggu lalu'),
-          h('button', { type: 'button', onclick: function () { mulai = d.hariIni; muat(); } }, 'Hari ini'),
-          h('button', { type: 'button', onclick: function () { mulai = geser(mulai, 7); muat(); } }, 'Minggu depan →')),
-          h('p.redup', 'Ketuk kotak kosong untuk memesan, atau nama tamu untuk membuka detailnya.'),
-          h('div.gulir.kalender-gulir', h('table.kalender', h('thead', kepala), h('tbody', baris))),
-          h('p.legenda', h('span.terisi.menginap', 'Menginap'), h('span.terisi.pesan', 'Dipesan'), h('span.terisi.selesai', 'Selesai')));
+        pilihRentang.classList.add('pil');
+        var langkah = function (arah) { mulai = rentang === 'bulan' ? geserBulan(mulai, arah) : geser(mulai, 7 * arah); muat(); };
+        A.ganti(wadah,
+          h('div.alat-kalender',
+            h('div.nav-kalender',
+              h('button', { type: 'button', 'aria-label': rentang === 'bulan' ? 'Bulan sebelumnya' : 'Minggu sebelumnya', onclick: function () { langkah(-1); } }, '‹'),
+              h('b.judul-kalender', judul),
+              h('button', { type: 'button', 'aria-label': rentang === 'bulan' ? 'Bulan berikutnya' : 'Minggu berikutnya', onclick: function () { langkah(1); } }, '›'),
+              h('button.hari-ini-btn', { type: 'button', onclick: function () { mulai = rentang === 'bulan' ? awalBulan(d.hariIni) : d.hariIni; muat(); } }, 'Hari ini')),
+            pilihRentang),
+          h('div.gulir.kalender-gulir', h('table.kalender.rentang-' + rentang, h('thead', kepala), h('tbody', badan), h('tfoot', terisi))),
+          h('div.kaki-kalender', h('p.legenda', h('span.terisi.menginap', 'Menginap'), h('span.terisi.pesan', 'Dipesan'), h('span.terisi.selesai', 'Selesai')),
+            h('p.redup', 'Ketuk kotak kosong untuk memesan, atau nama tamu untuk membuka detailnya.')));
+        var kolHariIni = wadah.querySelector('thead th.hari-ini');
+        // Kalender lebih lebar dari layar: geser ke hari ini (kolom kamar tetap terlihat)
+        if (kolHariIni) setTimeout(function () { var g = wadah.querySelector('.kalender-gulir'); if (g.scrollWidth > g.clientWidth) g.scrollLeft = Math.max(0, kolHariIni.offsetLeft - 160); }, 0);
       }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
