@@ -65,7 +65,7 @@
     var statusBayar = A.pilihTombol('status-bayar', [['belum', 'Belum bayar'], ['lunas', 'Sudah lunas'], ['sebagian', 'Bayar sebagian']], 'belum', function () { hitung(); });
     var caraBayar = A.pilihTombol('cara-bayar-pesan', bayarPilihan(), admin ? 'ota' : 'tunai'), jumlahBayar = A.uang({});
     var kolomJumlahBayar = A.kolom('Jumlah yang sudah dibayar', jumlahBayar), kolomCara = A.kolom('Dibayar lewat', caraBayar);
-    var bagianBayar = h('section.bayar-pesan', h('h3', 'Pembayaran'), A.kolom('Status pembayaran', statusBayar), kolomCara, kolomJumlahBayar,
+    var bagianBayar = h('section.bayar-pesan', A.kolom('Status pembayaran', statusBayar), kolomCara, kolomJumlahBayar,
       h('p.redup', 'Yang sudah lunas tidak perlu ditagih lagi saat tamu datang. Yang sebagian: sisanya tampil di papan kamar.'));
     jumlahBayar.addEventListener('input', function () { hitung(); });
     var harga = A.uang({ required: true }, r.harga), kolomHarga = A.kolom('Harga per malam', harga, ' ');
@@ -73,10 +73,23 @@
     var kolomAlasan = A.kolom('Alasan harga khusus', alasanHarga), hargaTadi = r.kamar || '';
     var catatan = h('input', { maxlength: 200, value: r.catatan || '' });
     var langsung = h('input', { type: 'checkbox' }), kolomLangsung = h('label.centang', langsung, 'Tamu sudah datang (langsung check-in)');
-    var ringkas = h('div.kotak-hasil', { 'aria-live': 'polite' }), saran = h('div'), dlg = null;
+    var ringkas = h('div.kotak-hasil', { 'aria-live': 'polite' }), saran = h('div'), dlg = null, pilihKosong = h('div.kamar-kosong');
+    // Kamar yang kosong di tanggal yang dipilih (dari data papan; server tetap memeriksa bentrok)
+    function gambarKosong() {
+      if (menginap || !masuk.value || !keluar.value || keluar.value <= masuk.value) { A.ganti(pilihKosong); return; }
+      var kosong = d.kamar.filter(function (k) {
+        return !d.reservasi.some(function (x) { return x.kamar === k.id && x.id !== r.id && (x.status === 'pesan' || x.status === 'menginap') && x.checkin < keluar.value && masuk.value < x.checkout; });
+      });
+      A.ganti(pilihKosong, h('p.redup', kosong.length ? kosong.length + ' kamar kosong untuk ' + tgl(masuk.value) + ' – ' + tgl(keluar.value) + '. Ketuk untuk memilih.' : 'Tidak ada kamar kosong di tanggal ini.'),
+        kosong.length > 0 && h('div.pilih-kamar', kosong.map(function (k) {
+          return h('button' + (kamar.value === k.id ? '.dipilih' : ''), { type: 'button', 'aria-pressed': kamar.value === k.id ? 'true' : 'false', onclick: function () { kamar.value = k.id; hitung(); } },
+            h('b', k.nama), h('span', (k.tipe ? k.tipe + ' · ' : '') + A.rp(k.harga)));
+        })));
+    }
     var hargaKamar = function () { var k = d.kamar.filter(function (x) { return x.id === kamar.value; })[0]; return k ? k.harga : 0; };
 
     function hitung() {
+      gambarKosong();
       // Ganti kamar = isi ulang dengan harga kamar itu (format ribuan, tanpa memicu event input)
       if (kamar.value !== hargaTadi) { hargaTadi = kamar.value; harga.value = hargaKamar() ? A.rp(hargaKamar()).replace('Rp', '') : ''; }
       var khusus = !!kamar.value && harga.nilai() !== hargaKamar();
@@ -94,12 +107,14 @@
     [kamar, masuk, keluar, sumber].forEach(function (x) { x.addEventListener('change', hitung); }); harga.addEventListener('input', hitung);
     masuk.addEventListener('change', function () { if (keluar.value <= masuk.value) keluar.value = geser(masuk.value, 1); hitung(); });
     hitung();
+    var langkah = function (no, judul, isi) { return h('div.langkah', h('h3', h('span.no-langkah', no), judul), isi); };
     var form = A.form([
-      A.kolom('Kamar', kamar), h('div.dua', A.kolom('Check-in', masuk), A.kolom('Check-out', keluar)), ringkas, saran,
-      A.kolom('Nama tamu', tamu), h('div.dua', A.kolom('Nomor HP / WA', hp), A.kolom('Jumlah orang', orang)), h('div.dua', A.kolom('Asal / negara (boleh kosong)', asal), A.kolom('No. KTP / paspor', identitas)),
-      admin ? A.kolom('Sumber pemesanan', sumber) : h('p.redup', 'Sumber: Langsung. Booking dari aplikasi (Traveloka, Booking.com, dll.) dimasukkan admin.'),
-      kolomHarga, kolomAlasan, !r.id && bagianBayar, A.kolom('Catatan (boleh kosong)', catatan), kolomLangsung,
-      menginap && h('p.redup', 'Tamu sudah menginap, jadi kamar dan tanggal check-in terkunci. Untuk tambah malam pakai Extend.')
+      langkah('1', 'Tanggal & kamar', [h('div.dua', A.kolom('Check-in', masuk), A.kolom('Check-out', keluar)), A.kolom('Kamar', kamar), pilihKosong, saran,
+        menginap && h('p.redup', 'Tamu sudah menginap, jadi kamar dan tanggal check-in terkunci. Untuk tambah malam pakai Extend.')]),
+      langkah('2', 'Data tamu', [A.kolom('Nama tamu', tamu), h('div.dua', A.kolom('Nomor HP / WA', hp), A.kolom('Jumlah orang', orang)), h('div.dua', A.kolom('Asal / negara (boleh kosong)', asal), A.kolom('No. KTP / paspor', identitas))]),
+      langkah('3', 'Harga & pembayaran', [admin ? A.kolom('Sumber pemesanan', sumber) : h('p.redup', 'Sumber: Langsung. Booking dari aplikasi (Traveloka, Booking.com, dll.) dimasukkan admin.'),
+        kolomHarga, kolomAlasan, ringkas, !r.id && bagianBayar]),
+      A.kolom('Catatan (boleh kosong)', catatan), kolomLangsung
     ], 'Simpan reservasi', function () {
       A.ganti(saran);
       var n = malam(masuk.value, keluar.value), sb = statusBayar.nilai();
@@ -550,8 +565,12 @@
     if (tanpaLokasi()) return tanpaLokasi();
     return A.api('hsPapan').then(function (d) {
       if (!d.kamar.length) return h('div.sempit', h('p.sapaan', 'Belum ada kamar'), h('p', 'Minta admin menambahkan kamar di Pengaturan Homestay.'));
-      return h('div.sempit', h('p.redup', 'Untuk tamu yang datang atau menghubungi langsung. Booking dari Traveloka, Booking.com, dan aplikasi lain dimasukkan admin.'),
-        h('section.kartu', formPesan(d, { halaman: true })));
+      var terisi = d.kamar.filter(function (k) { return d.reservasi.some(function (x) { return x.kamar === k.id && x.status !== 'batal' && x.checkin <= d.hariIni && d.hariIni < x.checkout && (x.status === 'pesan' || x.status === 'menginap'); }); }).length;
+      return h('div.sempit.halaman-pesan',
+        h('div.tamu-atas.pesan-atas', h('div.tamu-ringkas.tiga', h('div.angka-tamu', h('b', String(d.kamar.length - terisi)), h('span', 'kamar kosong malam ini')),
+          h('div.angka-tamu', h('b', String(terisi)), h('span', 'terisi / dipesan')), h('div.angka-tamu', h('b', String(d.kamar.length)), h('span', 'kamar'))),
+          h('p.redup', 'Untuk tamu yang datang atau menghubungi langsung. Booking dari Traveloka, Booking.com, dan aplikasi lain dimasukkan admin.')),
+        h('section.kartu.kartu-pesan', formPesan(d, { halaman: true })));
     });
   } };
 

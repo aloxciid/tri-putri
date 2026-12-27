@@ -87,8 +87,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.ok(await d.getByLabel('Alasan harga khusus').isHidden());
   await d.getByLabel('Harga per malam').fill('200000'); assert.ok(await d.getByLabel('Alasan harga khusus').isVisible());
   await d.getByLabel('Alasan harga khusus').fill('Tamu langganan'); await d.getByLabel('Alasan harga khusus').scrollIntoViewIfNeeded(); await foto(hp, 'h15-harga-khusus');
+  assert.ok(await d.locator('.kamar-kosong .pilih-kamar button').count() > 0); await d.locator('.langkah').first().scrollIntoViewIfNeeded(); await foto(hp, 'h3b-kamar-kosong');
   await d.locator('button:text-is("Simpan reservasi")').click(); await d.locator('.saran').waitFor();
-  await d.locator('.pilih-kamar button:has-text("102")').click(); await d.locator('button:text-is("Simpan reservasi")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
+  await d.locator('.saran .pilih-kamar button:has-text("102")').click(); await d.locator('button:text-is("Simpan reservasi")').click(); await d.waitFor({ state: 'detached' }); await siap(hp);
   await hp.reload(); await siap(hp); await foto(hp, 'h4-papan');
 
   // Buka kamar 101 -> tamu -> extend (bentrok dengan Budi) -> pindah kamar
@@ -158,6 +159,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(teksPdf, /RECEIPT/); assert.match(teksPdf, /Anna\s+Schmidt/); assert.match(teksPdf, /Balance due:\s+Rp450\.000/); assert.match(teksPdf, /One Million Rupiah/);
   await det.locator('.dialog-kepala button').click(); await siap(hp);
 
+  await nav(hp, 'Reservasi Langsung'); await hp.locator('.kartu-pesan .langkah').first().waitFor(); assert.match(await hp.locator('.pesan-atas').innerText(), /kamar kosong malam ini/); await foto(hp, 'h3c-reservasi-langsung');
   await nav(hp, 'Kalender Kamar'); await hp.locator('table.kalender').waitFor(); await foto(hp, 'h8-kalender');
   await nav(hp, 'Tamu'); await foto(hp, 'h9-tamu');
   await hp.click('.segmen label:has-text("Akan datang")'); assert.match(await hp.locator('.tamu-baris').first().innerText(), /Datang/); await foto(hp, 'h9b-tamu-datang');
