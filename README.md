@@ -131,6 +131,8 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 - **Ukuran kertas cetak**: F4, A4, atau A5, dipilih setiap kali mencetak formulir atau kwitansi (pilihan awal diatur di Pengaturan Homestay). Di A5 tulisan dibuat lebih kecil supaya muat satu lembar.
 
+- **Bagikan PDF**: formulir tamu dan kwitansi bisa dijadikan PDF (F4/A4/A5) langsung di HP lalu dibagikan lewat menu bagikan (WhatsApp, email); di komputer PDF diunduh. PDF disusun di perangkat sendiri tanpa pustaka luar (docs/js/pdf.js), berisi teks asli, sehingga aturan keamanan halaman (CSP, Trusted Types) tetap ketat.
+
 ## Rental motor
 
 Menu sendiri (Homestay → Rental motor). Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym, dan diurus staff homestay mana pun.

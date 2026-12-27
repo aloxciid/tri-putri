@@ -139,6 +139,21 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(kw, /RECEIPT/); assert.match(kw, /Received from:\s*Anna Schmidt/); assert.match(kw, /Balance due: Rp450\.000/); assert.match(kw, /Amount in words:/i); assert.match(kw, /Received by/);
   await hp.screenshot({ path: path.join(OUT, 'h25-kwitansi.png'), fullPage: true }); // tampilan cetak memakai lebar kertas F4
   await hp.emulateMedia({ media: 'screen' }); await hp.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  // Bagikan PDF (di browser uji tidak ada menu bagikan, jadi PDF diunduh)
+  await det.locator('button:text-is("Cetak kwitansi")').click(); const pk3 = hp.locator('dialog').last();
+  await pk3.locator('.segmen label:has-text("A5")').click();
+  const [unduhan] = await Promise.all([hp.waitForEvent('download', { timeout: 30000 }), pk3.locator('button.tombol-pdf').click()]);
+  assert.strictEqual(unduhan.suggestedFilename(), 'Receipt-Anna-Schmidt.pdf');
+  const berkasPdf = path.join(OUT, 'h26-kwitansi.pdf'); await unduhan.saveAs(berkasPdf);
+  assert.strictEqual(fs.readFileSync(berkasPdf).slice(0, 5).toString(), '%PDF-');
+  assert.strictEqual(await hp.locator('.pdf-render').count(), 0);
+  const teksPdf = require('child_process').execFileSync('pdftotext', ['-layout', berkasPdf, '-']).toString();
+  await det.locator('button:text-is("Cetak formulir tamu")').click(); const pk4 = hp.locator('dialog').last();
+  const [unduhan2] = await Promise.all([hp.waitForEvent('download', { timeout: 30000 }), pk4.locator('button.tombol-pdf').click()]);
+  assert.strictEqual(unduhan2.suggestedFilename(), 'Formulir-tamu-Anna-Schmidt.pdf'); await unduhan2.saveAs(path.join(OUT, 'h27-formulir.pdf'));
+  const teksForm = require('child_process').execFileSync('pdftotext', ['-layout', path.join(OUT, 'h27-formulir.pdf'), '-']).toString();
+  assert.match(teksForm, /Guest Name\s*:\s*Anna Schmidt/); assert.match(teksForm, /C01X00T47/); assert.match(teksForm, /101 -> 102/);
+  assert.match(teksPdf, /RECEIPT/); assert.match(teksPdf, /Anna\s+Schmidt/); assert.match(teksPdf, /Balance due:\s+Rp450\.000/); assert.match(teksPdf, /One Million Rupiah/);
   await det.locator('.dialog-kepala button').click(); await siap(hp);
 
   await nav(hp, 'Kalender Kamar'); await hp.locator('table.kalender').waitFor(); await foto(hp, 'h8-kalender');

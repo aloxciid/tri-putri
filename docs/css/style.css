@@ -189,8 +189,17 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
 @page a5 { size: 148mm 210mm; margin: 8mm; }
 @media print {
   body.mencetak #cetak-formulir.kertas-f4 { page: f4; } body.mencetak #cetak-formulir.kertas-a4 { page: a4; } body.mencetak #cetak-formulir.kertas-a5 { page: a5; }
-  /* A5: lebih kecil dan rapat supaya satu lembar muat */
   body.mencetak #cetak-formulir.kertas-a5 { padding: 0; font-size: 11px; }
+}
+/* PDF: lembar ditata di luar layar selebar isi kertas (96 px/inci) */
+.pdf-render { position: fixed; left: -10000px; top: 0; background: #fff; font-family: Arial, Helvetica, 'Liberation Sans', Roboto, sans-serif; }
+.pdf-render * { font-family: inherit !important; }
+.pdf-render.pdf-f4 { width: 707px; } .pdf-render.pdf-a4 { width: 703px; } .pdf-render.pdf-a5 { width: 499px; }
+.pdf-render .formulir-tamu { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; }
+.pdf-render .form-baris { grid-template-columns: 150px 12px 1fr; }
+.pdf-render .kertas-a5 { font-size: 11px; }
+/* A5: lebih kecil dan rapat supaya satu lembar muat (cetak dan PDF) */
+@media all {
   .kertas-a5 .form-logo { width: 54px; height: 54px; }
   .kertas-a5 .form-nama { font-size: 22px; } .kertas-a5 .form-sub { font-size: 14px; } .kertas-a5 .form-kop { margin-bottom: 8px; padding-bottom: 6px; }
   .kertas-a5 .form-isi { gap: 5px; } .kertas-a5 .form-baris { grid-template-columns: 105px 10px 1fr; } .kertas-a5 .form-baris b { min-height: 16px; }
@@ -598,6 +607,7 @@ form > *, .kolom, .dua > * { min-width: 0; }
 input[type=date], input[type=month] { min-width: 0; max-width: 100%; }
 /* Formulir dan kwitansi tetap rapi di layar sempit (pratinjau cetak di HP) */
 .formulir-tamu { box-sizing: border-box; width: 100%; overflow-wrap: anywhere; }
+.tombol-pdf { margin-top: 10px; }
 .form-kop { flex-wrap: wrap; }
 .kw-judul { min-width: 0; }
 .kw-tabel { table-layout: fixed; }

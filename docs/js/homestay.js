@@ -147,12 +147,12 @@
 
   // ---------- Detail tamu (tagihan) ----------
   /** Formulir tamu untuk dicetak dan ditandatangani, seperti formulir kertas homestay. */
-  function cetakFormulir(d, kertas) {
+  function cetakFormulir(d, kertas, mode) {
     var seg = d.reservasi.filter(function (r) { return r.status !== 'batal'; }), r0 = seg[0] || d.reservasi[0], akhir = seg[seg.length - 1] || r0;
     var tglInggris = function (t) { return new Date(t + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
     var baris = function (k, v) { return h('div.form-baris', h('span', k), h('span.titik', ':'), h('b', v || '')); };
     var motor = (d.rental || []).filter(function (v) { return v.status !== 'batal'; });
-    var lembar = h('div.formulir-tamu', { id: 'cetak-formulir' },
+    var lembar = h('div.formulir-tamu',
       h('div.form-kop', h('img.form-logo', { src: 'img/logo-cetak.png', alt: 'Tri Putri' }),
         h('div', h('b.form-nama', 'TRI PUTRI'), h('span.form-sub', 'Homestay'), d.kop && d.kop.alamat && h('small', d.kop.alamat), d.kop && d.kop.kontak && h('small', d.kop.kontak))),
       h('div.form-isi',
@@ -166,6 +166,7 @@
         }) : [baris('Rate /day', ''), baris('Time', '')],
         h('div.form-ttd', h('span', 'Guest Signature'), h('span.garis-ttd'), h('span', '( ' + r0.tamu + ' )')),
         h('p.form-terima', 'Enjoy your time... Thank you')));
+    if (mode === 'pdf') return bagikanPdf(lembar, kertas, namaBerkas('Formulir-tamu', d.reservasi[0].tamu));
     cetakLembar(lembar, d, kertas);
   }
 
@@ -174,10 +175,16 @@
   /** Pilih ukuran kertas sebelum mencetak; yang terpilih awal mengikuti Pengaturan Homestay. */
   function pilihKertas(judul, d, cetak) {
     var awal = (d.kop && d.kop.kertas) || 'F4', pilih = A.pilihTombol('kertas-saat-cetak', KERTAS, awal);
-    var dk = A.dialog(judul, A.form([A.kolom('Ukuran kertas', pilih, 'F4 215 × 330 mm · A4 210 × 297 mm · A5 148 × 210 mm. Samakan dengan kertas di printer.')], 'Cetak', function () {
+    var dk = A.dialog(judul, h('div', A.form([A.kolom('Ukuran kertas', pilih, 'F4 215 × 330 mm · A4 210 × 297 mm · A5 148 × 210 mm. Samakan dengan kertas di printer.')], 'Cetak', function () {
       var k = pilih.nilai(); dk.close(); cetak(d, k);
-    }));
+    }), h('button.lebar.tombol-pdf', { type: 'button', onclick: function () { var k = pilih.nilai(); dk.close(); cetak(d, k, 'pdf'); } }, 'Bagikan PDF (WhatsApp, email, dll.)')));
   }
+
+  function bagikanPdf(lembar, kertas, nama) {
+    A.pesan('Menyiapkan PDF…');
+    return A.lembarKePdf(lembar, kertas).then(function (b) { A.bagikanBerkas(b, nama); }, function (e) { A.pesan('PDF gagal dibuat: ' + e.message, true); });
+  }
+  var namaBerkas = function (awal, tamu) { return awal + '-' + String(tamu || 'tamu').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf'; };
 
   function cetakLembar(lembar, d, kertas) {
     var lama = document.getElementById('cetak-formulir');
@@ -219,7 +226,7 @@
   }
 
   /** Kwitansi tertulis untuk dicetak (F4): rincian, pembayaran, terbilang, tanda tangan. */
-  function cetakKwitansi(d, kertas) {
+  function cetakKwitansi(d, kertas, mode) {
     var r0 = d.reservasi[0], en = r0.asal && !/indonesia|lokal|^wni$/i.test(r0.asal);
     var L = en ? { j: 'RECEIPT', no: 'No.', tgl: 'Date', dari: 'Received from', urai: 'Description', jml: 'Amount', kamar: 'Room', malam: 'night(s)', tot: 'Total', bayar: 'Payments',
       dibayar: 'Total paid', sisa: 'Balance due', lunas: 'PAID IN FULL', terb: 'Amount in words', mata: 'rupiah', tamu: 'Guest', terima: 'Received by', motor: 'Motorbike',
@@ -251,6 +258,7 @@
       h('p.kw-terbilang', L.terb + ': ', h('i', terbilang(d.dibayar, en) + ' ' + L.mata)),
       d.bonToko && d.bonToko.saldo > 0 && h('p.redup', L.toko + ': ' + A.rp(d.bonToko.saldo)),
       h('div.kw-ttd', h('div', h('span', L.tamu), h('span.garis-ttd'), h('span', r0.tamu)), h('div', h('span', L.terima), h('span.garis-ttd'), h('span', A.user.nama))));
+    if (mode === 'pdf') return bagikanPdf(lembar, kertas, namaBerkas(en ? 'Receipt' : 'Kwitansi', r0.tamu));
     cetakLembar(lembar, d, kertas);
   }
   A.cetakKwitansiTamu = cetakKwitansi;
