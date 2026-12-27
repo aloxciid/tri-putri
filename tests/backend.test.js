@@ -153,6 +153,11 @@ cek('reset akun: password lama mati', () => {
 });
 cek('sesi habis karena diam', () => { tolak(api('profil', {}, tokBos), 'SESI'); });
 const masukBos = () => { maju(1); tokBos = ok(api('masuk', { username: bos.user, kunci: K, kode: totp(rahasia) })).token; konfirm(tokBos, K); };
+cek('sesi superadmin: tetap masuk setelah 7 jam tidak dipakai, keluar setelah lebih dari 8 jam', () => {
+  masukBos(); maju(7 * 60); ok(api('profil', {}, tokBos));
+  maju(8 * 60 + 5); tolak(api('profil', {}, tokBos), 'SESI');
+  masukBos();
+});
 cek('maksimal 3 perangkat; ganti password mengeluarkan yang lain', () => {
   const a = akun.staffgym, t = [];
   for (let i = 0; i < 4; i++) { maju(1); t.push(ok(api('masuk', { username: a.username, kunci: a.k })).token); }

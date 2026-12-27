@@ -72,4 +72,22 @@ cek('tutup susulan gym: pelunasan belakangan masuk hari pelunasannya', () => {
   tolak(api('gymKasir', { sampai: 'kemarin' }, adm()), '', /Tanggal/);
   assert.strictEqual(ctx.periksaLog_(), '');
 });
+cek('uang galon/tabung gas tidak dihitung sebagai laba (hanya masuk laci); barang pakai gym jadi biaya gym', () => {
+  setJam('2027-06-14T10:00:00+08:00'); masuk();
+  const at = ok(api('tokoAtur', {}, adm())); ok(api('tokoSimpanAtur', { galon: at.galon.map((g) => Object.assign({}, g, { tambah: 5 })) }, adm()));
+  const lapSebelum = ok(api('laporan', { bulan: '2027-06' }, adm())).bulan.ringkas;
+  ok(api('tokoSimpan', { jenis: 'galon', item: at.galon[0].id, jumlah: 2 }, toko()));
+  ok(api('tokoSimpan', { jenis: 'untukgym', nama: 'Tisu', nominal: 25000 }, toko()));
+  let h = ok(api('tokoHariIni', {}, adm()));
+  // Tutup tanggal 12 dan 13 (tidak ada catatan toko), lalu 14
+  ['2027-06-12', '2027-06-13'].forEach((tg) => { const p = ok(api('tokoHariIni', { sampai: tg }, adm())), s = p.uangKemarin + p.ringkasan.kas; ok(api('tokoTutup', { tanggal: tg, penjualan: 0, laba: 0, fisik: s, setor: 0, seharusnya: s }, adm())); });
+  h = ok(api('tokoHariIni', {}, adm()));
+  assert.strictEqual(h.ringkasan.kas, 2 * at.galon[0].harga - 25000); // galon menambah uang laci, barang pakai gym mengurangi
+  const s = h.uangKemarin + 1000000 + h.ringkasan.kas;
+  ok(api('tokoTutup', { tanggal: '2027-06-14', penjualan: 1000000, laba: 100000, fisik: s, setor: 0, seharusnya: s }, adm()));
+  const lap = ok(api('laporan', { bulan: '2027-06' }, adm())).bulan;
+  assert.strictEqual(lap.ringkas.labaToko - lapSebelum.labaToko, 100000); // hanya laba iPos, tanpa uang galon
+  assert.strictEqual(lap.toko.galon, 2 * at.galon[0].harga); // tetap tercatat terpisah
+  assert.strictEqual(lap.ringkas.untukGym, 25000); assert.strictEqual(lap.ringkas.gymBersih, lap.ringkas.gym - lap.ringkas.modalMinuman - 25000 - lap.ringkas.kasGym);
+});
 console.log('\n' + n + ' pengujian tutup kasir lulus');
