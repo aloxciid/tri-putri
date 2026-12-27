@@ -145,6 +145,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.ok(kotak.x > 250 && kotak.y > 750 && logo.x < 30, 'tombol menu di kanan bawah, logo di kiri atas');
   await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, 't9-menu-staff');
   assert.ok((await hp.locator('nav.samping').boundingBox()).x <= 0, 'sidebar keluar dari kiri'); await nav(hp, 'Bon Pelanggan'); await siap(hp); await foto(hp, 't10-bon');
+  await hp.click('.halaman-bon li.klik:has-text("Bu Sabar")'); const bd = hp.locator('dialog').last(); assert.match(await bd.innerText(), /Sisa bon Rp250\.000[\s\S]*Bon/);
+  await foto(hp, 't10b-detail-bon'); await bd.locator('button:text-is("Bayar bon")').click(); const fb = hp.locator('dialog').last();
+  assert.strictEqual(await fb.getByLabel('Pelanggan').inputValue(), 'Bu Sabar'); await fb.locator('.dialog-kepala button').click();
 
   // Tombol kembali HP: dialog tertutup dulu, lalu halaman sebelumnya, lalu peringatan sebelum keluar
   const judul = () => hp.locator('h1#judul').innerText();

@@ -1072,3 +1072,18 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .stok-baris.menipis b.stok { color: #9a5b00; }
 .tanda.habis { background: #f9e0dc; color: var(--merah); }
 .halaman-stok .tab-halaman { max-width: none; }
+
+/* ---------- Bon pelanggan ---------- */
+.halaman-bon .ringkas-kas { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.bon-tombol { display: flex; gap: 8px; flex-wrap: wrap; }
+.bon-bayar { min-height: 46px; padding: 10px 18px; border: 1px solid #6d5f35; border-radius: 10px; background: none; color: var(--emas); font-weight: 700; }
+.bon-bayar:hover { background: #2b2618; border-color: var(--emas); }
+.halaman-bon .daftar li.tamu-baris { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.halaman-bon .nominal { font-size: 17px; white-space: nowrap; }
+.bon-lama { margin-top: 14px; text-decoration: none; font-weight: 600; }
+.aksi-member.dua { grid-template-columns: 1fr 1fr; }
+.riwayat-bon li { padding: 10px 0; }
+.riwayat-bon .nominal { white-space: nowrap; }
+@media (max-width: 520px) { .bon-tombol { width: 100%; } .bon-tombol > button { flex: 1; justify-content: center; } }
+.halaman-bon .tamu-baris .kanan { flex: none; width: auto; }
+@media (max-width: 480px) { .aksi-member.dua { grid-template-columns: 1fr 1fr; } .aksi-member.dua .utama { grid-column: auto; } }

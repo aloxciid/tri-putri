@@ -444,30 +444,48 @@
     return A.api('tokoBon').then(function (d) {
       var ada = d.pelanggan.filter(function (p) { return p.saldo > 0; }), lunas = d.pelanggan.filter(function (p) { return p.saldo <= 0; });
       var total = ada.reduce(function (a, p) { return a + p.saldo; }, 0);
-      var item = function (p) {
-        return h('li', h('details', h('summary', h('span', p.nama), h('b', A.rp(p.saldo))),
-          p.riwayat.length ? h('ul.riwayat', p.riwayat.map(function (r) {
-            return h('li', h('span', A.tglPanjang(r.tanggal) + ' · ' + (r.jenis === 'bon' ? 'Bon' : 'Bayar' + (r.metode === 'tf' ? ' (TF)' : '')) + ' · ' + r.olehNama),
-              h('b.' + (r.jenis === 'bon' ? 'minus' : 'plus'), A.rp(r.nominal)));
+      // Catat bon / bayar bon langsung dari sini (form yang sama dengan Catatan Toko; nama boleh terisi)
+      var catat = function (jenis, nama) { A.api('tokoHariIni').then(function (x) { formulir(jenis, x, nama ? { nama: nama } : null); }, function (e) { A.pesan(e.message, true); }); };
+      var akhir = function (p) { return p.riwayat[0]; };
+      var keterangan = function (r) { return r ? (r.jenis === 'bon' ? 'bon ' : 'bayar ' + (r.metode === 'tf' ? '(TF) ' : '')) + A.rp(r.nominal) + ' · ' + A.tglPanjang(r.tanggal) : 'riwayat lama sudah diarsip'; };
+      var detailBon = function (p) {
+        var dlg = A.dialog(p.nama, h('div.member-detail',
+          h('div.status-member', h('p.hasil-kas.' + (p.saldo > 0 ? 'lebih' : 'pas'), p.saldo > 0 ? 'Sisa bon ' + A.rp(p.saldo) : 'Lunas')),
+          h('div.aksi-member.dua',
+            p.saldo > 0 && h('button.utama', { type: 'button', onclick: function () { dlg.close(); catat('bayarbon', p.nama); } }, 'Bayar bon'),
+            h('button', { type: 'button', onclick: function () { dlg.close(); catat('bon', p.nama); } }, 'Tambah bon')),
+          h('h3', 'Riwayat (' + p.riwayat.length + ' terakhir)'),
+          p.riwayat.length ? h('ul.daftar.riwayat-bon', p.riwayat.map(function (r) {
+            return h('li', h('div', h('b', r.jenis === 'bon' ? 'Bon' : 'Bayar bon' + (r.metode === 'tf' ? ' (transfer)' : ' (tunai)')), h('span.redup', A.tglPanjang(r.tanggal) + ' · ' + r.olehNama)),
+              h('b.nominal.' + (r.jenis === 'bon' ? 'minus' : 'plus'), (r.jenis === 'bon' ? '+' : '−') + A.rp(r.nominal)));
           })) : h('p.redup', 'Riwayat lama sudah diarsip.')));
+        dlg.classList.add('lebar');
       };
-      return h('div.sempit',
-        h('section.ringkas-kas', h('p', 'Total bon belum dibayar'), h('p.besar', A.rp(total)), h('p.redup', ada.length + ' pelanggan')),
-        d.admin && h('button', { type: 'button', onclick: function () {
+      var item = function (p) {
+        var inisial = p.nama.split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase();
+        return h('li.klik.tamu-baris', { tabindex: 0, role: 'button', onclick: function () { detailBon(p); }, onkeydown: function (e) { if (e.key === 'Enter') detailBon(p); } },
+          h('span.avatar.tk', { 'aria-hidden': 'true' }, inisial),
+          h('div.tamu-info', h('b', p.nama), h('span.redup', 'Terakhir: ' + keterangan(akhir(p)))),
+          h('div.kanan', p.saldo > 0 ? h('b.nominal.minus', A.rp(p.saldo)) : h('span.tanda.baik', 'Lunas')));
+      };
+      var tab = A.pilihTombol('bon-tab', [['ada', 'Belum lunas (' + ada.length + ')'], ['lunas', 'Sudah lunas (' + lunas.length + ')']], 'ada', function () { w.segarkan(); });
+      tab.classList.add('pil');
+      var w = A.daftarCari({ data: d.pelanggan, kelas: 'ul.daftar.bon', per: 15, placeholder: 'Cari nama pelanggan', cari: function (p) { return p.nama; },
+        alat: lunas.length > 0 && tab, saring: function (p) { return (tab.nilai() === 'lunas') === (p.saldo <= 0); }, baris: item,
+        kosong: 'Tidak ada bon yang belum dibayar.' });
+      return h('div.sempit.halaman-bon',
+        h('section.ringkas-kas.bon-hero',
+          h('div.ringkas-kas-isi', h('p', 'Total bon belum dibayar'), h('p.besar', A.rp(total)), h('p.redup', ada.length + ' pelanggan belum lunas' + (ada.length ? ' · terbesar ' + ada[0].nama + ' ' + A.rp(ada[0].saldo) : ''))),
+          h('div.bon-tombol', h('button.tutup-di-kas', { type: 'button', onclick: function () { catat('bon'); } }, '+ Catat bon'),
+            h('button.bon-bayar', { type: 'button', onclick: function () { catat('bayarbon'); } }, 'Bayar bon'))),
+        w,
+        d.admin && h('button.polos.bon-lama', { type: 'button', onclick: function () {
           var nama = h('input', { required: true, maxlength: 40 }), n = A.uang({ required: true });
           var dlg = A.dialog('Bon lama', A.form([h('p', 'Untuk bon yang sudah ada sebelum aplikasi dipakai. Tidak memengaruhi uang kasir.'),
             A.kolom('Nama pelanggan', nama), A.kolom('Jumlah bon', n)], 'Simpan', function () {
             return A.api('tokoBonAwal', { nama: nama.value, nominal: n.nilai() }).then(function () { dlg.close(); segarkan(); });
           }));
-        } }, 'Tambah bon lama'),
-        (function () {
-          var tab = A.pilihTombol('bon-tab', [['ada', 'Belum lunas (' + ada.length + ')'], ['lunas', 'Sudah lunas (' + lunas.length + ')']], 'ada', function () { w.segarkan(); });
-          tab.classList.add('pil');
-          var w = A.daftarCari({ data: d.pelanggan, kelas: 'ul.daftar.bon', per: 15, placeholder: 'Cari nama pelanggan', cari: function (p) { return p.nama; },
-            alat: lunas.length > 0 && tab, saring: function (p) { return (tab.nilai() === 'lunas') === (p.saldo <= 0); }, baris: item,
-            kosong: 'Tidak ada bon yang belum dibayar.' });
-          return w;
-        })());
+        } }, '+ Tambah bon lama (sebelum aplikasi dipakai)'));
     });
   } };
 
