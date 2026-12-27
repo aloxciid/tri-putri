@@ -481,17 +481,26 @@
       A.ganti(wadah, A.memuat());
       A.api('tokoRiwayat', b ? { bulan: b } : {}).then(function (r) {
         bulan.value = r.bulan;
-        var x = r.rekap, angka = function (k, n, kelas) { return h('div.angka-kartu' + (kelas ? '.' + kelas : ''), h('span', k), h('b', A.rp(n || 0))); };
-        A.ganti(wadah, 
-          x.hari ? h('div.angka-grid', angka('Penjualan iPos', x.penjualan), angka('Laba iPos', x.laba), angka('Biaya admin', x.admin),
-            angka('Transfer', x.transfer), angka('Tarik tunai', x.tarik), angka('Bayar supplier', x.supplier), angka('Bon baru', x.bon),
-            angka('Rumah', x.rumah), angka('Breakfast', x.breakfast), angka('Galon / gas', x.galon), angka('Disetor ke bos', x.setor),
-            angka('Total kurang', x.kurang, x.kurang ? 'minus' : ''), angka('Total lebih', x.lebih)) : null,
-          h('p.redup', r.tutup.length + ' hari tutup kasir' + (r.arsip ? ', dibuka dari arsip' : '')),
+        var x = r.rekap, n = function (k) { return Number(x[k]) || 0; };
+        var baris = function (k, v, kelas) { return h('div.baris-ringkas' + (kelas ? '.' + kelas : ''), h('span', k), h('b', v)); };
+        var uang = function (k, kunci, kelas) { return baris(k, A.rp(n(kunci)), kelas); };
+        A.ganti(wadah,
+          x.hari ? [
+            h('section.ringkas-kas.riwayat-hero', h('p', 'Penjualan iPos · ' + A.namaBulan(r.bulan)), h('p.besar', A.rp(n('penjualan'))),
+              h('div.kas-pecah', h('span', 'Laba iPos ', h('b', A.rp(n('laba')))), h('span', 'Biaya admin ', h('b', A.rp(n('admin')))), h('span', 'Disetor ke bos ', h('b', A.rp(n('setor'))))),
+              r.arsip && h('p.redup', 'Dibuka dari arsip.')),
+            h('div.riwayat-grid',
+              h('section.kartu-ringkas.toko', h('h3', 'Tutup kasir'), baris('Hari tutup kasir', String(r.tutup.length)),
+                uang('Total kurang', 'kurang', n('kurang') ? 'minus' : ''), uang('Total lebih', 'lebih'), uang('Disetor ke bos', 'setor')),
+              h('section.kartu-ringkas.toko', h('h3', 'Layanan & uang keluar'), uang('Transfer', 'transfer'), uang('Tarik tunai', 'tarik'), uang('Bayar supplier', 'supplier'), uang('Galon / gas', 'galon')),
+              h('section.kartu-ringkas.toko', h('h3', 'Bon & barang dipakai'), uang('Bon baru', 'bon'), uang('Rumah', 'rumah'), uang('Breakfast', 'breakfast'),
+                n('stokgym') > 0 && uang('Minuman untuk gym', 'stokgym'), n('untukgym') > 0 && uang('Barang pakai gym', 'untukgym')))] : h('p.redup', 'Belum ada tutup kasir di bulan ini.'),
+          h('h2.subjudul', 'Tutup kasir (' + r.tutup.length + ')'),
           A.daftarCari({ data: r.tutup, per: 10, kosong: 'Belum ada tutup kasir di bulan ini.', baris: function (k) {
-            return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { detail(k); }, onkeydown: function (e) { if (e.key === 'Enter') detail(k); } },
-              h('div', h('b', A.tglPanjang(k.tanggal)), h('span.redup', 'Penjualan ' + A.rp(k.penjualan) + ' · ' + k.olehNama)),
-              h('span.tanda.' + (k.selisih === 0 ? 'baik' : 'awas'), k.selisih === 0 ? 'Pas' : (k.selisih < 0 ? 'Kurang ' : 'Lebih ') + A.rp(Math.abs(k.selisih))));
+            return h('li.klik.tamu-baris', { tabindex: 0, role: 'button', onclick: function () { detail(k); }, onkeydown: function (e) { if (e.key === 'Enter') detail(k); } },
+              h('span.avatar.tk', { 'aria-hidden': 'true' }, String(Number(k.tanggal.slice(8, 10)))),
+              h('div.tamu-info', h('b', A.tglPanjang(k.tanggal)), h('span.redup', 'Penjualan ' + A.rp(k.penjualan) + ' · laba ' + A.rp(k.laba || 0) + ' · ditutup ' + k.olehNama)),
+              h('div.kanan', h('span.tanda.' + (k.selisih === 0 ? 'baik' : 'awas'), k.selisih === 0 ? 'Pas' : (k.selisih < 0 ? 'Kurang ' : 'Lebih ') + A.rp(Math.abs(k.selisih)))));
           } }));
       }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
     }
@@ -515,8 +524,9 @@
       }, function (e) { A.ganti(hasilCari, h('p.galat', e.message)); });
     };
     q.addEventListener('keydown', function (e) { if (e.key === 'Enter') cari(false); });
-    return h('div', A.kolom('Bulan', bulan), h('div.alat-cari', q, h('button', { type: 'button', onclick: function () { cari(false); } }, 'Cari'),
-      h('button', { type: 'button', onclick: function () { cari(true); } }, 'Unduh CSV bulan ini')), hasilCari, wadah);
+    return h('div.riwayat-unit', h('div.alat-laporan', A.kolom('Bulan', bulan), h('div.alat-tombol', h('button', { type: 'button', onclick: function () { cari(true); } }, 'Unduh CSV bulan ini'))),
+      wadah,
+      h('section.cari-catatan', h('h2.subjudul', 'Cari catatan bulan ini'), h('div.alat-cari', h('div.dengan-ikon', A.ikon('cari'), q), h('button', { type: 'button', onclick: function () { cari(false); } }, 'Cari')), hasilCari));
   } };
 
   // ---------- Pengaturan toko (admin) ----------

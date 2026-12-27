@@ -1050,3 +1050,16 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .riwayat-hs .daftar-tamu li.tamu-baris { flex-wrap: nowrap; align-items: center; gap: 12px; }
 @media (max-width: 1000px) { .riwayat-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .riwayat-grid { grid-template-columns: 1fr; } .riwayat-hs .daftar-tamu li.tamu-baris { flex-wrap: wrap; } }
+
+.kartu-ringkas.toko { border-top-color: var(--toko); } .kartu-ringkas.toko h3 { color: var(--toko); }
+.kartu-ringkas.gym { border-top-color: var(--gym); } .kartu-ringkas.gym h3 { color: var(--gym); }
+.baris-ringkas.minus b { color: var(--merah); }
+.baris-ringkas.tebal b { font-size: 16px; }
+.kartu-ringkas .galat.kecil { margin: 4px 0 0; font-size: 12.5px; }
+.minus-terang { color: #ff9c8a !important; }
+.avatar.tk { background: #f7e1dc; color: var(--toko); }
+.riwayat-unit .daftar li.tamu-baris { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.cari-catatan { margin-top: 22px; }
+.cari-catatan .alat-cari .dengan-ikon { flex: 1; }
+@media (max-width: 640px) { .riwayat-unit .daftar li.tamu-baris { flex-wrap: wrap; } }
+.avatar.gy { background: #e2eff7; color: var(--gym); }

@@ -482,31 +482,38 @@
       A.ganti(wadah, A.memuat());
       A.api('gymRiwayat', b ? { bulan: b } : {}).then(function (r) {
         bulan.value = r.bulan;
-        var x = r.rekap, angka = function (k, n, uang, kelas) { return h('div.angka-kartu' + (kelas ? '.' + kelas : ''), h('span', k), h('b', uang === false ? String(n || 0) : A.rp(n || 0))); };
-        A.ganti(wadah, 
-          h('div.angka-grid', angka('Total pendapatan', x.total), angka('Paket tunai', x.pendapatanTunai), angka('Paket transfer/QRIS', x.pendapatanTf),
-            angka('Minuman tunai', x.minumanTunai), angka('Minuman transfer/QRIS', x.minumanTf),
-            angka('Modal minuman terjual', x.minumanModal), angka('Laba minuman', x.minumanLaba, true, x.minumanLaba < 0 ? 'minus' : ''),
-            angka('Belum bayar', x.belum, true, x.belum ? 'minus' : ''), angka('Tamu harian', x.tamu, false), angka('Paket member', x.paket, false),
-            Object.keys(r.kategori).map(function (k) { return angka('Tamu ' + r.kategori[k], x['tamu_' + k], false); }), angka('Bonus hari diberikan', x.bonusHari, false)),
-          h('div.alat-cari', (function () {
-            return [h('button', { type: 'button', onclick: function () {
+        var x = r.rekap, n = function (k) { return Number(x[k]) || 0; };
+        var baris = function (k, v, kelas) { return h('div.baris-ringkas' + (kelas ? '.' + kelas : ''), h('span', k), h('b', v)); };
+        var unduhCsv = function () {
               var b = [['Tanggal', 'Jenis', 'Nama', 'Kategori/Barang', 'Paket/Jumlah', 'Harga', 'Bayar', 'Status', 'Dicatat']];
               r.hari.slice().reverse().forEach(function (x) {
                 x.kunjungan.forEach(function (t) { b.push([t.tanggal, t.memberId ? 'Member' : 'Tamu harian', t.nama, t.kategoriNama, t.paketNama, t.harga, t.metode === 'tf' ? 'Transfer/QRIS' : t.metode ? 'Tunai' : '', t.status, t.olehNama]); });
                 x.penjualan.forEach(function (j) { b.push([x.tanggal, 'Minuman', '', j.nama, j.jumlah, j.total, j.metode === 'tf' ? 'Transfer/QRIS' : 'Tunai', 'lunas', j.olehNama]); });
               });
               A.unduhCsv('Riwayat-Gym-' + r.bulan + '.csv', b);
-            } }, 'Unduh CSV bulan ini')];
-          })()),
-          r.arsip && h('p.redup', 'Dibuka dari arsip.'),
-          x.minumanTanpaModal > 0 && h('p.galat', x.minumanTanpaModal + ' botol terjual belum punya harga modal, jadi laba minuman terlihat lebih besar. Isi modalnya di Pengaturan Gym; penjualan itu ikut terhitung ulang.'),
+        };
+        tombolCsv.onclick = unduhCsv;
+        A.ganti(wadah,
+          h('section.ringkas-kas.riwayat-hero', h('p', 'Pendapatan gym · ' + A.namaBulan(r.bulan)), h('p.besar', A.rp(n('total'))),
+            h('div.kas-pecah', h('span', 'Paket ', h('b', A.rp(n('pendapatanTunai') + n('pendapatanTf')))), h('span', 'Minuman ', h('b', A.rp(n('minumanTunai') + n('minumanTf')))),
+              n('belum') > 0 && h('span', 'Belum bayar ', h('b.minus-terang', A.rp(n('belum'))))),
+            r.arsip && h('p.redup', 'Dibuka dari arsip.')),
+          h('div.riwayat-grid',
+            h('section.kartu-ringkas.gym', h('h3', 'Pengunjung'), baris('Tamu harian', String(n('tamu'))),
+              Object.keys(r.kategori).map(function (k) { return baris('· ' + r.kategori[k], String(n('tamu_' + k)), 'anak'); }),
+              baris('Paket member', String(n('paket'))), baris('Bonus hari diberikan', String(n('bonusHari')))),
+            h('section.kartu-ringkas.gym', h('h3', 'Paket'), baris('Tunai', A.rp(n('pendapatanTunai'))), baris('Transfer / QRIS', A.rp(n('pendapatanTf'))),
+              baris('Belum bayar', A.rp(n('belum')), n('belum') ? 'minus' : '')),
+            h('section.kartu-ringkas.gym', h('h3', 'Minuman'), baris('Tunai', A.rp(n('minumanTunai'))), baris('Transfer / QRIS', A.rp(n('minumanTf'))),
+              baris('Modal minuman terjual', '−' + A.rp(n('minumanModal'))), baris('Laba minuman', A.rp(n('minumanLaba')), n('minumanLaba') < 0 ? 'minus' : 'tebal'),
+              x.minumanTanpaModal > 0 && h('p.galat.kecil', x.minumanTanpaModal + ' terjual belum punya harga modal, jadi laba terlihat lebih besar. Isi modalnya di Pengaturan Gym; penjualan itu ikut terhitung ulang.'))),
           (function () {
             var semua = [];
             r.hari.forEach(function (x) { x.kunjungan.forEach(function (t) { semua.push(t); }); });
             var perHari = A.daftarCari({ data: r.hari, per: 10, kosong: 'Belum ada catatan di bulan ini.', baris: function (x) {
-              return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { detail(x); }, onkeydown: function (e) { if (e.key === 'Enter') detail(x); } },
-                h('div', h('b', A.tglPanjang(x.tanggal)), h('span.redup', x.tamu + ' tamu · ' + x.paket + ' member' + (x.penjualan.length ? ' · ' + x.penjualan.length + ' minuman' : ''))),
+              return h('li.klik.tamu-baris', { tabindex: 0, role: 'button', onclick: function () { detail(x); }, onkeydown: function (e) { if (e.key === 'Enter') detail(x); } },
+                h('span.avatar.gy', { 'aria-hidden': 'true' }, String(Number(x.tanggal.slice(8, 10)))),
+                h('div.tamu-info', h('b', A.tglPanjang(x.tanggal)), h('span.redup', x.tamu + ' tamu · ' + x.paket + ' member' + (x.penjualan.length ? ' · ' + x.penjualan.length + ' minuman' : ''))),
                 h('div.kanan', h('b', A.rp(x.total)), x.belum > 0 && h('span.minus', 'belum ' + A.rp(x.belum))));
             } });
             var perTamu = A.daftarCari({ data: semua, kelas: 'ul.daftar.catatan-daftar', per: 15, cari: teksKunjungan, placeholder: 'Cari nama tamu atau member', cariMin: 1,
@@ -533,9 +540,9 @@
         } }));
       }, function () {});
     }
-    var tutupWadah = h('div');
+    var tutupWadah = h('div'), tombolCsv = h('button', { type: 'button' }, 'Unduh CSV bulan ini');
     muat();
-    return h('div', A.kolom('Bulan', bulan), wadah);
+    return h('div.riwayat-unit', h('div.alat-laporan', A.kolom('Bulan', bulan), h('div.alat-tombol', tombolCsv)), wadah);
   } };
 
   // ---------- Pengaturan (admin) ----------

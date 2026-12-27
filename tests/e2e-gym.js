@@ -154,8 +154,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const kartuGym = pc.locator('section.unit-beranda.gym button.metrik:has-text("Pendapatan hari ini")');
   assert.match(await kartuGym.innerText(), /Rp/);
   await kartuGym.click(); await pc.waitForSelector('h1:text-is("Kasir Gym")'); await siap(pc);
-  await nav(pc, 'Riwayat Gym'); await pc.waitForSelector('.angka-grid'); await foto(pc, 'g10-riwayat');
-  assert.match(await pc.locator('.angka-kartu:has-text("Total pendapatan")').innerText(), /Rp1\.070\.000/); // paket 500+200+200, tamu 15+15+50+40, minuman 50
+  await nav(pc, 'Riwayat Gym'); await pc.waitForSelector('.riwayat-hero'); await foto(pc, 'g10-riwayat');
+  assert.match(await pc.locator('.riwayat-hero').innerText(), /Rp1\.070\.000/); // paket 500+200+200, tamu 15+15+50+40, minuman 50
   await pc.click('li.klik'); await pc.locator('dialog h3').first().waitFor(); await foto(pc, 'g11-detail-hari'); await pc.click('dialog .dialog-kepala button');
   await nav(pc, 'Kasir Minuman'); await foto(pc, 'g12-minuman-pc');
   await nav(pc, 'Pengaturan Gym'); await bukaTab(pc, 'Minuman');
@@ -172,9 +172,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const tileSachet = pc.locator('.tombol-barang button:not(.kemasan)').filter({ has: pc.locator('b', { hasText: /^Whey sachet$/ }) });
   await tileBox.click(); await tileSachet.click();
   assert.match(await tileSachet.locator('.sisa').innerText(), /stok 23 sachet/); await foto(pc, 'g12b-kasir-kemasan');
-  await nav(pc, 'Riwayat Gym'); await pc.waitForSelector('.angka-grid');
-  assert.match(await pc.locator('.angka-kartu:has-text("Modal minuman terjual")').innerText(), /Rp14\.000/); // 2 Pocari × 7.000
-  assert.match(await pc.locator('.angka-kartu:has-text("Laba minuman")').innerText(), /Rp36\.000/); // 50.000 − 14.000 (yang lain belum punya modal)
+  await nav(pc, 'Riwayat Gym'); await pc.waitForSelector('.riwayat-hero');
+  assert.match(await pc.locator('.baris-ringkas:has-text("Modal minuman terjual")').innerText(), /Rp14\.000/); // 2 Pocari × 7.000
+  assert.match(await pc.locator('.baris-ringkas:has-text("Laba minuman")').innerText(), /Rp36\.000/); // 50.000 − 14.000 (yang lain belum punya modal)
   assert.match(await pc.locator('p.galat').innerText(), /belum punya harga modal/); await foto(pc, 'g17-laba-minuman');
 
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
