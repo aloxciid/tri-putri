@@ -73,6 +73,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const grupDewi = await pd.locator('nav.samping .grup-judul').allInnerTexts();
   assert.strictEqual(JSON.stringify(grupDewi.map((x) => x.trim().toUpperCase())), JSON.stringify(['GYM', 'HOMESTAY']));
   assert.match(await pd.locator('.siapa').innerText(), /Staff Homestay \+ Staff Gym/); await foto(pd, '18-menu-dua-peran');
+  await pd.click('nav.samping button[data-ke="beranda"]'); await pd.waitForSelector('.unit-beranda');
+  assert.deepStrictEqual(await pd.locator('.unit-beranda h2').allInnerTexts(), ['Gym', 'Homestay']); await foto(pd, '18b-beranda-staff');
   await pd.close();
   // Dewi resign: dinonaktifkan, hilang dari daftar utama; lalu kembali bekerja: diaktifkan lagi dengan kode baru
   await ke(hp, 'Kelola Akun'); await hp.locator('main li:has-text("dewi.multi") button:text-is("Ubah")').click();
