@@ -1034,3 +1034,19 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
   .kalender.rentang-bulan .kamar-kol { width: 72px; }
   .kalender.rentang-bulan thead th:not(.kamar-kol) { min-width: 0; }
 }
+
+/* ---------- Riwayat homestay ---------- */
+.riwayat-hero { margin-bottom: 14px; }
+.riwayat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; margin-bottom: 8px; }
+.kartu-ringkas { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--garis); border-top: 4px solid var(--homestay); border-radius: 14px; background: var(--kertas); }
+.kartu-ringkas h3 { margin: 0 0 4px; color: var(--homestay); font-size: 15px; }
+.baris-ringkas { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.baris-ringkas span { color: var(--redup); }
+.baris-ringkas.anak { padding-left: 8px; font-size: 13px; }
+.baris-ringkas.anak b { font-weight: 600; }
+.baris-ringkas.awas b { color: #9a5b00; }
+.baris-ringkas.besar-baris b { font-size: 22px; }
+.sumber-baris { display: grid; gap: 2px; }
+.riwayat-hs .daftar-tamu li.tamu-baris { flex-wrap: nowrap; align-items: center; gap: 12px; }
+@media (max-width: 1000px) { .riwayat-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { .riwayat-grid { grid-template-columns: 1fr; } .riwayat-hs .daftar-tamu li.tamu-baris { flex-wrap: wrap; } }

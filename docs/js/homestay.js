@@ -680,34 +680,54 @@
 
   // ---------- Riwayat (admin) ----------
   P.hsRiwayat = { nama: 'Riwayat Homestay', label: 'Riwayat homestay', grup: 'Laporan', urut: 44, role: ADMIN, isi: function () {
-    var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
+    var wadah = h('div'), bulan = h('input', { type: 'month', 'aria-label': 'Bulan', onchange: function () { muat(bulan.value); } }), data = null;
+    var unduh = h('button', { type: 'button', onclick: function () {
+      if (!data) return;
+      A.unduhCsv('Tamu-Homestay-' + data.bulan + '.csv', [['Tamu', 'Kamar', 'Check-in', 'Check-out', 'Sumber', 'Status', 'Tagihan', 'Dibayar', 'Sisa']]
+        .concat(data.tamu.map(function (t) { return [t.tamu, t.kamar, t.checkin, t.checkout, t.sumber, t.status, t.tagihan, t.dibayar, t.sisa]; })));
+    } }, 'Unduh CSV bulan ini');
     function muat(b) {
       A.ganti(wadah, A.memuat());
       A.api('hsRiwayat', b ? { bulan: b } : {}).then(function (r) {
-        bulan.value = r.bulan;
-        var x = r.rekap, angka = function (k, n, uang, kelas) { return h('div.angka-kartu' + (kelas ? '.' + kelas : ''), h('span', k), h('b', uang ? A.rp(n || 0) : String(n || 0))); };
+        data = r; bulan.value = r.bulan;
+        var x = r.rekap, n = function (k) { return Number(x[k]) || 0; };
+        var baris = function (k, v, kelas) { return h('div.baris-ringkas' + (kelas ? '.' + kelas : ''), h('span', k), h('b', v)); };
+        var batang = function (persen) { return h('span.isian-kamar', { role: 'img', 'aria-label': persen + '%' }, h('span.isian-batang', { 'data-persen': String(Math.min(100, Math.round(persen / 5) * 5)) })); };
+        var layanan = Object.keys(x).filter(function (k) { return k.indexOf('layanan_') === 0 && x[k]; });
+        var sumber = r.sumber.filter(function (s) { return x['sumber_' + s]; }), totalSumber = sumber.reduce(function (a, s) { return a + n('sumber_' + s); }, 0);
+        var belum = r.tamu.filter(function (t) { return !t.batal && t.sisa > 0; }), batal = r.tamu.filter(function (t) { return t.batal; });
+        var tab = A.pilihTombol('riwayat-hs-tab', [['semua', 'Semua (' + (r.tamu.length - batal.length) + ')'], ['belum', 'Belum lunas (' + belum.length + ')'], ['batal', 'Batal (' + batal.length + ')']], 'semua', function () { daftar.segarkan(); });
+        tab.classList.add('pil');
+        var daftar = A.daftarCari({ data: r.tamu, kelas: 'ul.daftar.daftar-tamu', per: 15, alat: tab, cariMin: 1, placeholder: 'Cari nama tamu, kamar, atau sumber', cari: function (t) { return t.tamu + ' ' + t.kamar + ' ' + t.sumber; },
+          saring: function (t) { var v = tab.nilai(); return v === 'batal' ? t.batal : v === 'belum' ? !t.batal && t.sisa > 0 : !t.batal; },
+          kosong: 'Tidak ada tamu di sini.', baris: function (t) {
+            var inisial = t.tamu.split(/\s+/).filter(Boolean).slice(0, 2).map(function (y) { return y[0]; }).join('').toUpperCase();
+            return h('li.tamu-baris', h('span.avatar.hs', { 'aria-hidden': 'true' }, inisial),
+              h('div.tamu-info', h('b', t.tamu + (t.batal ? ' (batal)' : '')), h('span.redup', 'Kamar ' + t.kamar.replace(/ > /g, ' → ') + ' · ' + tgl(t.checkin) + ' – ' + tgl(t.checkout) + ' · ' + t.sumber)),
+              h('div.kanan', h('b', A.rp(t.tagihan)), t.batal ? h('span.tanda', 'Batal') : t.sisa > 0 ? h('span.tanda.awas', 'Sisa ' + A.rp(t.sisa)) : h('span.tanda.baik', 'Lunas')));
+          } });
         A.ganti(wadah,
-          h('div.angka-grid', angka('Uang diterima', x.uang, true), angka('Tunai', x.uangTunai, true), angka('Transfer / QRIS', x.uangTf, true),
-            angka('Okupansi', x.okupansi + '%'), angka('Malam terjual', x.malam), angka('Tamu check-in', x.tamu),
-            angka('Layanan tambahan', x.layanan, true), angka('Rental motor', x.rental, true), angka('Motor disewa (kali)', x.rentalJumlah), angka('Hari sewa motor', x.rentalHari),
-            Object.keys(x).filter(function (k) { return k.indexOf('layanan_') === 0; }).map(function (k) { return angka(k.slice(8), x[k], true); }),
-            r.sumber.filter(function (s) { return x['sumber_' + s]; }).map(function (s) { return angka('Dari ' + s, x['sumber_' + s]); })),
-          (function () {
-            return h('div.alat-cari', h('button', { type: 'button', onclick: function () {
-              A.unduhCsv('Tamu-Homestay-' + r.bulan + '.csv', [['Tamu', 'Kamar', 'Check-in', 'Check-out', 'Sumber', 'Status', 'Tagihan', 'Dibayar', 'Sisa']]
-                .concat(r.tamu.map(function (t) { return [t.tamu, t.kamar, t.checkin, t.checkout, t.sumber, t.status, t.tagihan, t.dibayar, t.sisa]; })));
-            } }, 'Unduh CSV bulan ini'));
-          })(),
-          h('p.redup', r.tamu.length + ' tamu' + (r.arsip ? ', sebagian dibuka dari arsip' : '')),
-          A.daftarCari({ data: r.tamu, kelas: 'ul.daftar.daftar-tamu', per: 15, placeholder: 'Cari nama tamu, kamar, atau sumber', cari: function (t) { return t.tamu + ' ' + t.kamar + ' ' + t.sumber; },
-            kosong: 'Belum ada tamu di bulan ini.', baris: function (t) {
-            return h('li', h('div', h('b', t.tamu + (t.batal ? ' (batal)' : '')), h('span.redup', 'Kamar ' + t.kamar + ' · ' + tgl(t.checkin) + ' – ' + tgl(t.checkout) + ' · ' + t.sumber)),
-              h('div.kanan', h('b', A.rp(t.tagihan)), t.sisa > 0 ? h('span.minus', 'sisa ' + A.rp(t.sisa)) : h('span.redup', 'lunas')));
-          } }));
+          h('section.ringkas-kas.riwayat-hero', h('p', 'Uang diterima · ' + A.namaBulan(r.bulan)), h('p.besar', A.rp(n('uang'))),
+            h('div.kas-pecah', h('span', 'Tunai ', h('b', A.rp(n('uangTunai')))), h('span', 'Transfer/QRIS ', h('b', A.rp(n('uangTf'))))),
+            r.arsip && h('p.redup', 'Sebagian dibuka dari arsip.')),
+          h('div.riwayat-grid',
+            h('section.kartu-ringkas', h('h3', 'Hunian'),
+              h('div.baris-ringkas.besar-baris', h('span', 'Okupansi'), h('b', n('okupansi') + '%')), batang(n('okupansi')),
+              baris('Malam terjual', String(n('malam'))), baris('Tamu check-in', String(n('tamu'))), belum.length > 0 && baris('Tamu belum lunas', String(belum.length), 'awas')),
+            h('section.kartu-ringkas', h('h3', 'Pendapatan lain'),
+              baris('Layanan tambahan', A.rp(n('layanan'))), layanan.map(function (k) { return baris('· ' + k.slice(8), A.rp(n(k)), 'anak'); }),
+              baris('Rental motor', A.rp(n('rental'))), n('rentalJumlah') > 0 && baris('· ' + n('rentalJumlah') + ' kali, ' + n('rentalHari') + ' hari sewa', '', 'anak')),
+            h('section.kartu-ringkas', h('h3', 'Sumber pemesanan'),
+              sumber.length ? sumber.map(function (s) {
+                var j = n('sumber_' + s);
+                return h('div.sumber-baris', h('div.baris-ringkas', h('span', s), h('b', j + ' tamu')), batang(totalSumber ? j * 100 / totalSumber : 0));
+              }) : h('p.redup', 'Belum ada tamu.'))),
+          h('h2.subjudul', r.tamu.length + ' tamu' + (r.arsip ? ' (sebagian dari arsip)' : '')),
+          daftar);
       }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
-    return h('div', A.kolom('Bulan', bulan), wadah);
+    return h('div.riwayat-hs', h('div.alat-laporan', A.kolom('Bulan', bulan), h('div.alat-tombol', unduh)), wadah);
   } };
 
   // ---------- Pengaturan (admin) ----------
