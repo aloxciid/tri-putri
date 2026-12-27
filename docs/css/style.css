@@ -619,3 +619,27 @@ input[type=date], input[type=month] { min-width: 0; max-width: 100%; }
 .kw-tabel th.angka, .kw-tabel td.angka { white-space: nowrap; }
 .form-baris > span:first-child { white-space: nowrap; }
 @media (max-width: 480px) { .form-baris { grid-template-columns: 128px 10px 1fr; } }
+
+/* ---------- Menu samping: kelompok per usaha ---------- */
+nav.samping .menu-isi { flex: 1; min-height: 0; overflow-y: auto; align-content: start; margin: 0 -4px; padding: 0 4px; scrollbar-width: thin; scrollbar-color: #3a331f transparent; }
+nav.samping .logo { margin-bottom: 10px; }
+.grup { --w: #8a8170; margin-top: 4px; }
+.w-toko { --w: var(--toko); } .w-gym { --w: #3c97cc; } .w-homestay { --w: #c99222; } .w-laporan { --w: var(--emas); } .w-sistem { --w: #8a8170; }
+.grup-ikon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: color-mix(in srgb, var(--w) 22%, transparent); color: var(--w); }
+.grup-ikon .ikon { width: 18px !important; height: 18px !important; }
+nav .grup-kepala { margin-top: 0; padding: 7px 10px 7px 8px; color: #f1ece0; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; border-radius: 10px; }
+nav .grup-kepala:hover { background: #1d1a12; color: #fff; }
+nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
+.grup.berisi-aktif > .grup-kepala .grup-nama { color: var(--emas); }
+.grup-kanan { display: flex; align-items: center; gap: 10px; }
+.grup-jumlah { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #2a2518; color: #b8a66a; font-size: 12px; font-weight: 700; text-align: center; }
+.grup-kepala[aria-expanded="true"] .grup-jumlah { display: none; }
+.grup-isi { gap: 1px; margin: 2px 0 6px 22px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--w) 45%, transparent); }
+.grup-isi button { min-height: 40px; padding: 7px 10px; font-size: 15px; }
+.grup-isi button .ikon { width: 18px; height: 18px; opacity: .8; }
+.grup-isi [aria-current] .ikon { opacity: 1; }
+.sub-grup { margin: 8px 0 2px; padding: 0 10px; color: #8f8466; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.grup.tetap { margin-top: 14px; }
+.grup-judul { gap: 10px; margin: 0 0 4px; padding: 0 8px; color: #f1ece0; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.grup.tetap .grup-isi { margin-left: 22px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--w) 45%, transparent); }
+@media (max-width: 859px) { .grup-isi button { min-height: 46px; } nav .grup-kepala { min-height: 50px; } }

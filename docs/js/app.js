@@ -109,6 +109,7 @@
       var g = b.closest('.grup[data-grup]');
       if (g) setGrup(g, true); // kelompok halaman yang dibuka selalu terlihat
     });
+    document.querySelectorAll('nav.samping .grup').forEach(function (g) { g.classList.toggle('berisi-aktif', !!g.querySelector('[data-ke="' + nama + '"]')); });
     window.scrollTo(0, 0);
     A.ganti(isi, A.memuat());
     Promise.resolve().then(p.isi).then(function (el) { if (A.kini === nama && isi.isConnected) A.ganti(isi, el); }, function (e) {
@@ -125,10 +126,35 @@
     if (simpan) { var g = grupTerbuka(); g[el.getAttribute('data-grup')] = buka; sessionStorage.setItem(KUNCI_GRUP, JSON.stringify(g)); }
   }
 
-  var IKON_GRUP = { 'Toko': 'toko', 'Gym': 'gym', 'Homestay': 'rumah', 'Laporan': 'grafik', 'Pengaturan': 'atur', 'Sistem': 'perisai' };
+  var IKON_GRUP = { 'Toko': 'toko', 'Gym': 'gym', 'Homestay': 'rumah', 'Laporan': 'grafik', 'Sistem': 'perisai' };
+  var WARNA_GRUP = { 'Toko': 'toko', 'Gym': 'gym', 'Homestay': 'homestay', 'Laporan': 'laporan', 'Sistem': 'sistem' };
 
-  /** Menu dikelompokkan per unit, diurutkan menurut "urut". Staff: kelompok selalu terbuka. Admin: satu kelompok terbuka. */
+  /*
+   * Susunan menu di satu tempat: semua halaman satu usaha berkumpul di kelompok usaha itu
+   * (harian di atas, "Kelola" untuk admin di bawah). [kelompok, urutan, label, ikon, kelola]
+   */
+  var SUSUNAN = {
+    toko: ['Toko', 10, 'Catatan harian', 'catatan'], tokoBon: ['Toko', 11, 'Bon pelanggan', 'struk'], tokoStok: ['Toko', 12, 'Stok galon', 'tetes'],
+    tokoTutup: ['Toko', 13, 'Tutup kasir', 'kunci', 1], tokoRiwayat: ['Toko', 14, 'Riwayat', 'jam', 1], tokoAtur: ['Toko', 15, 'Pengaturan', 'atur', 1],
+    gym: ['Gym', 20, 'Kasir gym', 'kasir'], gymMinuman: ['Gym', 21, 'Kasir minuman', 'gelas'], gymMember: ['Gym', 22, 'Daftar member', 'orang'],
+    gymStok: ['Gym', 23, 'Stok minuman', 'kotak'], gymTutup: ['Gym', 24, 'Tutup kasir', 'kunci', 1], gymRiwayat: ['Gym', 25, 'Riwayat', 'jam', 1], gymAtur: ['Gym', 26, 'Pengaturan', 'atur', 1],
+    homestay: ['Homestay', 30, 'Papan kamar', 'kasur'], hsLangsung: ['Homestay', 31, 'Reservasi langsung', 'tambahKal'], hsKalender: ['Homestay', 32, 'Kalender', 'kalender'],
+    hsTamu: ['Homestay', 33, 'Daftar tamu', 'orang'], rental: ['Homestay', 34, 'Rental motor', 'motor'], hsRiwayat: ['Homestay', 35, 'Riwayat', 'jam', 1], hsAtur: ['Homestay', 36, 'Pengaturan', 'atur', 1],
+    laporan: ['Laporan', 40, 'Laporan gabungan', 'grafik'], biaya: ['Laporan', 41, 'Biaya operasional', 'uang'],
+    akun: ['Sistem', 70, 'Kelola akun', 'akun'], log: ['Sistem', 71, 'Log aktivitas', 'daftar'], arsip: ['Sistem', 72, 'Arsip & backup', 'kotak'], keamanan: ['Sistem', 73, 'Cek keamanan', 'perisai']
+  };
+  var susunanDipasang = false;
+  function pasangSusunan() {
+    if (susunanDipasang) return; susunanDipasang = true;
+    Object.keys(SUSUNAN).forEach(function (k) {
+      var p = A.halaman[k], s = SUSUNAN[k];
+      if (p) { p.grup = s[0]; p.urut = s[1]; p.label = s[2]; p.ikon = s[3]; p.kelola = !!s[4]; }
+    });
+  }
+
+  /** Menu dikelompokkan per usaha, diurutkan menurut "urut". Staff: kelompok selalu terbuka. Admin: satu kelompok terbuka. */
   function menu() {
+    pasangSusunan();
     var kelompok = [], simpan = grupTerbuka(), staff = !A.adminKah();
     Object.keys(A.halaman).filter(function (k) { return boleh(A.halaman[k]) && !A.halaman[k].sembunyi; })
       .sort(function (a, b) { return (A.halaman[a].urut || 0) - (A.halaman[b].urut || 0); }).forEach(function (k) {
@@ -136,18 +162,23 @@
         if (!akhir || akhir.nama !== g) kelompok.push(akhir = { nama: g, isi: [] });
         akhir.isi.push(k);
       });
-    var tombol = function (k) { var p = A.halaman[k]; return h('button', { type: 'button', 'data-ke': k, onclick: function () { A.buka(k); } }, p.ikon && A.ikon(p.ikon), p.label || p.nama); };
+    var tombol = function (k) { var p = A.halaman[k]; return h('button', { type: 'button', 'data-ke': k, onclick: function () { A.buka(k); } }, p.ikon && A.ikon(p.ikon), h('span', p.label || p.nama)); };
+    // Isi kelompok: menu harian, lalu "Kelola" (khusus admin) kalau ada keduanya
+    var isiGrup = function (daftar) {
+      var harian = daftar.filter(function (k) { return !A.halaman[k].kelola; }), kelola = daftar.filter(function (k) { return A.halaman[k].kelola; });
+      return harian.map(tombol).concat(kelola.length && harian.length ? [h('p.sub-grup', 'Kelola')] : [], kelola.map(tombol));
+    };
     return kelompok.map(function (g, i) {
       if (!g.nama) return g.isi.map(tombol);
-      var ikon = IKON_GRUP[g.nama] && A.ikon(IKON_GRUP[g.nama]);
-      if (staff) return h('div.grup.tetap', h('p.grup-judul', ikon, g.nama), h('div.grup-isi', g.isi.map(tombol)));
-      var id = 'grup-' + i, el = h('div.grup', { 'data-grup': g.nama },
+      var ikon = IKON_GRUP[g.nama] && h('span.grup-ikon', A.ikon(IKON_GRUP[g.nama])), warna = '.w-' + (WARNA_GRUP[g.nama] || 'sistem');
+      if (staff) return h('div.grup.tetap' + warna, h('p.grup-judul', ikon, h('span', g.nama)), h('div.grup-isi', isiGrup(g.isi)));
+      var id = 'grup-' + i, el = h('div.grup' + warna, { 'data-grup': g.nama },
         h('button.grup-kepala', { type: 'button', 'aria-controls': id, onclick: function () {
           var buka = el.querySelector('.grup-isi').hidden;
           if (buka) el.parentNode.querySelectorAll('.grup[data-grup]').forEach(function (x) { if (x !== el) setGrup(x, false, true); });
           setGrup(el, buka, true);
-        } }, h('span', ikon, g.nama), h('span.panah', { 'aria-hidden': 'true' })),
-        h('div.grup-isi', { id: id }, g.isi.map(tombol)));
+        } }, h('span', ikon, h('span.grup-nama', g.nama)), h('span.grup-kanan', h('span.grup-jumlah', String(g.isi.length)), h('span.panah', { 'aria-hidden': 'true' }))),
+        h('div.grup-isi', { id: id }, isiGrup(g.isi)));
       setGrup(el, simpan[g.nama] === true); // kelompok halaman yang dibuka selalu terbuka (lihat A.buka)
       return el;
     });

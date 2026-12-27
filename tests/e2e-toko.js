@@ -183,12 +183,16 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const pc = await buat({ viewport: { width: 1366, height: 860 } });
   await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('text=Halo, Budi'); await foto(pc, 't11-admin-beranda');
   // Kelompok menu bisa ditutup dan dibuka, dan diingat
-  const riwayatMenu = pc.locator('nav.samping button[data-ke="tokoRiwayat"]');
-  assert.ok(await riwayatMenu.isHidden()); await foto(pc, 't19-menu-tertutup');
-  await pc.click('nav .grup-kepala:has-text("Laporan")'); assert.ok(await riwayatMenu.isVisible());
-  await pc.click('nav .grup-kepala:has-text("Toko")'); assert.ok(await riwayatMenu.isHidden(), 'satu kelompok terbuka: Laporan tertutup saat Toko dibuka');
-  await pc.click('nav .grup-kepala:has-text("Laporan")');
-  await pc.reload(); await pc.waitForSelector('nav .grup-kepala'); assert.ok(await riwayatMenu.isVisible()); // diingat
+  // Kelompok per usaha: riwayat dan pengaturan toko ada di kelompok Toko, di bawah "Kelola"
+  const riwayatMenu = pc.locator('nav.samping button[data-ke="tokoRiwayat"]'), biayaMenu = pc.locator('nav.samping button[data-ke="biaya"]');
+  assert.ok(await riwayatMenu.isHidden()); assert.ok(await biayaMenu.isHidden()); await foto(pc, 't19-menu-tertutup');
+  assert.deepStrictEqual(await pc.locator('nav.samping .grup-nama').allInnerTexts(), ['Toko', 'Gym', 'Homestay', 'Laporan']);
+  await pc.click('nav .grup-kepala:has-text("Toko")'); assert.ok(await riwayatMenu.isVisible());
+  assert.deepStrictEqual((await pc.locator('nav.samping .grup[data-grup="Toko"] .grup-isi').innerText()).split('\n').map((x) => x.trim()).filter(Boolean),
+    ['Catatan harian', 'Bon pelanggan', 'Stok galon', 'KELOLA', 'Tutup kasir', 'Riwayat', 'Pengaturan']);
+  await foto(pc, 't19b-menu-toko');
+  await pc.click('nav .grup-kepala:has-text("Laporan")'); assert.ok(await biayaMenu.isVisible()); assert.ok(await riwayatMenu.isHidden(), 'satu kelompok terbuka: Toko tertutup saat Laporan dibuka');
+  await pc.reload(); await pc.waitForSelector('nav .grup-kepala'); assert.ok(await biayaMenu.isVisible()); // diingat
   await nav(pc, 'Riwayat Toko'); await siap(pc); await pc.waitForSelector('.angka-grid'); await foto(pc, 't12-riwayat');
   await pc.click('li.klik'); await pc.waitForSelector('dialog .hasil-kas'); await foto(pc, 't13-detail');
   await pc.locator('dialog [name=alasan]').fill('Harga breakfast salah'); await pc.click('dialog >> button:text-is("Buka ulang tutup kasir")');

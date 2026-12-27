@@ -76,7 +76,15 @@
     gelas: 'M6 3h12l-2 18H8zM6.5 8h11',
     kalender: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
     orang: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
-    kunci: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'
+    kunci: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+    tetes: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z',
+    struk: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+    jam: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+    daftar: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+    kotak: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+    uang: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6.5 12h.01M17.5 12h.01',
+    tambahKal: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 12.5v5M9.5 15h5',
+    akun: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5'
   };
   A.ikon = function (nama) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
