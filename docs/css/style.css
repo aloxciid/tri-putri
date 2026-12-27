@@ -940,3 +940,30 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .tab-panel .galon-baris.barang-gym > .kemasan-atur { flex: 1 0 100%; }
 .kemasan-isi .kolom:first-child { grid-column: auto; }
 .tombol-barang .per-satuan { color: var(--redup); font-size: 12px; font-weight: 400; }
+
+/* ---------- Daftar member ---------- */
+.member-atas { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--garis); border-top: 4px solid var(--gym); border-radius: 14px; background: var(--kertas); }
+.member-ringkas { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.member-ringkas b { font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.member-ringkas > span:not(.tanda) { color: var(--redup); }
+.member-atas .utama { min-height: 44px; }
+.daftar li.member-baris { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.daftar li.member-baris > .member-info { flex: 1 1 auto; display: grid; min-width: 0; }
+.member-info b { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.no-member { color: var(--redup); font-size: 13px; font-weight: 600; }
+.avatar { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #e7f0f7; color: var(--gym); font-size: 15px; font-weight: 800; }
+.avatar.k-foreigner { background: #e7f0f7; color: #1f5f8a; } .avatar.k-local { background: #e3f1e8; color: var(--hijau); } .avatar.k-kitas { background: #f6e7b6; color: #6b4d00; }
+.member-baris .kanan { flex: none; }
+.member-detail { display: grid; gap: 12px; }
+.status-member { display: grid; gap: 2px; justify-items: center; padding-bottom: 4px; }
+.status-member .hasil-kas { width: 100%; margin: 0; }
+.status-member > span { color: var(--redup); font-size: 14px; }
+.info-member { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.info-member .baris-hasil { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid #ece8de; border-radius: 10px; background: #faf9f6; }
+.info-member .baris-hasil span { color: var(--redup); font-size: 13px; }
+.info-member .baris-hasil b { overflow-wrap: anywhere; }
+.aksi-member { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; }
+.aksi-member > :only-child, .aksi-member > :nth-child(2):last-child { grid-column: auto; }
+.member-detail h3 { margin: 6px 0 0; }
+@media (max-width: 480px) { .aksi-member { grid-template-columns: 1fr 1fr; } .aksi-member .utama { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .member-atas .utama { width: 100%; } }
