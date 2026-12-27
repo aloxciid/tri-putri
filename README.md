@@ -76,7 +76,7 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 
 - **Hari ini:** uang kasir toko di luar iPos, pendapatan gym, kamar terisi, sisa tagihan tamu, dan tamu gym yang belum bayar.
 - **Bulanan:** perkiraan laba kotor gabungan dan rincian per unit.
-  - Toko: laba iPos + biaya admin transfer.
+  - Toko: laba iPos + biaya admin transfer − margin barang rumah. Barang rumah ikut di-scan di iPos sehingga labanya ikut terhitung; karena iPos tidak menunjukkan laba per barang, marginnya diperkirakan dengan persentase laba rata-rata iPos bulan itu (laba ÷ penjualan dari tutup kasir).
   - Gym: pendapatan paket + minuman.
   - Homestay: uang diterima dikurangi breakfast yang diambil dari toko.
   - Barang toko untuk rumah dicatat sebagai pengambilan bos, bukan biaya.
@@ -132,6 +132,8 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Ukuran kertas cetak**: F4, A4, atau A5, dipilih setiap kali mencetak formulir atau kwitansi (pilihan awal diatur di Pengaturan Homestay). Di A5 tulisan dibuat lebih kecil supaya muat satu lembar.
 
 - **Bagikan PDF**: formulir tamu dan kwitansi bisa dijadikan PDF (F4/A4/A5) langsung di HP lalu dibagikan lewat menu bagikan (WhatsApp, email); di komputer PDF diunduh. PDF disusun di perangkat sendiri tanpa pustaka luar (docs/js/pdf.js), berisi teks asli, sehingga aturan keamanan halaman (CSP, Trusted Types) tetap ketat.
+
+- **Sales yang setor belakangan (misalnya sales rokok):** catat **Bon pelanggan** atas namanya senilai barang yang di-scan saat dia mengambil barang, lalu **Bayar bon** (tunai dan/atau TF) saat dia menyetor. Jangan dicatat lagi sebagai Penjualan TF/QRIS.
 
 ## Rental motor
 

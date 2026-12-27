@@ -45,9 +45,9 @@ cek('angka gabungan satu bulan', () => {
   ok(api('hsBayar', { grup: g, jumlah: 600000, metode: 'tf' }, A.staffhomestay));
   isiBulan('2027-03-10');
   const L = ok(api('laporan', { bulan: '2027-03' }, A.admin)), r = L.bulan.ringkas;
-  assert.strictEqual(r.omzetToko, 5000000); assert.strictEqual(r.labaToko, 610000); assert.strictEqual(r.gym, 15000 + 15000 + 200000);
+  assert.strictEqual(r.omzetToko, 5000000); assert.strictEqual(r.marginRumah, 3600); assert.strictEqual(r.persenLaba, 12); assert.strictEqual(r.labaToko, 610000 - 3600); // rumah 30rb x laba rata-rata 12% assert.strictEqual(r.gym, 15000 + 15000 + 200000);
   assert.strictEqual(r.homestay, 600000); assert.strictEqual(r.breakfast, 50000); assert.strictEqual(r.homestayBersih, 550000); assert.strictEqual(r.rumah, 30000);
-  assert.strictEqual(r.laba, 610000 + 230000 + 550000);
+  assert.strictEqual(r.laba, 606400 + 230000 + 550000);
   assert.strictEqual(L.hariIni.homestay.terisi, 1); assert.strictEqual(L.hariIni.gym.pendapatan, 230000); assert.strictEqual(L.hariIni.toko.catatan, 0);
   assert.strictEqual(L.tahun.length, 3); assert.strictEqual(L.tahun[2].ringkas.laba, r.laba); assert.strictEqual(L.tahun[0].ringkas.laba, 0);
 });
@@ -60,7 +60,7 @@ cek('setelah diarsip angka bulan lalu tetap sama, dan tahun berjalan berisi semu
   setJam('2027-04-05T09:00:00+08:00'); masukSemua(); isiBulan('2027-04-05');
   const L4 = ok(api('laporan', {}, A.admin));
   assert.strictEqual(L4.tahun.length, 4); assert.strictEqual(L4.tahun[2].ringkas.laba, sebelum.laba); // bulan diarsip pakai rekap tersimpan
-  assert.strictEqual(L4.tahun[3].ringkas.labaToko, 610000);
+  assert.strictEqual(L4.tahun[3].ringkas.labaToko, 606400);
 });
 cek('beranda: grafik pengunjung 12 bulan; jumlah orang dihitung, reservasi batal tidak', () => {
   setJam('2027-04-06T09:00:00+08:00'); masukSemua();
