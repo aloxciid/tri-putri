@@ -153,7 +153,7 @@
     var baris = function (k, v) { return h('div.form-baris', h('span', k), h('span.titik', ':'), h('b', v || '')); };
     var motor = (d.rental || []).filter(function (v) { return v.status !== 'batal'; });
     var lembar = h('div.formulir-tamu', { id: 'cetak-formulir' },
-      h('div.form-kop', h('span.form-logo', { 'aria-hidden': 'true' }, 'TP'),
+      h('div.form-kop', h('img.form-logo', { src: 'img/logo-cetak.png', alt: 'Tri Putri' }),
         h('div', h('b.form-nama', 'TRI PUTRI'), h('span.form-sub', 'Homestay'), d.kop && d.kop.alamat && h('small', d.kop.alamat), d.kop && d.kop.kontak && h('small', d.kop.kontak))),
       h('div.form-isi',
         baris('Guest Name', r0.tamu), baris('Nationality', r0.asal), baris('No. ID/Passport', d.identitas),
@@ -166,14 +166,15 @@
         }) : [baris('Rate /day', ''), baris('Time', '')],
         h('div.form-ttd', h('span', 'Guest Signature'), h('span.garis-ttd'), h('span', '( ' + r0.tamu + ' )')),
         h('p.form-terima', 'Enjoy your time... Thank you')));
-    cetakLembar(lembar);
+    cetakLembar(lembar, d);
   }
 
   /** Cetak satu lembar (formulir atau kwitansi) di kertas F4; elemen lain disembunyikan saat mencetak. */
-  function cetakLembar(lembar) {
+  function cetakLembar(lembar, d) {
     var lama = document.getElementById('cetak-formulir');
     if (lama) lama.remove();
     lembar.id = 'cetak-formulir';
+    lembar.classList.add(((d && d.kop && d.kop.kertas) || 'F4') === 'A4' ? 'kertas-a4' : 'kertas-f4');
     document.body.append(lembar);
     document.body.classList.add('mencetak');
     var selesai = function () { document.body.classList.remove('mencetak'); lembar.remove(); window.removeEventListener('afterprint', selesai); };
@@ -227,7 +228,7 @@
       item.push([L.motor + ' ' + v.motorNama + ' (' + v.plat + '): ' + tglP(v.mulai) + ' – ' + tglP(v.kembali || v.sampai) + ', ' + v.hari + ' × ' + A.rp(v.harga) + (v.biayaLain ? ' + ' + v.ketBiayaLain : ''), v.total]);
     });
     var lembar = h('div.formulir-tamu.kwitansi-cetak',
-      h('div.form-kop', h('span.form-logo', { 'aria-hidden': 'true' }, 'TP'),
+      h('div.form-kop', h('img.form-logo', { src: 'img/logo-cetak.png', alt: 'Tri Putri' }),
         h('div', h('b.form-nama', 'TRI PUTRI'), h('span.form-sub', 'Homestay'), d.kop && d.kop.alamat && h('small', d.kop.alamat), d.kop && d.kop.kontak && h('small', d.kop.kontak)),
         h('div.kw-judul', h('b', L.j), h('small', L.no + ' ' + String(r0.grup || '').slice(1, 9).toUpperCase()), h('small', L.tgl + ': ' + tglP(d.hariIni)))),
       h('p.kw-dari', L.dari + ': ', h('b', r0.tamu)),
@@ -241,7 +242,7 @@
       h('p.kw-terbilang', L.terb + ': ', h('i', terbilang(d.dibayar, en) + ' ' + L.mata)),
       d.bonToko && d.bonToko.saldo > 0 && h('p.redup', L.toko + ': ' + A.rp(d.bonToko.saldo)),
       h('div.kw-ttd', h('div', h('span', L.tamu), h('span.garis-ttd'), h('span', r0.tamu)), h('div', h('span', L.terima), h('span.garis-ttd'), h('span', A.user.nama))));
-    cetakLembar(lembar);
+    cetakLembar(lembar, d);
   }
   A.cetakKwitansiTamu = cetakKwitansi;
   A.cetakFormulirTamu = cetakFormulir;
@@ -709,9 +710,10 @@
             var alamat = h('input', { maxlength: 100, value: (d.kop || {}).alamat || '', placeholder: 'Misalnya: Jln. Raya Kuta Beach, Lombok - Indonesia' });
             var kontak = h('input', { maxlength: 100, value: (d.kop || {}).kontak || '', placeholder: 'Misalnya: Email / WhatsApp homestay' });
             var jamCo = h('input', { type: 'time', required: true, value: d.jamCheckout || '11:00' });
+            var kertas = A.pilihTombol('kertas-cetak', [['F4', 'F4 / Folio (215 × 330 mm)'], ['A4', 'A4 (210 × 297 mm)']], (d.kop || {}).kertas || 'F4');
             return h('section.kartu', h('h2', 'Check-out, formulir, dan kwitansi'), h('p.redup', 'Jam check-out dipakai di papan kamar, pengingat, formulir tamu, dan kwitansi. Alamat dan kontak tampil di kop formulir dan kwitansi yang dicetak.'),
-              A.form([A.kolom('Batas jam check-out', jamCo), A.kolom('Alamat', alamat), A.kolom('Kontak', kontak)], 'Simpan', function () {
-                return simpan({ jamCheckout: jamCo.value, kop: { alamat: alamat.value, kontak: kontak.value } });
+              A.form([A.kolom('Batas jam check-out', jamCo), A.kolom('Alamat', alamat), A.kolom('Kontak', kontak), A.kolom('Ukuran kertas cetak', kertas)], 'Simpan', function () {
+                return simpan({ jamCheckout: jamCo.value, kop: { alamat: alamat.value, kontak: kontak.value, kertas: kertas.nilai() } });
               }));
           })(),
           h('section.kartu', h('h2', 'Sumber pemesanan'), A.form([A.kolom('Satu per baris. Baris pertama = tamu langsung.', sumber)], 'Simpan sumber', function () {

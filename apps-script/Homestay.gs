@@ -14,7 +14,7 @@ var HS_BAWAAN = {
     { id: 'laundry', nama: 'Laundry', satuan: 'kg', harga: 15000 }
   ],
   motor: [], // rental motor: { id, nama, plat, harga, aktif }
-  kop: { alamat: '', kontak: '' }, // kop formulir tamu yang dicetak
+  kop: { alamat: '', kontak: '', kertas: 'F4' }, // kop dan ukuran kertas formulir/kwitansi yang dicetak
   jamCheckout: '11:00',            // batas jam check-out
   sumber: ['Langsung', 'Booking.com', 'Traveloka', 'Agoda', 'Airbnb', 'Lainnya']
 };
@@ -571,7 +571,8 @@ function aksiHsSimpanAtur_(d, sesi) {
   }
   if (d.kop) {
     // Kop formulir tamu yang dicetak (alamat dan kontak homestay)
-    setAtur_('homestay.kop', { alamat: cekTeks_(d.kop.alamat, 'Alamat', 100), kontak: cekTeks_(d.kop.kontak, 'Kontak', 100) });
+    setAtur_('homestay.kop', { alamat: cekTeks_(d.kop.alamat, 'Alamat', 100), kontak: cekTeks_(d.kop.kontak, 'Kontak', 100),
+      kertas: cekPilihan_(d.kop.kertas || 'F4', ['F4', 'A4'], 'Ukuran kertas') });
     ubah.push('kop formulir tamu');
   }
   if (d.motor) setAtur_('homestay.motor', aturMotor_(d.motor, ubah));

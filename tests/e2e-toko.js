@@ -131,7 +131,16 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.evaluate(() => { delete A.halaman.uji; A.buka('toko'); }); await siap(hp);
   await foto(hp, 't20-kepala-hp');
   // Di HP, menu dibuka dari pintasan bawah; kepala layar hanya logo dan judul
-  assert.strictEqual(await hp.locator('header button').count(), 1); assert.ok(await hp.locator('header button.lonceng').isVisible()); // hanya lonceng pemberitahuan
+  assert.strictEqual(await hp.locator('header button').count(), 2); assert.ok(await hp.locator('header button.lonceng').isVisible()); // muat ulang dan lonceng
+  // Muat ulang data tanpa memuat ulang browser: catatan baru dari HP lain langsung terlihat
+  await hp.evaluate(() => { window._tanda = 'masih'; });
+  const sebelumMuat = await hp.locator('.catatan-daftar li.catatan').count();
+  const tokUji = ok(api('masuk', { username: 'ani.toko', kunci: kunci('Kerang8Pantai', 'ani.toko') })).token;
+  const idUji = ok(api('tokoSimpan', { jenis: 'masuk', nominal: 1000, nama: 'uji muat ulang', metode: 'tunai' }, tokUji)).id;
+  await hp.click('header button.muat-ulang'); await siap(hp);
+  await hp.waitForFunction((n) => document.querySelectorAll('.catatan-daftar li.catatan').length === n + 1, sebelumMuat);
+  assert.strictEqual(await hp.evaluate(() => window._tanda), 'masih', 'halaman browser tidak dimuat ulang');
+  ok(api('tokoHapus', { id: idUji }, tokUji)); await hp.click('header button.muat-ulang'); await siap(hp);
   const kotak = await hp.locator('nav.bawah button[aria-label="Buka semua menu"]').boundingBox(), logo = await hp.locator('header img').boundingBox();
   assert.ok(kotak.x > 250 && kotak.y > 750 && logo.x < 30, 'tombol menu di kanan bawah, logo di kiri atas');
   await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, 't9-menu-staff');

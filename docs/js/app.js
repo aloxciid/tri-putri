@@ -188,7 +188,12 @@
           h('small.hak-cipta', A.hakCipta()))),
       h('div.tirai', { onclick: tutupMenu }),
       h('div.badan', h('header', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), h('h1', { id: 'judul' }),
-        boleh(A.halaman.notif) && h('button.lonceng', { type: 'button', 'aria-label': 'Pemberitahuan', title: 'Pemberitahuan', onclick: function () { A.buka('notif'); } },
+        // Muat ulang data halaman ini tanpa memuat ulang browser
+        h('button.ikon-kepala.muat-ulang', { type: 'button', 'aria-label': 'Muat ulang data', title: 'Muat ulang data', onclick: function () {
+          var b = this; b.classList.add('berputar'); setTimeout(function () { b.classList.remove('berputar'); }, 700);
+          A.buka(A.kini); if (A.cekNotif) A.cekNotif();
+        } }, A.ikon('muatUlang')),
+        boleh(A.halaman.notif) && h('button.lonceng.ikon-kepala', { type: 'button', 'aria-label': 'Pemberitahuan', title: 'Pemberitahuan', onclick: function () { A.buka('notif'); } },
           A.ikon('lonceng'), h('span.lencana', { id: 'lencana', hidden: true }))),
         h('main', { id: 'isi' }), pintasan())));
     riwayatSiap = false;
