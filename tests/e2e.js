@@ -55,7 +55,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await fa.locator('.akses-tambahan label:has-text("Staff Gym")').click(); await fa.getByLabel('Lokasi homestay').selectOption('toko');
   await foto(hp, '17-akses-tambahan');
   await fa.locator('button:text-is("Simpan")').click(); const kodeDewi = await hp.locator('code.kunci').innerText(); await hp.click('dialog button[aria-label="Tutup"]');
-  await hp.waitForSelector('text=Staff Homestay + Staff Gym · homestay lokasi toko');
+  const barisDewi = hp.locator('main li.akun-baris:has-text("dewi.multi")'); await barisDewi.waitFor();
+  assert.deepStrictEqual(await barisDewi.locator('.peran').allInnerTexts(), ['Staff Homestay', 'Staff Gym', 'Homestay lokasi toko']);
   for (const [n, f] of [['Log Aktivitas', '8-log-hp'], ['Arsip & Backup', '9-arsip-hp'], ['Cek Keamanan', '10-keamanan-hp'], ['Akun Saya', '11-saya-hp']]) { await ke(hp, n); await hp.waitForTimeout(400); await foto(hp, f); }
   await ke(hp, 'Akun Saya'); await hp.getByLabel('Nama tampilan').fill('Pak Bos'); await hp.click('button:text-is("Simpan nama")'); await hp.waitForSelector('text=Nama disimpan.');
   assert.strictEqual(await hp.locator('#nama-saya').innerText(), 'Pak Bos');

@@ -1117,3 +1117,21 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .pesan-atas p.redup { margin: 0; font-size: 14px; }
 .kartu-pesan { padding: 0; border: 0; background: none; box-shadow: none; }
 @media (max-width: 520px) { .kamar-kosong .pilih-kamar { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kamar-kosong .pilih-kamar button { padding: 6px; } }
+
+/* ---------- Kelola akun ---------- */
+.akun-atas { border-top-color: #8a8170; }
+.daftar li.akun-baris { align-items: center; gap: 8px 12px; }
+.daftar li.akun-baris > .akun-info { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; }
+.akun-baris.mati .akun-info b, .akun-baris.mati .avatar { opacity: .6; }
+.peran-daftar { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.peran { padding: 1px 8px; border-radius: 999px; background: #ebe8e0; color: var(--redup); font-size: 12px; font-weight: 700; }
+.peran.peran-superadmin { background: var(--hitam); color: var(--emas); } .peran.peran-admin { background: #f6e7b6; color: #6b4d00; }
+.peran.peran-stafftoko { background: #f7e1dc; color: var(--toko); } .peran.peran-staffgym { background: #e2eff7; color: var(--gym); }
+.peran.peran-staffhomestay { background: #f6ecd2; color: var(--homestay); } .peran.lokasi { background: none; border: 1px solid var(--garis); font-weight: 600; }
+.avatar.peran-superadmin { background: var(--hitam); color: var(--emas); } .avatar.peran-admin { background: #f6e7b6; color: #6b4d00; }
+.avatar.peran-stafftoko { background: #f7e1dc; color: var(--toko); } .avatar.peran-staffgym { background: #e2eff7; color: var(--gym); } .avatar.peran-staffhomestay { background: #f6ecd2; color: var(--homestay); }
+.redup.kecil { font-size: 12.5px; }
+.akun-baris > .aksi { flex: 1 0 100%; }
+@media (min-width: 860px) { .akun-baris > .aksi { flex: none; } }
+@media (max-width: 600px) { .daftar li.akun-baris { display: grid; grid-template-columns: auto 1fr auto; align-items: start; } .akun-baris .status-akun { grid-column: 3; grid-row: 1; justify-self: end; font-size: 12px; white-space: normal; text-align: center; max-width: 92px; } .akun-baris > .aksi { grid-column: 1 / -1; } }
+.akun-info b { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }

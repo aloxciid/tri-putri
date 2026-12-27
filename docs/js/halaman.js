@@ -188,6 +188,7 @@
     }));
   }
 
+  var NAMA_PERAN = { superadmin: 'Superadmin', admin: 'Admin', stafftoko: 'Staff Toko', staffgym: 'Staff Gym', staffhomestay: 'Staff Homestay' };
   P.akun = { nama: 'Kelola Akun', label: 'Kelola akun', grup: 'Sistem', urut: 70, role: ['superadmin'], isi: function () {
     return A.api('daftarAkun').then(function (r) {
       // Akun nonaktif (misalnya staff yang sudah keluar) disembunyikan dari daftar utama, tapi bisa dibuka dan diaktifkan lagi
@@ -200,15 +201,24 @@
             u.status === 'kedaluwarsa' ? ['Kode kedaluwarsa', 'awas'] : ['Aktif', 'baik'];
           var tanpaLokasi = (u.role === 'staffhomestay' || (u.akses || []).indexOf('staffhomestay') !== -1) && !u.lokasi;
           if (tanpaLokasi) status = ['Lokasi belum diatur', 'awas'];
-          return h('li', h('div', h('b', u.nama), h('span.redup', u.username + ' · ' + (u.peranNama || u.roleNama) + (u.lokasi ? ' · homestay lokasi ' + u.lokasi : '')),
-            h('span.redup', 'Terakhir masuk: ' + A.waktu(u.loginAkhir))),
-          h('span.tanda.' + status[1], status[0]),
+          var peran = [u.role].concat((u.akses || []).filter(function (x) { return x !== u.role; }));
+          var inisial = u.nama.split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase();
+          return h('li.akun-baris' + (u.aktif ? '' : '.mati'), h('span.avatar.peran-' + u.role, { 'aria-hidden': 'true' }, inisial),
+            h('div.akun-info', h('b', u.nama, u.id === A.user.id && h('span.asal-tamu', '(Anda)')), h('span.redup', u.username),
+              h('span.peran-daftar', peran.map(function (p) { return h('span.peran.peran-' + p, NAMA_PERAN[p] || p); }), u.lokasi && h('span.peran.lokasi', 'Homestay lokasi ' + u.lokasi)),
+              h('span.redup.kecil', 'Terakhir masuk: ' + A.waktu(u.loginAkhir))),
+          h('span.tanda.status-akun.' + status[1], status[0]),
           u.id !== A.user.id && (u.aktif ? h('div.aksi', h('button', { type: 'button', onclick: function () { formAkun(u); } }, 'Ubah'),
             h('button', { type: 'button', onclick: function () { resetAkun(u); } }, 'Reset'))
             : h('div.aksi', h('button.utama', { type: 'button', onclick: function () { aktifkanLagi(u); } }, 'Aktifkan lagi'),
               h('button', { type: 'button', onclick: function () { formAkun(u); } }, 'Ubah'))));
         } });
-      return h('div', h('div.alat', h('p.redup', aktif + ' akun aktif' + (mati ? ', ' + mati + ' nonaktif' : '')), h('button.utama', { type: 'button', onclick: function () { formAkun(); } }, 'Tambah akun')), daftar);
+      var menunggu = r.akun.filter(function (u) { return u.aktif && (u.status === 'menunggu' || u.status === 'kedaluwarsa'); }).length;
+      var angka = function (n, label, kelas) { return h('div.angka-tamu' + (kelas && n ? '.' + kelas : ''), h('b', String(n)), h('span', label)); };
+      return h('div.sempit.halaman-akun',
+        h('div.tamu-atas.akun-atas', h('div.tamu-ringkas.tiga', angka(aktif, 'akun aktif'), angka(menunggu, 'menunggu aktivasi', 'awas'), angka(mati, 'nonaktif')),
+          h('button.utama', { type: 'button', onclick: function () { formAkun(); } }, '+ Tambah akun')),
+        daftar);
     });
   } };
 
