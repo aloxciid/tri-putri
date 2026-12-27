@@ -967,3 +967,24 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .member-detail h3 { margin: 6px 0 0; }
 @media (max-width: 480px) { .aksi-member { grid-template-columns: 1fr 1fr; } .aksi-member .utama { grid-column: 1 / -1; } }
 @media (max-width: 480px) { .member-atas .utama { width: 100%; } }
+
+/* ---------- Daftar tamu ---------- */
+.tamu-atas { display: grid; gap: 12px; margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--garis); border-top: 4px solid var(--homestay); border-radius: 14px; background: var(--kertas); }
+.tamu-ringkas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.angka-tamu { display: grid; gap: 2px; }
+.angka-tamu b { font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.angka-tamu span { color: var(--redup); font-size: 12.5px; line-height: 1.3; }
+.angka-tamu.awas b { color: #9a5b00; }
+.tamu-atas .utama { justify-self: start; }
+.daftar li.tamu-baris { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.daftar li.tamu-baris > .tamu-info { flex: 1 1 auto; display: grid; min-width: 0; }
+.tamu-info b { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.asal-tamu { color: var(--redup); font-size: 13px; font-weight: 600; }
+.avatar.hs { background: #f6e7b6; color: #6b4d00; }
+.tamu-baris .kanan { flex: none; }
+@media (max-width: 520px) {
+  .tamu-ringkas { grid-template-columns: 1fr 1fr; }
+  .tamu-atas .utama { justify-self: stretch; }
+  .daftar li.tamu-baris { flex-wrap: wrap; }
+  .tamu-baris .kanan { flex: 1 0 100%; display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+}

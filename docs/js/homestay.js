@@ -595,26 +595,50 @@
     return A.api('hsPapan').then(function (d) {
       var grup = {};
       d.reservasi.forEach(function (r) {
-        var g = grup[r.grup] = grup[r.grup] || { grup: r.grup, tamu: r.tamu, hp: r.hp, kamar: [], checkin: r.checkin, checkout: r.checkout, status: [], sisa: r.sisa };
-        g.kamar.push(r.kamarNama); g.status.push(r.status);
+        var g = grup[r.grup] = grup[r.grup] || { grup: r.grup, tamu: r.tamu, hp: r.hp, asal: r.asal, sumber: r.sumber, orang: 0, kamar: [], checkin: r.checkin, checkout: r.checkout, status: [], sisa: r.sisa };
+        g.kamar.push(r.kamarNama); g.status.push(r.status); g.orang = Math.max(g.orang, r.orang || 1);
         if (r.checkin < g.checkin) g.checkin = r.checkin; if (r.checkout > g.checkout) g.checkout = r.checkout;
       });
       var semua = Object.keys(grup).map(function (k) { return grup[k]; });
-      var item = function (g) {
-        return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { detail(g.grup); }, onkeydown: function (e) { if (e.key === 'Enter') detail(g.grup); } },
-          h('div', h('b', g.tamu), h('span.redup', 'Kamar ' + g.kamar.join(' → ') + ' · ' + tgl(g.checkin) + ' – ' + tgl(g.checkout))),
-          h('div.kanan', g.sisa > 0 ? h('span.tanda.awas', 'Sisa ' + A.rp(g.sisa)) : h('span.tanda.baik', 'Lunas')));
-      };
       var ada = function (g, s) { return g.status.indexOf(s) !== -1; };
       var kelompok = function (g) { return ada(g, 'menginap') ? 'menginap' : ada(g, 'pesan') ? 'pesan' : 'lain'; };
-      semua.sort(function (a, b) { return kelompok(a) === 'pesan' && kelompok(b) === 'pesan' ? (a.checkin < b.checkin ? -1 : 1) : 0; });
+      // Menginap: yang keluar paling cepat di atas; akan datang: yang paling dekat; sudah pulang: yang terakhir pulang
+      semua.sort(function (a, b) {
+        var ka = kelompok(a), kb = kelompok(b);
+        if (ka !== kb) return 0;
+        if (ka === 'menginap') return a.checkout < b.checkout ? -1 : a.checkout > b.checkout ? 1 : 0;
+        if (ka === 'pesan') return a.checkin < b.checkin ? -1 : a.checkin > b.checkin ? 1 : 0;
+        return a.checkout > b.checkout ? -1 : a.checkout < b.checkout ? 1 : 0;
+      });
+      var hariIni = d.hariIni, besok = geser(hariIni, 1);
+      var kapan = function (t) { return t === hariIni ? 'hari ini' : t === besok ? 'besok' : tgl(t); };
+      var item = function (g) {
+        var k = kelompok(g), inisial = g.tamu.split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase();
+        var tanda = k === 'menginap' && g.checkout <= hariIni ? h('span.tanda.awas', g.checkout < hariIni ? 'Lewat check-out' : 'Check-out hari ini')
+          : k === 'pesan' && g.checkin <= hariIni ? h('span.tanda.awas', g.checkin < hariIni ? 'Belum datang' : 'Datang hari ini')
+          : k === 'pesan' ? h('span.tanda', 'Datang ' + kapan(g.checkin)) : null;
+        return h('li.klik.tamu-baris', { tabindex: 0, role: 'button', onclick: function () { detail(g.grup); }, onkeydown: function (e) { if (e.key === 'Enter') detail(g.grup); } },
+          h('span.avatar.hs', { 'aria-hidden': 'true' }, inisial),
+          h('div.tamu-info', h('b', g.tamu, g.asal && h('span.asal-tamu', g.asal)),
+            h('span.redup', 'Kamar ' + g.kamar.join(' → ') + ' · ' + tgl(g.checkin) + ' – ' + tgl(g.checkout) + ' · ' + malam(g.checkin, g.checkout) + ' malam'),
+            h('span.redup', g.orang + ' orang' + (g.sumber ? ' · ' + g.sumber : '') + (g.hp ? ' · ' + g.hp : ''))),
+          h('div.kanan', tanda, g.sisa > 0 ? h('span.tanda.awas', 'Sisa ' + A.rp(g.sisa)) : h('span.tanda.baik', 'Lunas')));
+      };
       var hitung = function (k) { return semua.filter(function (g) { return kelompok(g) === k; }).length; };
+      var keluarHariIni = semua.filter(function (g) { return kelompok(g) === 'menginap' && g.checkout <= hariIni; }).length;
+      var datangHariIni = semua.filter(function (g) { return kelompok(g) === 'pesan' && g.checkin <= hariIni; }).length;
+      var belumLunas = semua.filter(function (g) { return kelompok(g) !== 'pesan' && g.sisa > 0; }).length;
       var tab = A.pilihTombol('tamu-tab', [['menginap', 'Menginap (' + hitung('menginap') + ')'], ['pesan', 'Akan datang (' + hitung('pesan') + ')'], ['lain', 'Sudah pulang (' + hitung('lain') + ')']],
         'menginap', function () { daftar.segarkan(); });
       tab.classList.add('pil');
-      var daftar = A.daftarCari({ data: semua, per: 15, alat: tab, placeholder: 'Cari nama tamu, HP, atau kamar', cari: function (g) { return g.tamu + ' ' + g.hp + ' ' + g.kamar.join(' '); },
+      var daftar = A.daftarCari({ data: semua, per: 15, alat: tab, placeholder: 'Cari nama tamu, HP, asal, atau kamar', cari: function (g) { return g.tamu + ' ' + g.hp + ' ' + (g.asal || '') + ' ' + (g.sumber || '') + ' ' + g.kamar.join(' '); },
         saring: function (g) { return kelompok(g) === tab.nilai(); }, baris: item, kosong: 'Tidak ada tamu di sini.' });
-      return h('div.sempit', daftar);
+      var angka = function (n, label, kelas) { return h('div.angka-tamu' + (kelas && n ? '.' + kelas : ''), h('b', String(n)), h('span', label)); };
+      return h('div.sempit.halaman-tamu',
+        h('div.tamu-atas',
+          h('div.tamu-ringkas', angka(hitung('menginap'), 'menginap'), angka(datangHariIni, 'datang hari ini', 'awas'), angka(keluarHariIni, 'check-out hari ini', 'awas'), angka(belumLunas, 'belum lunas', 'awas')),
+          h('button.utama', { type: 'button', onclick: function () { formPesan(d); } }, '+ Reservasi baru')),
+        daftar);
     });
   } };
 

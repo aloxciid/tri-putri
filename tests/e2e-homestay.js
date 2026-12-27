@@ -160,6 +160,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
   await nav(hp, 'Kalender Kamar'); await hp.locator('table.kalender').waitFor(); await foto(hp, 'h8-kalender');
   await nav(hp, 'Tamu'); await foto(hp, 'h9-tamu');
+  await hp.click('.segmen label:has-text("Akan datang")'); assert.match(await hp.locator('.tamu-baris').first().innerText(), /Datang/); await foto(hp, 'h9b-tamu-datang');
+  await hp.click('.segmen label:has-text("Menginap")');
   // Pindah kamar sebelum check-in (Chen, ada di tab Akan datang)
   await hp.locator('.segmen label:has-text("Akan datang")').click();
   await hp.click('li.klik:has-text("Chen")'); await hp.locator('dialog .hasil-kas').waitFor();
