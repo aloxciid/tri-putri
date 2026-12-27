@@ -149,6 +149,26 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
 .pengingat-tutup .stat-kartu { background: #fdecea; }
 .minuman-kiri { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .cari-minuman input { margin: 0; }
+/* Formulir tamu untuk dicetak (detail tamu → Cetak formulir tamu) */
+#cetak-formulir { display: none; }
+.formulir-tamu { max-width: 560px; margin: 0 auto; padding: 24px 28px; border: 2px solid #000; border-radius: 10px; color: #000; background: #fff; font-size: 15px; }
+.form-kop { display: flex; gap: 14px; align-items: center; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1.5px solid #000; }
+.form-kop > div { display: grid; }
+.form-logo { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border: 3px solid #000; border-radius: 50%; font: 800 26px Georgia, serif; }
+.form-nama { font-size: 30px; letter-spacing: .04em; line-height: 1; }
+.form-sub { font-style: italic; font-size: 18px; }
+.form-kop small { font-size: 12px; }
+.form-isi { display: grid; gap: 10px; }
+.form-baris { display: grid; grid-template-columns: 150px 12px 1fr; align-items: end; }
+.form-baris b { min-height: 22px; border-bottom: 1px dotted #000; font-weight: 600; }
+.form-judul { margin: 10px 0 0; font-weight: 700; }
+.form-ttd { display: grid; justify-items: end; gap: 6px; margin-top: 28px; }
+.garis-ttd { width: 220px; height: 56px; border-bottom: 1px solid #000; }
+.form-terima { margin: 18px 0 0; text-align: center; font-style: italic; }
+@media print {
+  body.mencetak > *:not(#cetak-formulir), body.mencetak dialog, body.mencetak #pesan { display: none !important; }
+  body.mencetak #cetak-formulir { display: block; border: 0; }
+}
 .catatan-tutup { margin: 4px 0 8px; text-align: center; }
 .kamar.mati { opacity: .55; }
 .motor-baris { grid-template-columns: 1fr 1fr; }

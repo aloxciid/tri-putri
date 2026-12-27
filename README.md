@@ -121,6 +121,11 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Lupa tutup kasir**: Beranda admin menampilkan kartu merah "Kasir toko/gym belum ditutup", dan setiap pagi jam 07.00 WITA admin mendapat pemberitahuan di lonceng. Halaman Tutup Kasir langsung membuka hari pertama yang terlewat; **tutup susulan** hanya memuat catatan hari itu (catatan sebelum jam 06.00 masuk hari sebelumnya, pelunasan gym belakangan masuk hari pelunasannya), sehingga tiap hari tetap ditutup terpisah. Memilih tanggal hari ini tetap memuat semua yang belum ditutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
+## Data dan formulir tamu
+
+- **No. KTP / paspor** dicatat saat reservasi atau saat check-in (cukup nomornya, tidak perlu foto). Hanya tampil di detail tamu, tidak di papan kamar, dan ikut tersalin saat pindah kamar atau extend.
+- **Cetak formulir tamu** (detail tamu): formulir seperti formulir kertas homestay, terisi otomatis (nama, kewarganegaraan, No. ID/paspor, harga kamar, nomor kamar, check-in/out, rental motor), dengan tempat tanda tangan tamu. Alamat dan kontak di kopnya diatur di Pengaturan Homestay → Kop formulir tamu (tidak ditulis di kode).
+
 ## Rental motor
 
 Menu sendiri (Homestay → Rental motor). Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym, dan diurus staff homestay mana pun.

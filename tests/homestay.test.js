@@ -124,12 +124,36 @@ cek('staff gym (tanpa akses tambahan) tidak bisa membuka tamu homestay', () => {
   tolak(api('hsCheckin', { id: r.id }, A.staffgym.t), 'AKSES'); tolak(api('hsDetail', { grup: r.grup }, A.staffgym.t), 'AKSES');
   tolak(api('hsSimpan', { kamar: K['103'], tamu: 'X', checkin: '2027-08-20', checkout: '2027-08-21' }, A.staffgym.t), 'AKSES');
 });
+cek('No. KTP / paspor: dicatat saat pesan atau check-in, hanya tampil di detail, ikut saat pindah kamar; kop formulir diatur admin', () => {
+  const g = ok(api('hsSimpan', { kamar: K['102'], tamu: 'Marco', asal: 'Italy', identitas: ' ya1234567 ', checkin: '2027-08-20', checkout: '2027-08-23' }, hs())).grup;
+  tolak(api('hsSimpan', { kamar: K['103'], tamu: 'X', identitas: '<script>', checkin: '2027-08-20', checkout: '2027-08-21' }, hs()), '', /huruf, angka/);
+  const d = ok(api('hsDetail', { grup: g }, hs())); assert.strictEqual(d.identitas, 'YA1234567');
+  assert.ok(!JSON.stringify(ok(api('hsPapan', {}, hs()))).includes('YA1234567')); // papan kamar tidak memuat nomor identitas
+  // Belum diisi saat pesan, diisi saat check-in
+  setJam('2027-08-20T14:00:00+08:00'); buatAkun();
+  const g2 = ok(api('hsSimpan', { kamar: K['103'], tamu: 'Lea', checkin: '2027-08-20', checkout: '2027-08-23' }, hs())).grup;
+  const r2 = tabel('Hs_Reservasi').find((x) => x.grup === g2); assert.strictEqual(r2.identitas, '');
+  ok(api('hsCheckin', { id: r2.id, identitas: 'C01X00T47' }, hs()));
+  assert.strictEqual(ok(api('hsDetail', { grup: g2 }, hs())).identitas, 'C01X00T47');
+  // Pindah di tengah menginap: segmen baru membawa nomornya
+  setJam('2027-08-21T10:00:00+08:00'); buatAkun();
+  const kosong = ok(api('hsPindah', { id: r2.id, cek: true }, hs())).kosong;
+  ok(api('hsPindah', { id: r2.id, kamar: kosong[0].id, alasan: 'AC rusak' }, hs()));
+  assert.ok(tabel('Hs_Reservasi').filter((x) => x.grup === g2).every((x) => x.identitas === 'C01X00T47'));
+  tolak(api('hsSimpanAtur', { kop: { alamat: 'x', kontak: 'y' } }, hs()), 'AKSES');
+  ok(api('hsSimpanAtur', { kop: { alamat: 'Jln. Contoh 1, Lombok', kontak: 'WA 0812 0000 0000' } }, adm()));
+  assert.strictEqual(ok(api('hsDetail', { grup: g2 }, hs())).kop.alamat, 'Jln. Contoh 1, Lombok');
+  // Rapikan supaya tes arsip berikutnya tetap sama: Marco batal, Lea check-out dan lunas
+  ok(api('hsBatal', { id: tabel('Hs_Reservasi').find((x) => x.grup === g).id, alasan: 'tes' }, adm()));
+  ok(api('hsCheckout', { id: tabel('Hs_Reservasi').find((x) => x.grup === g2 && x.status === 'menginap').id }, hs()));
+  const sisa = ok(api('hsDetail', { grup: g2 }, hs())).sisa; if (sisa > 0) ok(api('hsBayar', { grup: g2, jumlah: sisa, metode: 'tf' }, hs()));
+});
 cek('arsip: grup selesai pindah, tamu yang masih aktif tetap', () => {
   setJam('2027-09-05T02:00:00+08:00'); ctx.arsipOtomatis();
   const sisa = tabel('Hs_Reservasi').map((r) => r.tamu).sort();
   assert.strictEqual(JSON.stringify(sisa), '["Budi","Dewi"]'); // belum check-out
   assert.strictEqual(tabel('Hs_Bayar').length, 0); assert.strictEqual(tabel('Hs_Tambahan').length, 0);
-  assert.strictEqual(ctx.bacaRekap_('2027-08', 'homestay').uangTf, 1000000);
+  assert.strictEqual(ctx.bacaRekap_('2027-08', 'homestay').uangTf, 1000000 + 800000); // termasuk pelunasan transfer Lea dari tes No. KTP
   buatAkun(); const r = ok(api('hsRiwayat', { bulan: '2027-08' }, adm())); assert.ok(r.arsip); assert.ok(r.tamu.some((t) => t.tamu === 'Anna'));
   assert.strictEqual(ctx.periksaLog_(), '');
 });

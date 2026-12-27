@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.7.1',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.8.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -69,7 +69,7 @@ var SKEMA = {
   // status: pesan, menginap, selesai, batal. checkout = tanggal keluar (malam = checkout - checkin).
   // arsip diisi tanggal saat grup selesai dan lunas; sebelum itu kosong sehingga tidak ikut diarsip.
   Hs_Reservasi: ['id', 'grup', 'kamar', 'kamarNama', 'tamu', 'hp', 'asal', 'orang', 'sumber', 'checkin', 'checkout', 'harga', 'alasanHarga', 'status',
-                 'catatan', 'riwayat', 'arsip', 'oleh', 'olehNama', 'dibuat', 'diubah'],
+                 'catatan', 'riwayat', 'arsip', 'oleh', 'olehNama', 'dibuat', 'diubah', 'identitas'], // identitas: No. KTP / paspor (hanya di detail tamu)
   Hs_Tambahan: ['id', 'grup', 'tanggal', 'jenis', 'nama', 'satuan', 'keterangan', 'jumlah', 'harga', 'total', 'arsip', 'oleh', 'olehNama', 'dibuat'],
   // Rental motor. grup: grup tamu homestay (ditagihkan ke kamar, diawali G) atau grup sendiri untuk penyewa luar (diawali M)
   Hs_Rental: ['id', 'grup', 'motor', 'motorNama', 'plat', 'lokasi', 'penyewa', 'hp', 'asal', 'jaminan', 'mulai', 'sampai', 'kembali', 'harga', 'hargaNormal',

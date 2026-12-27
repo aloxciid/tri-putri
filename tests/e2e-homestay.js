@@ -114,6 +114,19 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await det.locator('button:text-is("Kirim kwitansi lewat WhatsApp")').click();
   const wa = await hp.evaluate(() => window._wa); console.log('Kwitansi WA ke ' + wa.n + ':\n' + wa.t.split('\n').slice(0, 6).join('\n'));
   assert.strictEqual(wa.n, '+49 151 2345'); assert.match(wa.t, /RECEIPT/); assert.match(wa.t, /Balance due: Rp450\.000/); assert.match(wa.t, /Sewa motor 125cc \(DK 4321 XY\)/);
+  // No. paspor lewat Ubah, lalu cetak formulir tamu (seperti formulir kertas)
+  assert.match(await det.innerText(), /No\. KTP \/ paspor belum diisi/);
+  await det.locator('li.catatan:has-text("Kamar 101") button:text-is("Ubah")').first().click(); const ub = hp.locator('dialog').last();
+  await ub.getByLabel('No. KTP / paspor').fill('c01x00t47'); await ub.locator('button:text-is("Simpan reservasi")').click(); await hp.waitForSelector('text=Reservasi disimpan.');
+  await det.locator('text=No. KTP / paspor: C01X00T47').waitFor(); // detail tamu terbuka lagi setelah diubah
+  await hp.evaluate(() => { window.print = () => { window._cetak = true; }; });
+  await det.locator('button:text-is("Cetak formulir tamu")').click(); await hp.waitForFunction(() => window._cetak);
+  await hp.emulateMedia({ media: 'print' });
+  const form = await hp.locator('#cetak-formulir').innerText();
+  assert.match(form, /Guest Name\s*:\s*Anna Schmidt/); assert.match(form, /Nationality\s*:\s*Jerman/); assert.match(form, /No\. ID\/Passport\s*:\s*C01X00T47/);
+  assert.match(form, /Guest Signature/); await foto(hp, 'h24-formulir-tamu');
+  await hp.emulateMedia({ media: 'screen' }); await hp.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  assert.strictEqual(await hp.locator('#cetak-formulir').count(), 0);
   await det.locator('.dialog-kepala button').click(); await siap(hp);
 
   await nav(hp, 'Kalender Kamar'); await hp.locator('table.kalender').waitFor(); await foto(hp, 'h8-kalender');
