@@ -641,9 +641,28 @@
   function aturFoto(k) {
     var isi = h('div'), dlg = A.dialog('Foto kamar ' + k.nama, isi);
     dlg.classList.add('lebar');
+    var info = '';
+    // Foto langsung disimpan begitu dipilih (boleh beberapa sekaligus), satu per satu
+    function unggah(files, sisa) {
+      files = Array.prototype.slice.call(files, 0, sisa);
+      var status = isi.querySelector('.status-foto'), n = 0;
+      var tulis = function (t, galat) { A.ganti(status, galat ? h('p.galat', t) : h('p.redup.sibuk', h('span.putar', { 'aria-hidden': 'true' }), t)); };
+      isi.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      return files.reduce(function (p, f) {
+        return p.then(function () {
+          n++; tulis('Menyimpan foto ' + n + ' dari ' + files.length + '…');
+          return Foto.kompres(f, Foto.JENIS.kamar).then(function (r) {
+            info = 'Foto terakhir diperkecil dari ' + A.ukuranBerkas(r.asal) + ' menjadi ' + A.ukuranBerkas(r.blob.size) + '.';
+            return A.keBase64(r.blob);
+          }).then(function (b64) { return A.api('hsFoto', { kamar: k.id, foto: b64 }); }).then(function (r) { k.foto = r.foto; });
+        });
+      }, Promise.resolve()).then(function () {
+        A.pesan(files.length > 1 ? files.length + ' foto disimpan.' : 'Foto disimpan.'); gambar(k.foto);
+      }, function (e) { gambar(k.foto || []); tulis(e.message, true); });
+    }
     function gambar(foto) {
-      var tambah = A.isianFoto('Tambah foto', 'kamar');
-      A.ganti(isi, h('p.redup', foto.length + ' dari 5 foto. Foto dikecilkan otomatis sebelum dikirim.'),
+      var file = h('input.sembunyi', { type: 'file', accept: 'image/*', multiple: true, onchange: function () { if (file.files.length) unggah(file.files, 5 - foto.length); } });
+      A.ganti(isi, h('p.redup', foto.length + ' dari 5 foto. Foto dikecilkan otomatis dan langsung tersimpan begitu dipilih.'),
         h('div.galeri.atur', foto.map(function (id) {
           return h('div.foto-atur', galeri([id]), h('button', { type: 'button', onclick: function () {
             A.yakin('Hapus foto ini?', 'Foto akan dihapus dari kamar ' + k.nama + '.', 'Hapus', true).then(function (ya) {
@@ -651,10 +670,9 @@
             });
           } }, 'Hapus'));
         })),
-        foto.length < 5 && A.form([tambah], 'Simpan foto', function () {
-          if (!tambah.ada()) throw new Error('Pilih foto dulu.');
-          return tambah.ambil().then(function (b64) { return A.api('hsFoto', { kamar: k.id, foto: b64 }); }).then(function (r) { k.foto = r.foto; A.pesan('Foto disimpan.'); gambar(r.foto); });
-        }));
+        foto.length < 5 ? h('div.tambah-foto', h('button.utama', { type: 'button', onclick: function () { file.click(); } }, 'Tambah foto' + (foto.length < 4 ? ' (bisa pilih beberapa)' : '')), file)
+          : h('p.redup', 'Sudah 5 foto. Hapus satu untuk menambah foto lain.'),
+        h('div.status-foto', info && h('p.redup', info)));
     }
     gambar(k.foto || []);
     dlg.addEventListener('close', segarkan);

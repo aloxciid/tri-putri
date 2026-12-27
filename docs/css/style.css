@@ -674,3 +674,50 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
   .tab-panel .galon-atur > .galon-baris:not(.paket-baris) + .galon-baris, .tab-panel .kamar-atur > .kamar-baris + .kamar-baris { border-top: 1px solid var(--garis); }
   .tab-panel .galon-atur > .galon-baris:not(.paket-baris):first-child, .tab-panel .kamar-atur > .kamar-baris:first-child { background: #faf9f6; }
 }
+
+/* Foto kamar */
+.foto-atur { display: grid; gap: 8px; }
+.tambah-foto { margin-top: 14px; }
+.tambah-foto .utama { width: 100%; }
+.status-foto { min-height: 24px; margin-top: 8px; }
+
+/* ---------- Laporan gabungan ---------- */
+.laporan-ringkas { display: grid; gap: 14px; }
+.ubin-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ubin-laporan { display: grid; gap: 2px; justify-items: start; padding: 14px 16px; border: 1px solid var(--garis); border-left: 4px solid var(--w, var(--emas2)); border-radius: 12px; background: var(--kertas); text-align: left; }
+.ubin-laporan.toko { --w: var(--toko); } .ubin-laporan.gym { --w: var(--gym); } .ubin-laporan.homestay { --w: var(--homestay); } .ubin-laporan.biaya { --w: #8a8170; }
+.ubin-laporan span { color: var(--redup); font-size: 14px; font-weight: 600; }
+.ubin-laporan b { font-size: clamp(18px, 2.2vw, 24px); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ubin-laporan b.rugi { color: var(--merah); }
+.ubin-laporan small { color: var(--redup); font-size: 12.5px; line-height: 1.4; }
+.rincian-lain { margin-top: 6px; }
+.rincian-lain summary { min-height: 36px; padding: 6px 0; font-size: 14px; }
+.kartu-tabel { margin-top: 16px; border: 1px solid var(--garis); border-radius: 12px; background: var(--kertas); }
+.laporan .tab-halaman { max-width: none; }
+@media (max-width: 859px) { .ubin-grid { grid-template-columns: 1fr 1fr; } }
+/* Saat dicetak semua tab ikut, dengan judulnya */
+@media print {
+  .laporan .tab-bar { display: none !important; }
+  .laporan .tab-panel[hidden] { display: block !important; }
+  .laporan .tab-panel::before { content: attr(data-judul); display: block; margin: 18px 0 8px; font-size: 18px; font-weight: 700; }
+  .rincian-lain > summary { display: none; }
+  .rincian-lain:not([open]) > *:not(summary) { display: block; }
+}
+.tab-halaman { grid-template-columns: minmax(0, 1fr); }
+.tab-panel { min-width: 0; }
+
+.alat-laporan .kolom { flex: 0 1 280px; }
+.alat-tombol { display: flex; gap: 10px; margin-left: auto; }
+.pahlawan .rumus summary { min-height: 32px; padding: 4px 0; color: var(--emas); font-size: 14px; }
+@media (max-width: 859px) {
+  .alat-laporan .kolom { flex: 1 1 100%; }
+  .alat-tombol { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-left: 0; }
+  .alat-tombol button { padding: 8px 6px; font-size: 14px; }
+}
+@media print { .pahlawan .rumus > summary { display: none; } }
+@media print {
+  .laporan .gulir { overflow: visible; }
+  .tabel-tahun { width: 100%; font-size: 11px; }
+  .tabel-tahun th, .tabel-tahun td { padding: 5px 4px; }
+  .tabel-tahun tr.total td { font-size: 12px; }
+}

@@ -53,10 +53,12 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     const b = await new Promise((k) => c.toBlob(k, 'image/jpeg', .92)); return Array.from(new Uint8Array(await b.arrayBuffer()));
   }));
   await bukaTab(pc, 'Kamar'); await pc.locator('.kamar-baris').first().locator('button:has-text("Foto")').click();
-  await pc.locator('dialog input[type=file]').setInputFiles({ name: 'kamar.jpg', mimeType: 'image/jpeg', buffer: gambar });
-  await pc.locator('dialog .pratinjau img').waitFor({ timeout: 60000 });
-  const ket = await pc.locator('dialog .pratinjau p').innerText(); console.log('Foto kamar: ' + ket); assert.ok(Number(/menjadi (\d+) KB/.exec(ket)[1]) <= 40);
-  await pc.click('dialog button:text-is("Simpan foto")'); await pc.waitForSelector('text=1 dari 5 foto'); await foto(pc, 'h1-foto-kamar');
+  // Foto langsung tersimpan begitu dipilih, bisa beberapa sekaligus
+  await pc.locator('dialog input[type=file]').setInputFiles([{ name: 'kamar.jpg', mimeType: 'image/jpeg', buffer: gambar }, { name: 'kamar2.jpg', mimeType: 'image/jpeg', buffer: gambar }]);
+  await pc.waitForSelector('text=2 dari 5 foto', { timeout: 60000 });
+  const ket = await pc.locator('dialog .status-foto').innerText(); console.log('Foto kamar: ' + ket); assert.ok(Number(/menjadi (\d+) KB/.exec(ket)[1]) <= 40);
+  assert.strictEqual(await pc.locator('dialog .galat').count(), 0); await foto(pc, 'h1-foto-kamar');
+  await pc.locator('dialog .foto-atur button:text-is("Hapus")').last().click(); await pc.locator('dialog').last().locator('button:text-is("Hapus")').click(); await pc.waitForSelector('text=1 dari 5 foto');
   await pc.click('dialog .dialog-kepala button'); await siap(pc); await foto(pc, 'h2-pengaturan');
 
   // ---------- Staff homestay di HP ----------

@@ -103,25 +103,33 @@
    * Halaman berisi banyak kartu (mis. pengaturan) → tab: satu kartu tampil penuh, judulnya jadi tab.
    * Tab terakhir diingat selama tab browser terbuka, jadi setelah simpan tetap di tab yang sama.
    */
-  A.tabKartu = function (kunci, root, pendek) {
-    var kartu = Array.prototype.filter.call(root.querySelectorAll('section.kartu'), function (s) { return !s.parentElement.closest('section.kartu'); });
-    if (kartu.length < 2) return root;
+  /** Tab umum: daftar [judul, isi]. Tab terakhir diingat per kunci selama tab browser terbuka. */
+  A.tab = function (kunci, daftar) {
+    daftar = daftar.filter(Boolean);
     var simpanan = 'triputri_tab_' + kunci, aktif = Number(sessionStorage.getItem(simpanan)) || 0;
-    if (aktif >= kartu.length) aktif = 0;
+    if (aktif >= daftar.length) aktif = 0;
     var tombol = [], panel = [];
-    kartu.forEach(function (s, i) {
-      var judul = (s.querySelector('h2') || {}).textContent || 'Bagian ' + (i + 1), id = 'tab-' + kunci + '-' + i;
-      panel.push(h('div.tab-panel', { id: id, role: 'tabpanel', hidden: i !== aktif }, s));
-      tombol.push(h('button', { type: 'button', role: 'tab', 'aria-controls': id, 'aria-selected': i === aktif ? 'true' : 'false', onclick: function () { pilih(i); } }, (pendek && pendek[judul]) || judul));
+    daftar.forEach(function (x, i) {
+      var id = 'tab-' + kunci + '-' + i;
+      panel.push(h('div.tab-panel', { id: id, role: 'tabpanel', 'data-judul': x[0], hidden: i !== aktif }, x[1]));
+      tombol.push(h('button', { type: 'button', role: 'tab', 'aria-controls': id, 'aria-selected': i === aktif ? 'true' : 'false', onclick: function () { pilih(i); } }, x[0]));
     });
     function pilih(i) {
       tombol.forEach(function (b, j) { b.setAttribute('aria-selected', i === j ? 'true' : 'false'); panel[j].hidden = i !== j; });
       sessionStorage.setItem(simpanan, String(i));
       tombol[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
+    return h('div.tab-halaman', h('div.tab-bar', { role: 'tablist' }, tombol), panel);
+  };
+  /** Halaman berisi banyak kartu (mis. pengaturan) → satu kartu per tab, judul kartu jadi nama tab. */
+  A.tabKartu = function (kunci, root, pendek) {
+    var kartu = Array.prototype.filter.call(root.querySelectorAll('section.kartu'), function (s) { return !s.parentElement.closest('section.kartu'); });
+    if (kartu.length < 2) return root;
     // Isi lain di luar kartu (mis. penjelasan di atas) tetap di atas tab
     var lain = Array.prototype.filter.call(root.children, function (c) { return !c.matches('section.kartu') && !c.querySelector('section.kartu'); });
-    return h('div.tab-halaman', lain, h('div.tab-bar', { role: 'tablist' }, tombol), panel);
+    var t = A.tab(kunci, kartu.map(function (s, i) { var j = (s.querySelector('h2') || {}).textContent || 'Bagian ' + (i + 1); return [(pendek && pendek[j]) || j, s]; }));
+    t.prepend.apply(t, lain);
+    return t;
   };
   A.sandi = function (atribut) {
     var i = h('input', Object.assign({ type: 'password', required: true, maxlength: 100, autocapitalize: 'none', spellcheck: 'false' }, atribut));
@@ -385,8 +393,10 @@
    * Isian foto. Foto langsung dikecilkan di HP begitu dipilih, lalu pratinjaunya ditampilkan.
    * .ambil() -> Promise base64 ('' bila tidak memilih foto baru). .ada() -> sudah ada foto (baru atau lama).
    */
+  A.keBase64 = keBase64;
+  A.ukuranBerkas = kb;
   A.isianFoto = function (label, jenis, idLama) {
-    var hasil = null, url = '', proses = null;
+    var hasil = null, url = '', proses = null, sedang = false;
     var file = h('input.sembunyi', { type: 'file', accept: 'image/*' });
     var pratinjau = h('div.pratinjau');
     var tombol = h('button', { type: 'button', onclick: function () { file.click(); } }, idLama ? 'Ganti foto' : 'Ambil / pilih foto');
@@ -398,7 +408,9 @@
       var f = file.files[0];
       if (!f) return;
       A.ganti(pratinjau, h('p.redup.sibuk', h('span.putar', { 'aria-hidden': 'true' }), 'Mengecilkan foto…'));
+      sedang = true;
       proses = Foto.kompres(f, Foto.JENIS[jenis]).then(function (r) {
+        sedang = false;
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(r.blob);
         hasil = r.blob;
@@ -406,14 +418,15 @@
           h('p.redup', 'Diperkecil dari ' + kb(r.asal) + ' menjadi ' + kb(r.blob.size) + '. Pastikan tulisannya masih terbaca.'));
         tombol.textContent = 'Ganti foto';
       }, function (e) {
-        hasil = null;
+        hasil = null; sedang = false;
         A.ganti(pratinjau, h('p.galat', e.message));
         if (idLama) pratinjau.append(h('p.redup', 'Foto lama tetap dipakai.'));
       });
       file.value = '';
     });
     var w = h('div.kolom.foto-isian', h('span', label), pratinjau, tombol, file);
-    w.ada = function () { return !!hasil || !!idLama; };
+    // Foto yang masih dikecilkan juga dihitung: .ambil() menunggu prosesnya selesai
+    w.ada = function () { return !!hasil || !!idLama || sedang; };
     w.ambil = function () {
       return Promise.resolve(proses).then(function () { return hasil ? keBase64(hasil) : ''; });
     };

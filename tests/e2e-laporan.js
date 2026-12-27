@@ -77,6 +77,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(await pc.locator('.pahlawan').innerText(), /biaya operasional Rp4\.500\.000/);
   assert.match(await pc.locator('.hari-ini .kartu.gym').innerText(), /Rp15\.000/);
   await foto(pc, 'l1-laporan-pc', true);
+  await pc.click('.tab-bar button:text-is("Per unit")'); await foto(pc, 'l1b-laporan-unit', true);
+  await pc.click('.tab-bar button:has-text("Tahun")');
   await pc.locator('.batang-wadah').first().scrollIntoViewIfNeeded();
   await pc.locator('.grafik.toko .kolom-batang').nth(1).hover(); await pc.locator('.grafik.toko .kolom-batang').nth(1).locator('.tip').waitFor();
   await foto(pc, 'l2-grafik-hover');
@@ -94,7 +96,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.locator('.beranda-lalu').scrollIntoViewIfNeeded(); await foto(hp, 'l10-beranda-hp-bawah');
   await bukaMenu(hp, 'Laporan Gabungan'); await siap(hp); await hp.waitForSelector('.pahlawan');
   await foto(hp, 'l4-laporan-hp');
-  await hp.locator('.grafik-grid').scrollIntoViewIfNeeded(); await foto(hp, 'l5-grafik-hp');
+  await hp.click('.tab-bar button:has-text("Tahun")'); await hp.locator('.grafik-grid').scrollIntoViewIfNeeded(); await foto(hp, 'l5-grafik-hp');
 
   for (const r of ['ani.toko', 'dewi.gym', 'sari.hs']) assert.strictEqual(ok(api('profil', {}, T[r])).user.role !== 'admin', true);
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
