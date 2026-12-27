@@ -2,7 +2,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { mulai } = require('./server');
-const { bukaHalaman } = require('./menu');
+const { bukaHalaman, bukaTab } = require('./menu');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -135,7 +135,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(await pc.locator('.angka-kartu:has-text("Total pendapatan")').innerText(), /Rp1\.070\.000/); // paket 500+200+200, tamu 15+15+50+40, minuman 50
   await pc.click('li.klik'); await pc.locator('dialog h3').first().waitFor(); await foto(pc, 'g11-detail-hari'); await pc.click('dialog .dialog-kepala button');
   await nav(pc, 'Kasir Minuman'); await foto(pc, 'g12-minuman-pc');
-  await nav(pc, 'Pengaturan Gym');
+  await nav(pc, 'Pengaturan Gym'); await bukaTab(pc, 'Minuman');
   const modalPocari = pc.getByLabel('Modal Pocari Sweat');
   await modalPocari.fill('7000'); await modalPocari.scrollIntoViewIfNeeded(); await foto(pc, 'g13-pengaturan');
   await pc.click('button:text-is("Simpan barang")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);

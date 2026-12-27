@@ -2,7 +2,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { mulai } = require('./server');
-const { bukaHalaman } = require('./menu');
+const { bukaHalaman, bukaTab } = require('./menu');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -41,7 +41,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.locator('.kamar-baris').nth(11).getByLabel('Tipe kamar').fill('Family'); await pc.locator('.kamar-baris').nth(11).getByLabel('Harga per malam').fill('450000');
   await pc.click('button:text-is("Simpan kamar")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
   // Layanan: tambah sewa motor 125cc
-  await pc.click('button:text-is("Tambah layanan")'); await pc.locator('.layanan-baris').last().getByLabel('Nama layanan').fill('Sewa motor 125cc');
+  await bukaTab(pc, 'Layanan'); await pc.click('button:text-is("Tambah layanan")'); await pc.locator('.layanan-baris').last().getByLabel('Nama layanan').fill('Sewa motor 125cc');
   await pc.locator('.layanan-baris').last().getByLabel('Harga layanan').fill('100000'); await pc.click('button:text-is("Simpan layanan")');
   await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
   await pc.waitForFunction(() => document.querySelectorAll('.layanan-baris').length === 2, null, { timeout: 5000 });
@@ -52,7 +52,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     x.fillStyle = '#fff'; x.fillRect(300, 800, 1200, 500); x.fillStyle = '#8a6a3a'; x.fillRect(300, 1300, 1200, 80); x.fillStyle = '#e8eef5'; x.fillRect(1700, 300, 500, 700);
     const b = await new Promise((k) => c.toBlob(k, 'image/jpeg', .92)); return Array.from(new Uint8Array(await b.arrayBuffer()));
   }));
-  await pc.locator('.kamar-baris').first().locator('button:has-text("Foto")').click();
+  await bukaTab(pc, 'Kamar'); await pc.locator('.kamar-baris').first().locator('button:has-text("Foto")').click();
   await pc.locator('dialog input[type=file]').setInputFiles({ name: 'kamar.jpg', mimeType: 'image/jpeg', buffer: gambar });
   await pc.locator('dialog .pratinjau img').waitFor({ timeout: 60000 });
   const ket = await pc.locator('dialog .pratinjau p').innerText(); console.log('Foto kamar: ' + ket); assert.ok(Number(/menjadi (\d+) KB/.exec(ket)[1]) <= 40);

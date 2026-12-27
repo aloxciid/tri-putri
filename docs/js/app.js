@@ -112,7 +112,10 @@
     document.querySelectorAll('nav.samping .grup').forEach(function (g) { g.classList.toggle('berisi-aktif', !!g.querySelector('[data-ke="' + nama + '"]')); });
     window.scrollTo(0, 0);
     A.ganti(isi, A.memuat());
-    Promise.resolve().then(p.isi).then(function (el) { if (A.kini === nama && isi.isConnected) A.ganti(isi, el); }, function (e) {
+    Promise.resolve().then(p.isi).then(function (el) {
+      if (HALAMAN_TAB[nama] && el instanceof Element) el = A.tabKartu(nama, el, TAB_PENDEK);
+      if (A.kini === nama && isi.isConnected) A.ganti(isi, el);
+    }, function (e) {
       if (isi.isConnected) A.ganti(isi, h('p.galat', e.message), h('button', { type: 'button', onclick: function () { A.buka(nama); } }, 'Coba lagi'));
     });
   };
@@ -143,6 +146,9 @@
     laporan: ['Laporan', 40, 'Laporan gabungan', 'grafik'], biaya: ['Laporan', 41, 'Biaya operasional', 'uang'],
     akun: ['Sistem', 70, 'Kelola akun', 'akun'], log: ['Sistem', 71, 'Log aktivitas', 'daftar'], arsip: ['Sistem', 72, 'Arsip & backup', 'kotak'], keamanan: ['Sistem', 73, 'Cek keamanan', 'perisai']
   };
+  // Halaman pengaturan ditampilkan bertab (satu bagian per tab)
+  var HALAMAN_TAB = { tokoAtur: 1, gymAtur: 1, hsAtur: 1 };
+  var TAB_PENDEK = { 'Check-out, formulir, dan kwitansi': 'Check-out & cetak', 'Penjualan TF / QRIS': 'Penjualan TF/QRIS', 'Minuman dan barang': 'Minuman & barang', 'Paket dan harga': 'Paket & harga' };
   var susunanDipasang = false;
   function pasangSusunan() {
     if (susunanDipasang) return; susunanDipasang = true;

@@ -99,6 +99,30 @@
   A.kolom = function (label, input, bantuan) {
     return h('label.kolom', h('span', label), input, bantuan && h('small', bantuan));
   };
+  /**
+   * Halaman berisi banyak kartu (mis. pengaturan) → tab: satu kartu tampil penuh, judulnya jadi tab.
+   * Tab terakhir diingat selama tab browser terbuka, jadi setelah simpan tetap di tab yang sama.
+   */
+  A.tabKartu = function (kunci, root, pendek) {
+    var kartu = Array.prototype.filter.call(root.querySelectorAll('section.kartu'), function (s) { return !s.parentElement.closest('section.kartu'); });
+    if (kartu.length < 2) return root;
+    var simpanan = 'triputri_tab_' + kunci, aktif = Number(sessionStorage.getItem(simpanan)) || 0;
+    if (aktif >= kartu.length) aktif = 0;
+    var tombol = [], panel = [];
+    kartu.forEach(function (s, i) {
+      var judul = (s.querySelector('h2') || {}).textContent || 'Bagian ' + (i + 1), id = 'tab-' + kunci + '-' + i;
+      panel.push(h('div.tab-panel', { id: id, role: 'tabpanel', hidden: i !== aktif }, s));
+      tombol.push(h('button', { type: 'button', role: 'tab', 'aria-controls': id, 'aria-selected': i === aktif ? 'true' : 'false', onclick: function () { pilih(i); } }, (pendek && pendek[judul]) || judul));
+    });
+    function pilih(i) {
+      tombol.forEach(function (b, j) { b.setAttribute('aria-selected', i === j ? 'true' : 'false'); panel[j].hidden = i !== j; });
+      sessionStorage.setItem(simpanan, String(i));
+      tombol[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    // Isi lain di luar kartu (mis. penjelasan di atas) tetap di atas tab
+    var lain = Array.prototype.filter.call(root.children, function (c) { return !c.matches('section.kartu') && !c.querySelector('section.kartu'); });
+    return h('div.tab-halaman', lain, h('div.tab-bar', { role: 'tablist' }, tombol), panel);
+  };
   A.sandi = function (atribut) {
     var i = h('input', Object.assign({ type: 'password', required: true, maxlength: 100, autocapitalize: 'none', spellcheck: 'false' }, atribut));
     var b = h('button.lihat', { type: 'button', 'aria-label': 'Tampilkan password', 'aria-pressed': 'false', onclick: function () {

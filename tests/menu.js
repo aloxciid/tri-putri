@@ -10,3 +10,5 @@ exports.bukaHalaman = async (p, nama) => {
   if (!(await b.isVisible())) await p.locator('nav.samping .grup').filter({ has: p.locator(`button[data-ke="${kunci}"]`) }).locator('.grup-kepala').click();
   await b.click();
 };
+// Halaman pengaturan bertab: buka tab berdasarkan judulnya (judul kartu atau label pendeknya)
+exports.bukaTab = async (p, judul) => { await p.locator('.tab-bar button').filter({ hasText: judul }).first().click(); };

@@ -643,3 +643,34 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .grup-judul { gap: 10px; margin: 0 0 4px; padding: 0 8px; color: #f1ece0; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .grup.tetap .grup-isi { margin-left: 22px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--w) 45%, transparent); }
 @media (max-width: 859px) { .grup-isi button { min-height: 46px; } nav .grup-kepala { min-height: 50px; } }
+
+/* ---------- Halaman bertab (pengaturan) ---------- */
+.tab-halaman { display: grid; gap: 0; max-width: 1040px; }
+.tab-bar { display: flex; gap: 4px; margin: 0 0 16px; padding: 4px; overflow-x: auto; border-radius: 12px; background: #e9e5da; scrollbar-width: none; }
+.tab-bar::-webkit-scrollbar { display: none; }
+.tab-bar button { flex: none; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 9px; background: none; color: var(--redup); font-weight: 600; white-space: nowrap; }
+.tab-bar button:hover { color: var(--tinta); background: #f3f0e8; }
+.tab-bar button[aria-selected="true"] { background: var(--kertas); color: var(--tinta); box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+.tab-panel > section.kartu { margin: 0; }
+@media (max-width: 859px) { .tab-bar { margin: 0 -16px 14px; padding: 4px 12px; border-radius: 0; } }
+/* Di layar lebar, baris isian (galon, minuman, layanan, motor, kamar) ditata mendatar seperti tabel;
+   label kolom hanya di baris pertama (tetap terbaca pembaca layar) */
+@media (min-width: 860px) {
+  .tab-panel .galon-baris:not(.paket-baris), .tab-panel .kamar-baris { display: flex; align-items: end; gap: 12px; padding: 10px 12px; }
+  .tab-panel .galon-baris:not(.paket-baris) > *, .tab-panel .kamar-baris > * { flex: 1 1 0; min-width: 0; }
+  .tab-panel .galon-baris:not(.paket-baris) > :first-child, .tab-panel .kamar-baris > :first-child { flex-grow: 1.8; }
+  .tab-panel .galon-baris > button, .tab-panel .galon-baris > .kamar-tombol, .tab-panel .kamar-baris > .kamar-tombol, .tab-panel .galon-baris > label.centang { flex: none; }
+  .tab-panel .kamar-tombol { flex-wrap: nowrap; }
+  .tab-panel .galon-baris .stok { display: flex; align-items: center; min-height: 44px; }
+  .tab-panel .galon-atur > .galon-baris:not(.paket-baris) ~ .galon-baris .kolom > span:first-child,
+  .tab-panel .kamar-atur > .kamar-baris ~ .kamar-baris .kolom > span:first-child {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .tab-panel .galon-atur, .tab-panel .kamar-atur { gap: 6px; }
+}
+@media (min-width: 860px) {
+  .tab-panel .galon-atur:has(> .galon-baris:not(.paket-baris)), .tab-panel .kamar-atur { gap: 0; border: 1px solid var(--garis); border-radius: 10px; overflow: hidden; }
+  .tab-panel .galon-atur > .galon-baris:not(.paket-baris), .tab-panel .kamar-atur > .kamar-baris { border: 0; border-radius: 0; }
+  .tab-panel .galon-atur > .galon-baris:not(.paket-baris) + .galon-baris, .tab-panel .kamar-atur > .kamar-baris + .kamar-baris { border-top: 1px solid var(--garis); }
+  .tab-panel .galon-atur > .galon-baris:not(.paket-baris):first-child, .tab-panel .kamar-atur > .kamar-baris:first-child { background: #faf9f6; }
+}

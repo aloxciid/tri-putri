@@ -206,6 +206,11 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.locator('dialog').last().getByLabel('Alasan (tercatat di log)').fill('Harga telur naik'); await pc.locator('dialog').last().locator('button:text-is("Lanjutkan")').click();
   await pc.waitForSelector('text=Tersimpan.'); assert.ok(m.ctx.bacaTabel_('Log').some((l) => /alasan: Harga telur naik/.test(l.rincian)));
   await nav(pc, 'Pengaturan Toko'); await siap(pc); await foto(pc, 't14-pengaturan');
+  { // Pengaturan bertab di HP admin
+    const hpA = await buat({ viewport: { width: 390, height: 844 } }); await masuk(hpA, 'budi.admin', 'Pohon9Kelapa'); await hpA.waitForSelector('text=Halo, Budi');
+    await nav(hpA, 'Pengaturan Toko'); await siap(hpA); await hpA.locator('.tab-bar').waitFor();
+    assert.strictEqual(await hpA.locator('.tab-panel:not([hidden])').count(), 1); await foto(hpA, 't14b-pengaturan-hp'); await hpA.close();
+  }
   await nav(pc, 'Tutup Kasir'); await siap(pc); await pc.getByLabel('Total penjualan di iPos').fill('12500000'); await foto(pc, 't15-tutup-pc');
 
   // ---------- Lupa tutup kasir: jam dimajukan 2 hari ----------
