@@ -10,6 +10,13 @@
     ['nontunai', 'Penjualan TF / QRIS', '−'], ['ambilbos', 'Ambil dari bos', '+'], ['agen', 'Isi saldo agen', '±'],
     ['masuk', 'Pemasukan lain', '+'], ['keluar', 'Pengeluaran lain', '−']
   ];
+  // Tombol dikelompokkan supaya mudah dicari
+  var KELOMPOK_CATAT = [
+    ['Layanan pelanggan', ['transfer', 'tarik', 'nontunai', 'agen']],
+    ['Bon pelanggan', ['bon', 'bayarbon']],
+    ['Barang toko dipakai', ['rumah', 'breakfast', 'stokgym', 'untukgym']],
+    ['Uang masuk & keluar', ['supplier', 'galon', 'ambilbos', 'masuk', 'keluar']]
+  ];
   var NAMA = {};
   JENIS.forEach(function (j) { NAMA[j[0]] = j[1]; });
   var BANTU = {
@@ -262,15 +269,20 @@
       saring.addEventListener('change', function () { daftar.segarkan(); });
       return h('div.toko',
         h('section.ringkas-kas',
-          h('p', 'Uang kasir di luar penjualan iPos'), h('p.besar', A.rp(kasir)),
-          h('p.redup', 'Uang kemarin ' + A.rp(d.uangKemarin) + ' · ' + d.transaksi.length + ' catatan' +
-            (d.terakhir ? ' · tutup kasir terakhir ' + A.tglPanjang(d.terakhir) : ''))),
+          h('div.ringkas-kas-isi',
+            h('p', 'Uang kasir di luar penjualan iPos'), h('p.besar', A.rp(kasir)),
+            h('p.redup', 'Uang kemarin ' + A.rp(d.uangKemarin) + ' · ' + d.transaksi.length + ' catatan' +
+              (d.terakhir ? ' · tutup kasir terakhir ' + A.tglPanjang(d.terakhir) : ''))),
+          ADMIN.indexOf(A.user.role) !== -1 ? h('button.tutup-di-kas', { type: 'button', onclick: function () { A.buka('tokoTutup'); } }, A.ikon('kunci'), 'Tutup kasir')
+            : h('p.redup.catatan-tutup', 'Tutup kasir dilakukan oleh admin.')),
         h('h2.subjudul', 'Tambah catatan'),
-        h('div.tombol-catat', JENIS.map(function (j) {
-          return h('button', { type: 'button', onclick: function () { formulir(j[0], d); } }, h('span.ikon-tanda.' + (j[2] === '+' ? 'plus' : j[2] === '−' ? 'minus' : 'nol'), { 'aria-hidden': 'true' }, j[2]), j[1]);
+        h('div.tombol-catat', KELOMPOK_CATAT.map(function (g) {
+          return h('section.kelompok-catat', h('h3', g[0]), h('div.kelompok-tombol', g[1].map(function (k) {
+            var j = JENIS.filter(function (x) { return x[0] === k; })[0];
+            return h('button', { type: 'button', onclick: function () { formulir(j[0], d); } }, h('span.ikon-tanda.' + (j[2] === '+' ? 'plus' : j[2] === '−' ? 'minus' : 'nol'), { 'aria-hidden': 'true' }, j[2]), j[1]);
+          })));
         })),
-        ADMIN.indexOf(A.user.role) !== -1 ? h('button.utama.lebar', { type: 'button', onclick: function () { A.buka('tokoTutup'); } }, 'Tutup kasir')
-          : h('p.redup.catatan-tutup', 'Tutup kasir dilakukan oleh admin.'),
+        h('p.legenda-tanda', h('span', h('span.ikon-tanda.plus', '+'), ' menambah uang kasir'), h('span', h('span.ikon-tanda.minus', '−'), ' mengurangi'), h('span', h('span.ikon-tanda.nol', '±'), ' tergantung cara bayar')),
         laciHomestay(d, 'toko'),
         h('h2.subjudul', 'Catatan sejak tutup kasir terakhir (' + d.transaksi.length + ')'), daftar);
     });
