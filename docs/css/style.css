@@ -1063,3 +1063,12 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .cari-catatan .alat-cari .dengan-ikon { flex: 1; }
 @media (max-width: 640px) { .riwayat-unit .daftar li.tamu-baris { flex-wrap: wrap; } }
 .avatar.gy { background: #e2eff7; color: var(--gym); }
+
+/* ---------- Stok ---------- */
+.stok-atas { border-top-color: var(--emas2); }
+.angka-tamu.merah b { color: var(--merah); }
+.stok-baris .kanan { gap: 2px; }
+.stok-baris.habis b.stok { color: var(--merah); }
+.stok-baris.menipis b.stok { color: #9a5b00; }
+.tanda.habis { background: #f9e0dc; color: var(--merah); }
+.halaman-stok .tab-halaman { max-width: none; }

@@ -2,7 +2,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { mulai } = require('./server');
-const { bukaHalaman } = require('./menu');
+const { bukaHalaman, bukaTab } = require('./menu');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -118,12 +118,12 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.close(); hp = staffHp; await hp.reload(); await hp.waitForSelector('h1:text-is("Catatan Toko")'); await siap(hp);
   assert.match(await hp.locator('.ringkas-kas .besar').innerText(), /Rp2\.306\.000/);
   // Opname stok galon
-  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await nav(hp, 'Stok Galon'); await siap(hp);
+  await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await nav(hp, 'Stok Galon'); await siap(hp); await bukaTab(hp, 'Opname');
   await hp.getByLabel('Hasil hitung Galon Narmada').fill('7'); assert.strictEqual(await hp.locator('.beda.minus').innerText(), 'Kurang 1');
   await hp.getByLabel('Hasil hitung Galon Aqua').fill('10');
   await hp.click('button:text-is("Simpan hasil opname")'); await hp.waitForSelector('text=Penjelasan selisih (wajib)');
   await hp.getByLabel('Penjelasan selisih (wajib)').fill('1 galon pecah'); await hp.locator('.opname').scrollIntoViewIfNeeded(); await foto(hp, 't16-opname');
-  await hp.click('button:text-is("Simpan hasil opname")'); await hp.waitForSelector('text=Riwayat opname'); await foto(hp, 't17-stok');
+  await hp.click('button:text-is("Simpan hasil opname")'); await hp.waitForSelector('text=Riwayat opname'); await hp.waitForSelector('.stok-daftar li'); await foto(hp, 't17-stok');
   assert.match(await hp.locator('.stok-daftar li').first().innerText(), /Stok 7/);
   // Tampilan memuat terlihat sesaat
   await hp.evaluate(() => { A.halaman.uji = { nama: 'Uji', isi: () => new Promise(() => {}) }; A.buka('uji'); });
