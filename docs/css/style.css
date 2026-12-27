@@ -1087,3 +1087,19 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 @media (max-width: 520px) { .bon-tombol { width: 100%; } .bon-tombol > button { flex: 1; justify-content: center; } }
 .halaman-bon .tamu-baris .kanan { flex: none; width: auto; }
 @media (max-width: 480px) { .aksi-member.dua { grid-template-columns: 1fr 1fr; } .aksi-member.dua .utama { grid-column: auto; } }
+
+/* ---------- Tutup kasir ---------- */
+.kartu-tutup form { gap: 14px; }
+.langkah { display: grid; gap: 8px; padding: 12px 14px 14px; border: 1px solid #ece8de; border-radius: 12px; background: #faf9f6; }
+.langkah h3 { display: flex; gap: 10px; align-items: center; margin: 0; font-size: 15px; }
+.no-langkah { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--hitam); color: var(--emas); font-size: 13px; font-weight: 800; }
+.langkah .dua { gap: 10px; }
+.langkah .kolom input { font-size: 18px; font-weight: 600; }
+.kartu-tutup .kotak-hasil { display: grid; gap: 6px; }
+.kartu-tutup .kotak-hasil .hasil-kas { margin: 0 0 4px; }
+.hasil-kas.menunggu { background: #efece4; color: var(--redup); font-size: 18px; font-weight: 700; }
+.rincian-tutup > summary { min-height: 44px; padding: 4px 0; color: var(--tinta); font-size: 17px; font-weight: 700; }
+.rincian-tutup[open] > summary { margin-bottom: 6px; }
+@media (min-width: 1100px) { .tutup .rincian-tutup { position: sticky; top: 80px; } }
+@media (max-width: 520px) { .langkah .dua { grid-template-columns: 1fr; } }
+.langkah .dua { align-items: end; }

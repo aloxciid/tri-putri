@@ -338,21 +338,24 @@
         seharusnya = d.uangKemarin + penjualan.nilai() + d.ringkasan.kas;
         A.ganti(rincian, tabelRincian(d, d.uangKemarin, penjualan.nilai()));
         var s = fisik.nilai() - seharusnya;
-        A.ganti(hasil, h('div.baris-hasil', h('span', 'Seharusnya'), h('b', A.rp(seharusnya))),
+        A.ganti(hasil, fisik.value ? hasilSelisih(s) : h('p.hasil-kas.menunggu', 'Isi uang fisik'),
+          h('div.baris-hasil', h('span', 'Seharusnya'), h('b', A.rp(seharusnya))),
           h('div.baris-hasil', h('span', 'Uang fisik'), h('b', fisik.value ? A.rp(fisik.nilai()) : '-')),
-          fisik.value ? hasilSelisih(s) : h('p.redup', 'Isi uang fisik untuk melihat hasilnya.'),
           fisik.value && h('div.baris-hasil', h('span', 'Sisa di kasir untuk besok'), h('b', A.rp(fisik.nilai() - setor.nilai()))));
+        A.ganti(ringkasRincian, 'Rincian dari catatan · masuk ' + A.rp(seharusnya - d.uangKemarin - penjualan.nilai() + totalKeluar()) + ', keluar ' + A.rp(totalKeluar()));
         catatan.required = !!fisik.value && s !== 0;
         catatanLabel.firstChild.textContent = catatan.required ? 'Penjelasan selisih (wajib)' : 'Catatan (boleh kosong)';
       };
       var catatanLabel = A.kolom('Catatan', catatan);
+      var ringkasRincian = h('summary'), totalKeluar = function () { var k = (d.ringkasan || {}).keluar || {}; return Object.keys(k).reduce(function (a, x) { return a + Number(k[x]); }, 0); };
       [penjualan, laba, fisik, setor].forEach(function (i) { i.addEventListener('input', hitung); });
       hitung();
       if (bawaan < d.hariIni) muatTanggal();
-      return h('div.tutup', h('section.kartu', h('h2', 'Hitung kasir'), A.form([
+      var langkah = function (no, judul, isi) { return h('div.langkah', h('h3', h('span.no-langkah', no), judul), isi); };
+      return h('div.tutup', h('section.kartu.kartu-tutup', h('h2', 'Hitung kasir'), A.form([
           A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam (sampai jam 06.00) masuk ke tanggal sebelumnya.'), infoSusulan,
-          A.kolom('Total penjualan di iPos', penjualan), A.kolom('Laba di iPos', laba),
-          A.kolom('Uang fisik di kasir (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor),
+          langkah('1', 'Angka dari iPos', h('div.dua', A.kolom('Total penjualan di iPos', penjualan), A.kolom('Laba di iPos', laba))),
+          langkah('2', 'Hitung uang di kasir', h('div.dua', A.kolom('Uang fisik di kasir (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor))),
           hasil, catatanLabel
         ], 'Tutup kasir', function () {
           if (setor.nilai() > fisik.nilai()) throw new Error('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
@@ -372,7 +375,7 @@
               A.buka('toko');
             }, function (e) { if (e.kode === 'BERUBAH') { A.pesan(e.message, true); segarkan(); } throw e; });
           });
-        })), h('section.kartu', h('h2', 'Rincian dari catatan'), rincian));
+        })), h('details.kartu.rincian-tutup', { open: window.matchMedia('(min-width: 1100px)').matches }, ringkasRincian, rincian));
     });
   } };
 
