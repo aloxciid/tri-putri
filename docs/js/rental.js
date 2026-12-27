@@ -228,28 +228,35 @@
       var aktif = d.rental.filter(function (v) { return v.status === 'sewa'; });
       var sewaMotor = function (m) { return aktif.filter(function (v) { return v.motor === m.id; })[0]; };
       var telat = aktif.filter(function (v) { return v.telat || v.jatuhTempo; }).length;
-      return h('div',
-        h('div.angka-grid.ringkas-papan',
-          h('div.angka-kartu', h('span', 'Tersedia'), h('b', String(d.motor.filter(function (m) { return m.aktif && !sewaMotor(m); }).length))),
-          h('div.angka-kartu', h('span', 'Disewa'), h('b', String(aktif.length))),
-          h('div.angka-kartu' + (telat ? '.minus' : ''), h('span', 'Kembali hari ini / terlambat'), h('b', String(telat)))),
-        h('button.utama.lebar', { type: 'button', onclick: function () { formSewa(d); } }, 'Sewa motor'),
-        h('div.papan.papan-motor', d.motor.map(function (m) {
+      var tersedia = d.motor.filter(function (m) { return m.aktif && !sewaMotor(m); }).length;
+      var angka = function (n, label, kelas) { return h('div.angka-tamu' + (kelas && n ? '.' + kelas : ''), h('b', String(n)), h('span', label)); };
+      var tab = A.pilihTombol('rental-tab', [['sewa', 'Sedang disewa (' + aktif.length + ')'], ['selesai', 'Selesai (' + (d.rental.length - aktif.length) + ')']], aktif.length ? 'sewa' : 'selesai', function () { daftar.segarkan(); });
+      tab.classList.add('pil');
+      var daftar = A.daftarCari({ data: d.rental, per: 15, alat: tab, placeholder: 'Cari penyewa, motor, atau plat', kosong: 'Tidak ada rental di sini.', cariMin: 1,
+        saring: function (v) { return (v.status === 'sewa') === (tab.nilai() === 'sewa'); },
+        cari: function (v) { return v.penyewa + ' ' + v.motorNama + ' ' + v.plat + ' ' + (v.hp || ''); }, baris: function (v) {
+          var st = statusRental(v);
+          return h('li.klik.tamu-baris', { tabindex: 0, role: 'button', onclick: function () { detail(v.id, d); }, onkeydown: function (e) { if (e.key === 'Enter') detail(v.id, d); } },
+            h('span.avatar.hs', { 'aria-hidden': 'true' }, A.ikon('motor')),
+            h('div.tamu-info', h('b', v.penyewa, h('span.asal-tamu', v.motorNama + ' · ' + v.plat)),
+              h('span.redup', tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ' · ' + v.hari + ' hari · ' + A.rp(v.total)), v.hp && h('span.redup', v.hp)),
+            h('div.kanan', h('span.tanda.' + st[1], st[0]), v.sisa > 0 ? h('span.tanda.awas', 'Sisa ' + A.rp(v.sisa)) : v.status !== 'batal' && h('span.tanda.baik', 'Lunas')));
+        } });
+      var STATUS = function (m, v) { return !m.aktif ? 'Tidak aktif' : !v ? 'Tersedia' : v.telat ? 'Terlambat' : v.jatuhTempo ? 'Kembali hari ini' : 'Disewa'; };
+      return h('div.halaman-rental',
+        h('div.tamu-atas',
+          h('div.tamu-ringkas.tiga', angka(tersedia, 'tersedia'), angka(aktif.length, 'sedang disewa'), angka(telat, 'kembali hari ini / terlambat', 'awas')),
+          h('button.utama', { type: 'button', onclick: function () { formSewa(d); } }, '+ Sewa motor')),
+        h('div.papan.papan-motor.papan-kamar', d.motor.map(function (m) {
           var v = sewaMotor(m), kelas = !m.aktif ? 'mati' : !v ? 'kosong' : v.telat || v.jatuhTempo ? 'keluar' : 'isi';
-          return h('button.kamar.' + kelas, { type: 'button', onclick: function () { if (v) detail(v.id, d); else if (m.aktif) formSewa(d, { motor: m.id }); } },
-            h('span.kamar-no', m.nama), h('span.kamar-tipe', m.plat),
-            v ? h('b.kamar-tamu', v.penyewa) : h('b.kamar-tamu', m.aktif ? 'Tersedia' : 'Tidak aktif'),
-            h('span.kamar-ket', v ? (v.telat ? 'Terlambat, harusnya ' + tgl(v.sampai) : v.jatuhTempo ? 'Kembali hari ini' : 's.d. ' + tgl(v.sampai)) : m.aktif ? A.rp(m.harga) + '/hari' : ''),
+          return h('button.kamar.' + kelas + (v && v.telat ? '.telat' : ''), { type: 'button', onclick: function () { if (v) detail(v.id, d); else if (m.aktif) formSewa(d, { motor: m.id }); } },
+            h('span.kamar-atas', h('span.kamar-no', m.nama), h('span.kamar-status', STATUS(m, v))),
+            h('span.plat', m.plat),
+            v && h('b.kamar-tamu', v.penyewa),
+            h('span.kamar-ket', v ? (v.telat ? 'Harusnya kembali ' + tgl(v.sampai) : v.jatuhTempo ? 'Kembali hari ini' : 's.d. ' + tgl(v.sampai)) : m.aktif ? A.rp(m.harga) + ' / hari' : ''),
             v && v.sisa > 0 && h('span.kamar-sisa', 'Sisa ' + A.rp(v.sisa)));
         })),
-        h('h2.subjudul', 'Rental 30 hari terakhir'),
-        A.daftarCari({ data: d.rental, per: 15, placeholder: 'Cari penyewa, motor, atau plat', kosong: 'Belum ada rental.',
-          cari: function (v) { return v.penyewa + ' ' + v.motorNama + ' ' + v.plat + ' ' + (v.hp || ''); }, baris: function (v) {
-            var st = statusRental(v);
-            return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { detail(v.id, d); }, onkeydown: function (e) { if (e.key === 'Enter') detail(v.id, d); } },
-              h('div', h('b', v.penyewa), h('span.redup', v.motorNama + ' · ' + v.plat + ' · ' + tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ' · ' + A.rp(v.total))),
-              h('div.kanan', h('span.tanda.' + st[1], st[0]), v.sisa > 0 && h('span.minus', 'sisa ' + A.rp(v.sisa))));
-          } }));
+        h('h2.subjudul', 'Rental 30 hari terakhir'), daftar);
     });
   } };
 

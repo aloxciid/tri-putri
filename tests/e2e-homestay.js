@@ -186,7 +186,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await sw.locator('.bayar-pesan .segmen label:has-text("Bayar sebagian")').click(); await sw.getByLabel('Jumlah yang sudah dibayar').fill('200000');
   assert.match(await sw.locator('.kotak-hasil').innerText(), /Sisa yang harus ditagih\s*Rp340\.000/); await foto(hp, 'h21-rental-sewa');
   await sw.locator('button:text-is("Simpan sewa")').click(); await sw.waitFor({ state: 'detached' }); await siap(hp);
-  const kartu = hp.locator('.papan-motor .kamar:has-text("Vario 125cc")'); assert.match(await kartu.innerText(), /Marco Rossi[\s\S]*Sisa Rp340\.000/);
+  const kartu = hp.locator('.papan-motor .kamar:has-text("Vario 125cc")'); assert.match(await kartu.innerText(), /Marco Rossi[\s\S]*Sisa Rp340\.000/); await foto(hp, 'h22b-rental-disewa');
   await kartu.click(); const dt = hp.locator('dialog'); await dt.locator('.hasil-kas').first().waitFor(); await foto(hp, 'h22-rental-detail');
   assert.match(await dt.innerText(), /DR 2839 GX/); assert.match(await dt.innerText(), /normal Rp200\.000/);
   await dt.locator('button:text-is("Motor kembali")').click(); const kb = hp.locator('dialog').last();

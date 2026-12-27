@@ -988,3 +988,13 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
   .daftar li.tamu-baris { flex-wrap: wrap; }
   .tamu-baris .kanan { flex: 1 0 100%; display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 }
+
+/* ---------- Rental motor ---------- */
+.tamu-ringkas.tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.halaman-rental .papan-motor { margin: 4px 0 8px; }
+.plat { justify-self: start; margin-top: 4px; padding: 1px 7px; border: 1.5px solid currentColor; border-radius: 5px; font-size: 12px; font-weight: 700; letter-spacing: .04em; opacity: .75; }
+.papan-motor .kamar.kosong { min-height: 0; }
+.papan-motor .kamar.kosong .kamar-status { background: #e3f1e8; color: var(--hijau); }
+.papan-motor .kamar.mati .kamar-status { background: #ebe8e0; color: var(--redup); }
+.avatar.hs .ikon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 520px) { .tamu-ringkas.tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
