@@ -572,7 +572,7 @@ function aksiHsSimpanAtur_(d, sesi) {
   if (d.kop) {
     // Kop formulir tamu yang dicetak (alamat dan kontak homestay)
     setAtur_('homestay.kop', { alamat: cekTeks_(d.kop.alamat, 'Alamat', 100), kontak: cekTeks_(d.kop.kontak, 'Kontak', 100),
-      kertas: cekPilihan_(d.kop.kertas || 'F4', ['F4', 'A4'], 'Ukuran kertas') });
+      kertas: cekPilihan_(d.kop.kertas || 'F4', ['F4', 'A4', 'A5'], 'Ukuran kertas') });
     ubah.push('kop formulir tamu');
   }
   if (d.motor) setAtur_('homestay.motor', aturMotor_(d.motor, ubah));

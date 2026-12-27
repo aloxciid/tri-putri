@@ -147,7 +147,7 @@
 
   // ---------- Detail tamu (tagihan) ----------
   /** Formulir tamu untuk dicetak dan ditandatangani, seperti formulir kertas homestay. */
-  function cetakFormulir(d) {
+  function cetakFormulir(d, kertas) {
     var seg = d.reservasi.filter(function (r) { return r.status !== 'batal'; }), r0 = seg[0] || d.reservasi[0], akhir = seg[seg.length - 1] || r0;
     var tglInggris = function (t) { return new Date(t + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
     var baris = function (k, v) { return h('div.form-baris', h('span', k), h('span.titik', ':'), h('b', v || '')); };
@@ -166,15 +166,24 @@
         }) : [baris('Rate /day', ''), baris('Time', '')],
         h('div.form-ttd', h('span', 'Guest Signature'), h('span.garis-ttd'), h('span', '( ' + r0.tamu + ' )')),
         h('p.form-terima', 'Enjoy your time... Thank you')));
-    cetakLembar(lembar, d);
+    cetakLembar(lembar, d, kertas);
   }
 
   /** Cetak satu lembar (formulir atau kwitansi) di kertas F4; elemen lain disembunyikan saat mencetak. */
-  function cetakLembar(lembar, d) {
+  var KERTAS = [['F4', 'F4 / Folio'], ['A4', 'A4'], ['A5', 'A5']];
+  /** Pilih ukuran kertas sebelum mencetak; yang terpilih awal mengikuti Pengaturan Homestay. */
+  function pilihKertas(judul, d, cetak) {
+    var awal = (d.kop && d.kop.kertas) || 'F4', pilih = A.pilihTombol('kertas-saat-cetak', KERTAS, awal);
+    var dk = A.dialog(judul, A.form([A.kolom('Ukuran kertas', pilih, 'F4 215 × 330 mm · A4 210 × 297 mm · A5 148 × 210 mm. Samakan dengan kertas di printer.')], 'Cetak', function () {
+      var k = pilih.nilai(); dk.close(); cetak(d, k);
+    }));
+  }
+
+  function cetakLembar(lembar, d, kertas) {
     var lama = document.getElementById('cetak-formulir');
     if (lama) lama.remove();
     lembar.id = 'cetak-formulir';
-    lembar.classList.add(((d && d.kop && d.kop.kertas) || 'F4') === 'A4' ? 'kertas-a4' : 'kertas-f4');
+    lembar.classList.add('kertas-' + String(kertas || (d && d.kop && d.kop.kertas) || 'F4').toLowerCase());
     document.body.append(lembar);
     document.body.classList.add('mencetak');
     var selesai = function () { document.body.classList.remove('mencetak'); lembar.remove(); window.removeEventListener('afterprint', selesai); };
@@ -210,7 +219,7 @@
   }
 
   /** Kwitansi tertulis untuk dicetak (F4): rincian, pembayaran, terbilang, tanda tangan. */
-  function cetakKwitansi(d) {
+  function cetakKwitansi(d, kertas) {
     var r0 = d.reservasi[0], en = r0.asal && !/indonesia|lokal|^wni$/i.test(r0.asal);
     var L = en ? { j: 'RECEIPT', no: 'No.', tgl: 'Date', dari: 'Received from', urai: 'Description', jml: 'Amount', kamar: 'Room', malam: 'night(s)', tot: 'Total', bayar: 'Payments',
       dibayar: 'Total paid', sisa: 'Balance due', lunas: 'PAID IN FULL', terb: 'Amount in words', mata: 'rupiah', tamu: 'Guest', terima: 'Received by', motor: 'Motorbike',
@@ -242,7 +251,7 @@
       h('p.kw-terbilang', L.terb + ': ', h('i', terbilang(d.dibayar, en) + ' ' + L.mata)),
       d.bonToko && d.bonToko.saldo > 0 && h('p.redup', L.toko + ': ' + A.rp(d.bonToko.saldo)),
       h('div.kw-ttd', h('div', h('span', L.tamu), h('span.garis-ttd'), h('span', r0.tamu)), h('div', h('span', L.terima), h('span.garis-ttd'), h('span', A.user.nama))));
-    cetakLembar(lembar, d);
+    cetakLembar(lembar, d, kertas);
   }
   A.cetakKwitansiTamu = cetakKwitansi;
   A.cetakFormulirTamu = cetakFormulir;
@@ -325,8 +334,8 @@
             h('ul.riwayat', d.bonToko.riwayat.map(function (t) { return h('li', h('span', tgl(t.tanggal) + ' · ' + (t.jenis === 'bon' ? 'Belanja' : 'Bayar' + (t.metode === 'tf' ? ' (TF)' : ''))), h('b', A.rp(t.nominal))); }))),
           h('button.utama.lebar', { type: 'button', onclick: function () { formBayar(grup, d.sisa, muatUlang, d.bonToko && d.bonToko.saldo > 0 && d.lokasi === 'toko' ? d.bonToko : null); } }, 'Terima pembayaran'),
           A.tombolWa('Kirim kwitansi lewat WhatsApp', r0.hp, function () { return kwitansi(d); }),
-          h('div.tombol-dua', h('button', { type: 'button', onclick: function () { cetakFormulir(d); } }, 'Cetak formulir tamu'),
-            h('button', { type: 'button', onclick: function () { cetakKwitansi(d); } }, 'Cetak kwitansi')),
+          h('div.tombol-dua', h('button', { type: 'button', onclick: function () { pilihKertas('Cetak formulir tamu', d, cetakFormulir); } }, 'Cetak formulir tamu'),
+            h('button', { type: 'button', onclick: function () { pilihKertas('Cetak kwitansi', d, cetakKwitansi); } }, 'Cetak kwitansi')),
           h('details', h('summary', 'Riwayat perubahan'), h('ul.riwayat', d.reservasi.map(function (r) {
             return r.riwayat.map(function (x) { return h('li', h('span', A.waktu(x.w) + ' · ' + r.kamarNama + ' · ' + x.a), h('span.redup', x.o)); });
           }))));
@@ -710,9 +719,9 @@
             var alamat = h('input', { maxlength: 100, value: (d.kop || {}).alamat || '', placeholder: 'Misalnya: Jln. Raya Kuta Beach, Lombok - Indonesia' });
             var kontak = h('input', { maxlength: 100, value: (d.kop || {}).kontak || '', placeholder: 'Misalnya: Email / WhatsApp homestay' });
             var jamCo = h('input', { type: 'time', required: true, value: d.jamCheckout || '11:00' });
-            var kertas = A.pilihTombol('kertas-cetak', [['F4', 'F4 / Folio (215 × 330 mm)'], ['A4', 'A4 (210 × 297 mm)']], (d.kop || {}).kertas || 'F4');
+            var kertas = A.pilihTombol('kertas-cetak', [['F4', 'F4 / Folio'], ['A4', 'A4'], ['A5', 'A5']], (d.kop || {}).kertas || 'F4');
             return h('section.kartu', h('h2', 'Check-out, formulir, dan kwitansi'), h('p.redup', 'Jam check-out dipakai di papan kamar, pengingat, formulir tamu, dan kwitansi. Alamat dan kontak tampil di kop formulir dan kwitansi yang dicetak.'),
-              A.form([A.kolom('Batas jam check-out', jamCo), A.kolom('Alamat', alamat), A.kolom('Kontak', kontak), A.kolom('Ukuran kertas cetak', kertas)], 'Simpan', function () {
+              A.form([A.kolom('Batas jam check-out', jamCo), A.kolom('Alamat', alamat), A.kolom('Kontak', kontak), A.kolom('Ukuran kertas awal saat mencetak', kertas, 'Tetap bisa diganti setiap kali mencetak.')], 'Simpan', function () {
                 return simpan({ jamCheckout: jamCo.value, kop: { alamat: alamat.value, kontak: kontak.value, kertas: kertas.nilai() } });
               }));
           })(),

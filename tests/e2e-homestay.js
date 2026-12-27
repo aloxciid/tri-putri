@@ -120,7 +120,10 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await ub.getByLabel('No. KTP / paspor').fill('c01x00t47'); await ub.locator('button:text-is("Simpan reservasi")').click(); await hp.waitForSelector('text=Reservasi disimpan.');
   await det.locator('text=No. KTP / paspor: C01X00T47').waitFor(); // detail tamu terbuka lagi setelah diubah
   await hp.evaluate(() => { window.print = () => { window._cetak = true; }; });
-  await det.locator('button:text-is("Cetak formulir tamu")').click(); await hp.waitForFunction(() => window._cetak);
+  await det.locator('button:text-is("Cetak formulir tamu")').click(); const pk = hp.locator('dialog').last();
+  assert.ok(await pk.locator('.segmen label:has-text("F4") input').isChecked()); // awal dari pengaturan
+  await pk.locator('button:text-is("Cetak")').click(); await hp.waitForFunction(() => window._cetak);
+  assert.ok(await hp.locator('#cetak-formulir.kertas-f4').count());
   await hp.emulateMedia({ media: 'print' });
   const form = await hp.locator('#cetak-formulir').innerText();
   assert.match(form, /Guest Name\s*:\s*Anna Schmidt/); assert.match(form, /Nationality\s*:\s*Jerman/); assert.match(form, /No\. ID\/Passport\s*:\s*C01X00T47/);
@@ -128,7 +131,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.emulateMedia({ media: 'screen' }); await hp.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   assert.strictEqual(await hp.locator('#cetak-formulir').count(), 0);
   // Kwitansi tertulis (F4): tamu asing -> bahasa Inggris, dengan terbilang dan tanda tangan
-  await hp.evaluate(() => { window._cetak = false; }); await det.locator('button:text-is("Cetak kwitansi")').click(); await hp.waitForFunction(() => window._cetak);
+  await hp.evaluate(() => { window._cetak = false; }); await det.locator('button:text-is("Cetak kwitansi")').click(); const pk2 = hp.locator('dialog').last();
+  await pk2.locator('.segmen label:has-text("A5")').click(); await pk2.locator('button:text-is("Cetak")').click(); await hp.waitForFunction(() => window._cetak);
+  assert.ok(await hp.locator('#cetak-formulir.kertas-a5').count());
   await hp.emulateMedia({ media: 'print' });
   const kw = await hp.locator('#cetak-formulir').innerText();
   assert.match(kw, /RECEIPT/); assert.match(kw, /Received from:\s*Anna Schmidt/); assert.match(kw, /Balance due: Rp450\.000/); assert.match(kw, /Amount in words:/i); assert.match(kw, /Received by/);

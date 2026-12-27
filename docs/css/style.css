@@ -186,7 +186,18 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
 /* Kertas F4 (215 x 330 mm) untuk formulir dan kwitansi */
 @page f4 { size: 215mm 330mm; margin: 14mm; }
 @page a4 { size: 210mm 297mm; margin: 12mm; }
-@media print { body.mencetak #cetak-formulir.kertas-f4 { page: f4; } body.mencetak #cetak-formulir.kertas-a4 { page: a4; } }
+@page a5 { size: 148mm 210mm; margin: 8mm; }
+@media print {
+  body.mencetak #cetak-formulir.kertas-f4 { page: f4; } body.mencetak #cetak-formulir.kertas-a4 { page: a4; } body.mencetak #cetak-formulir.kertas-a5 { page: a5; }
+  /* A5: lebih kecil dan rapat supaya satu lembar muat */
+  body.mencetak #cetak-formulir.kertas-a5 { padding: 0; font-size: 11px; }
+  .kertas-a5 .form-logo { width: 54px; height: 54px; }
+  .kertas-a5 .form-nama { font-size: 22px; } .kertas-a5 .form-sub { font-size: 14px; } .kertas-a5 .form-kop { margin-bottom: 8px; padding-bottom: 6px; }
+  .kertas-a5 .form-isi { gap: 5px; } .kertas-a5 .form-baris { grid-template-columns: 105px 10px 1fr; } .kertas-a5 .form-baris b { min-height: 16px; }
+  .kertas-a5 .kw-judul b { font-size: 17px; } .kertas-a5 .kw-tabel { font-size: 10.5px; margin-bottom: 8px; } .kertas-a5 .kw-tabel th, .kertas-a5 .kw-tabel td { padding: 3px 2px; }
+  .kertas-a5 .kw-status { font-size: 13px; padding: 5px; } .kertas-a5 .kw-terbilang { margin-bottom: 10px; }
+  .kertas-a5 .garis-ttd { height: 40px; } .kertas-a5 .form-ttd, .kertas-a5 .kw-ttd { margin-top: 12px; }
+}
 .catatan-tutup { margin: 4px 0 8px; text-align: center; }
 .kamar.mati { opacity: .55; }
 .motor-baris { grid-template-columns: 1fr 1fr; }

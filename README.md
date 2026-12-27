@@ -129,6 +129,8 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Jam check-out** (awal 11:00, diatur di Pengaturan Homestay): papan kamar menampilkan "Check-out hari ini, jam 11.00" lalu merah "Lewat jam check-out"; setengah jam sesudahnya staff homestay lokasi itu mendapat pemberitahuan kalau masih ada tamu yang belum di-check-out. Saat check-out lewat jam, biaya **late check-out** boleh diisi (tidak otomatis). Jam check-in tidak dicatat.
 - **Cetak kwitansi** (detail tamu): kwitansi tertulis untuk kertas F4, bahasa Inggris untuk tamu asing dan Indonesia untuk tamu lokal: rincian kamar, biaya tambahan, rental motor, pembayaran, sisa/lunas, terbilang, tanda tangan tamu dan penerima.
 
+- **Ukuran kertas cetak**: F4, A4, atau A5, dipilih setiap kali mencetak formulir atau kwitansi (pilihan awal diatur di Pengaturan Homestay). Di A5 tulisan dibuat lebih kecil supaya muat satu lembar.
+
 ## Rental motor
 
 Menu sendiri (Homestay → Rental motor). Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym, dan diurus staff homestay mana pun.
