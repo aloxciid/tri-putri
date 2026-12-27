@@ -71,6 +71,7 @@
   }
   window.addEventListener('popstate', function (e) {
     if (!A.user || !document.getElementById('isi')) return;
+    if (/^#member-/.test(location.hash)) return; // tautan kartu member: diurus hashchange
     var s = e.state, dialog = document.querySelectorAll('dialog[open]');
     if (abaikan) { abaikan--; if (punyaKita(s) && s.bekas) { abaikan++; history.back(); } return; }
     if (!lewati && dialog.length) {
@@ -215,6 +216,18 @@
     return !A.adminKah() && ke[u[0]] && boleh(A.halaman[ke[u[0]]]) ? ke[u[0]] : 'beranda';
   }
 
+  // Dibuka dari kode QR kartu member (…#member-0042): langsung ke data member itu
+  function bukaDariKartu() {
+    var m = /^#member-(\w{1,10})$/.exec(location.hash);
+    if (!m) return false;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (!A.user || !boleh(A.halaman.gymMember)) return false;
+    document.querySelectorAll('dialog[open]').forEach(function (d) { d.close(); });
+    A.cariMemberAwal = m[1]; A.buka('gymMember');
+    return true;
+  }
+  window.addEventListener('hashchange', function () { if (A.user && !A.user.wajib2fa) bukaDariKartu(); });
+
   A.tampil = function () {
     if (A.user.wajib2fa) { A.layarWajib2fa(); return; }
     A.ganti(akar, h('div.rangka',
@@ -235,7 +248,7 @@
         h('main', { id: 'isi' }), pintasan())));
     riwayatSiap = false;
     mulaiNotif();
-    A.buka(awal());
+    if (!bukaDariKartu()) A.buka(awal());
   };
 
   // ---------- Pemberitahuan di aplikasi ----------

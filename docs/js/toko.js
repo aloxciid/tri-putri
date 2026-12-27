@@ -100,7 +100,7 @@
     } else if (jenis === 'stokgym') {
       var mg = data.barangGym || [];
       if (!mg.length) return A.dialog(NAMA[jenis], h('p', 'Belum ada minuman gym yang memakai stok. Minta admin mengaturnya di Pengaturan Gym.'));
-      f.item = A.pilihan({ required: true }, [['', 'Pilih minuman']].concat(mg.map(function (g) { return [g.id, g.nama + ' · stok gym ' + g.stok]; })), t.item || '');
+      f.item = A.pilihan({ required: true }, [['', 'Pilih minuman']].concat(mg.map(function (g) { return [g.id, g.nama + ' · stok gym ' + g.stok + (g.satuan ? ' ' + g.satuan : '')]; })), t.item || '');
       f.jumlah = h('input', { type: 'number', min: 1, max: 500, inputmode: 'numeric', required: true, value: t.jumlah || '' });
       var ubahManual = !!t.id;
       var isiTotal = function () {
@@ -108,7 +108,7 @@
         if (!ubahManual && g && g.modal) { f.nominal.value = String(g.modal * (Number(f.jumlah.value) || 0)); f.nominal.dispatchEvent(new Event('input')); }
       };
       f.item.addEventListener('change', isiTotal); f.jumlah.addEventListener('input', isiTotal);
-      isian.push(A.kolom('Minuman', f.item), A.kolom('Jumlah botol', f.jumlah));
+      isian.push(A.kolom('Minuman', f.item), A.kolom('Jumlah (dalam satuan)', f.jumlah, 'Satuan seperti di Pengaturan Gym, misalnya botol atau sachet. 1 box isi 12 = 12.'));
       uang('nominal', 'Total harga scan iPos');
       f.nominal.addEventListener('input', function (e) { if (e.isTrusted) ubahManual = true; });
       isian[isian.length - 1].append(h('small', 'Terisi otomatis dari harga modal di Pengaturan Gym. Samakan dengan total di iPos.'));
@@ -203,9 +203,9 @@
     // Stok minuman: hanya dari layar gym (daftar minumannya ikut dikirim)
     var mg = opsi.barangGym || [], STOK = 'Stok minuman';
     var kategori = A.pilihan({ required: true }, [['', 'Pilih jenis']].concat(KAS_KATEGORI.concat(mg.length ? [STOK] : []).map(function (k) { return [k, k]; })), '');
-    var item = A.pilihan({}, [['', 'Pilih minuman']].concat(mg.map(function (g) { return [g.id, g.nama + ' · stok ' + g.stok]; })), '');
+    var item = A.pilihan({}, [['', 'Pilih minuman']].concat(mg.map(function (g) { return [g.id, g.nama + ' · stok ' + g.stok + (g.satuan ? ' ' + g.satuan : '')]; })), '');
     var qty = h('input', { type: 'number', min: 1, max: 500, inputmode: 'numeric' });
-    var kolomStok = h('div.kolom-stok', A.kolom('Minuman', item), A.kolom('Jumlah botol', qty),
+    var kolomStok = h('div.kolom-stok', A.kolom('Minuman', item), A.kolom('Jumlah (dalam satuan)', qty, '1 box isi 12 = 12.'),
       h('p.redup', 'Stok gym bertambah otomatis. Ini tidak dihitung sebagai biaya, karena modalnya dihitung saat minuman terjual.'));
     kolomStok.hidden = true;
     kategori.addEventListener('change', function () {
@@ -400,11 +400,12 @@
       return h('div.sempit',
         h('ul.daftar.stok-daftar', d.barang.map(function (g) {
           return h('li', h('div', h('b', g.nama), h('span.redup', A.rp(g.harga))),
-            g.pakaiStok === false ? h('span.redup', 'tanpa stok') : h('b.stok' + (g.stok <= 2 ? '.minus' : ''), 'Stok ' + g.stok));
+            g.pakaiStok === false ? h('span.redup', 'tanpa stok') : h('b.stok' + (g.stok <= 2 ? '.minus' : ''), 'Stok ' + g.stok + (g.satuan ? ' ' + g.satuan : '') +
+              (g.kemasan && g.stok >= g.kemasan.isi ? ' (' + Math.floor(g.stok / g.kemasan.isi) + ' ' + g.kemasan.nama + (g.stok % g.kemasan.isi ? ' + ' + g.stok % g.kemasan.isi : '') + ')' : '')));
         })),
         h('section.kartu', h('h2', 'Opname stok'), h('p.redup', 'Hitung barang yang ada, lalu isi hasilnya. Yang tidak dihitung biarkan kosong. Stok di aplikasi disamakan dengan hasil hitung, dan selisihnya tercatat.'),
           A.form([h('div.opname', isian.map(function (x) {
-            return h('label.opname-baris', h('span', h('b', x.g.nama), h('small', 'Di aplikasi: ' + x.g.stok)), x.i, x.beda);
+            return h('label.opname-baris', h('span', h('b', x.g.nama), h('small', 'Di aplikasi: ' + x.g.stok + (x.g.satuan ? ' ' + x.g.satuan : ''))), x.i, x.beda);
           })), labelCatatan], 'Simpan hasil opname', function () {
             var hitung = isian.filter(function (x) { return x.i.value !== ''; }).map(function (x) { return { id: x.g.id, sistem: x.g.stok, fisik: Number(x.i.value) }; });
             if (!hitung.length) throw new Error('Isi hasil hitung minimal satu jenis.');

@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.10.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.11.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -58,9 +58,9 @@ var SKEMA = {
   // Gym. status: lunas / belum. metode: tunai / tf. Paket satu hari tidak membuat member.
   Gym_Kunjungan: ['id', 'tanggal', 'nama', 'kategori', 'paket', 'paketNama', 'harga', 'metode', 'status', 'dibayar', 'mulai', 'sampai',
                   'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah', 'tutup'],
-  Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah'],
+  Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah', 'nomor'],
   // modal: harga modal per botol saat terjual ('' = modal belum diisi waktu itu; dihitung pakai modal sekarang)
-  Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup', 'modal'],
+  Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup', 'modal', 'isi'],
   Gym_Tutup: ['id', 'tanggal', 'uangKemarin', 'masuk', 'keluar', 'seharusnya', 'fisik', 'selisih', 'setor', 'sisa', 'rincian', 'catatan',
               'sebelum', 'oleh', 'olehNama', 'dibuat'],
   Gym_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],

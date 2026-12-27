@@ -102,8 +102,8 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   // Gym membeli minuman sendiri: stok bertambah (uangnya tetap keluar dari laci)
   await hp.click('button:text-is("Pengeluaran kas")'); const kd2 = hp.locator('dialog');
   await kd2.locator('label.kolom:has(> span:text-is("Jenis")) select').selectOption('Stok minuman');
-  await kd2.locator('label.kolom:has(> span:text-is("Minuman")) select').selectOption({ label: 'Pocari Sweat · stok 10' });
-  await kd2.getByLabel('Jumlah botol').fill('6'); await kd2.getByLabel('Jumlah uang').fill('42000'); await foto(hp, 'g16-kas-stok');
+  await kd2.locator('label.kolom:has(> span:text-is("Minuman")) select').selectOption({ label: 'Pocari Sweat · stok 10 botol' });
+  await kd2.getByLabel('Jumlah (dalam satuan)').fill('6'); await kd2.getByLabel('Jumlah uang').fill('42000'); await foto(hp, 'g16-kas-stok');
   await kd2.locator('button:text-is("Simpan")').click(); await hp.waitForSelector('text=Pengeluaran dicatat.'); await siap(hp);
   await nav(hp, 'Kasir Minuman'); assert.match(await hp.locator('.tombol-barang button:has-text("Pocari Sweat") .sisa').innerText(), /stok 16/);
   await nav(hp, 'Kasir Gym');
@@ -125,7 +125,26 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   // Member & stok
   await nav(hp, 'Member'); await foto(hp, 'g6-member');
   await hp.click('li.klik:has-text("Anna Schmidt")'); await hp.locator('dialog .hasil-kas').waitFor(); await foto(hp, 'g7-detail-member');
-  await hp.click('dialog .dialog-kepala button');
+  // Kartu member: digital (gambar untuk WhatsApp) dan permanen (dicetak sekali)
+  const nomorAnna = (await hp.locator('dialog .baris-hasil:has-text("Nomor member") b').innerText()).trim(); assert.match(nomorAnna, /^\d{4}$/);
+  await hp.click('dialog button:has-text("Kartu member")'); const kmd = hp.locator('dialog').last(); await kmd.locator('.kartu-pratinjau canvas').waitFor(); await foto(hp, 'g7b-kartu-member');
+  const [unduhKartu] = await Promise.all([hp.waitForEvent('download'), kmd.locator('button:has-text("Kirim kartu")').click()]);
+  assert.strictEqual(unduhKartu.suggestedFilename(), 'Kartu-member-' + nomorAnna + '.png');
+  const png = fs.readFileSync(await unduhKartu.path()); assert.strictEqual(png.slice(1, 4).toString(), 'PNG'); fs.writeFileSync(path.join(OUT, 'g7c-kartu.png'), png);
+  await hp.evaluate(() => { window._cetak = false; window.print = () => { window._cetak = true; }; });
+  await kmd.locator('button:text-is("Cetak kartu permanen")').click(); await hp.waitForFunction(() => window._cetak);
+  await hp.emulateMedia({ media: 'print' }); assert.ok(await hp.locator('#cetak-formulir.lembar-kartu img').isVisible()); await hp.screenshot({ path: path.join(OUT, 'g7d-kartu-cetak.png') });
+  await hp.emulateMedia({ media: 'screen' }); await hp.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  // Kode QR di kartu membuka data member itu langsung
+  // (a) aplikasi sudah terbuka
+  const dasar = hp.url().split('#')[0];
+  await hp.evaluate(() => document.querySelectorAll('dialog[open]').forEach((x) => x.close())); await nav(hp, 'Kasir Gym'); await siap(hp);
+  await hp.goto(dasar + '#member-' + nomorAnna); await hp.waitForSelector('h1:text-is("Member Gym")'); await hp.locator('dialog[open] .baris-hasil:has-text("Nomor member")').waitFor();
+  assert.match(await hp.locator('dialog[open]').innerText(), /Anna Schmidt/); assert.strictEqual(new URL(hp.url()).hash, '');
+  await hp.locator('dialog[open] .dialog-kepala button').click();
+  // (b) dibuka dari kamera HP: halaman baru
+  const hpQr = await hp.context().newPage(); await hpQr.goto(dasar + '#member-' + nomorAnna);
+  await hpQr.locator('dialog[open] .baris-hasil:has-text("Nomor member")').waitFor(); assert.match(await hpQr.locator('dialog[open]').innerText(), /Anna Schmidt/); await hpQr.close();
   await nav(hp, 'Stok Minuman'); await foto(hp, 'g8-stok');
   await hp.click('nav.bawah button[aria-label="Buka semua menu"]'); await foto(hp, 'g9-menu');
 
@@ -142,7 +161,17 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await nav(pc, 'Pengaturan Gym'); await bukaTab(pc, 'Minuman');
   const modalPocari = pc.getByLabel('Modal Pocari Sweat');
   await modalPocari.fill('7000'); await modalPocari.scrollIntoViewIfNeeded(); await foto(pc, 'g13-pengaturan');
+  // Kemasan: Whey sachet juga dijual per box isi 12; barang datang 2 box
+  const bWhey = pc.locator('.barang-gym').filter({ has: pc.locator('input[aria-label="Satuan Whey sachet"]') });
+  await bWhey.locator('summary').click(); await bWhey.getByLabel('Nama kemasan Whey sachet').fill('box'); await bWhey.getByLabel('Isi kemasan Whey sachet').fill('12');
+  await bWhey.getByLabel('Harga kemasan Whey sachet').fill('250000'); await bWhey.getByLabel('Tambah stok per kemasan Whey sachet').fill('2');
+  assert.match(await bWhey.locator('summary').innerText(), /Kemasan: box isi 12 · Rp250\.000/); await bWhey.scrollIntoViewIfNeeded(); await foto(pc, 'g13b-kemasan');
   await pc.click('button:text-is("Simpan barang")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
+  await nav(pc, 'Kasir Minuman');
+  const tileBox = pc.locator('.tombol-barang button.kemasan:has-text("Whey sachet")'); assert.match(await tileBox.innerText(), /box isi 12[\s\S]*Rp250\.000[\s\S]*stok 3 box/); // 12 + 24 = 36 sachet
+  const tileSachet = pc.locator('.tombol-barang button:not(.kemasan)').filter({ has: pc.locator('b', { hasText: /^Whey sachet$/ }) });
+  await tileBox.click(); await tileSachet.click();
+  assert.match(await tileSachet.locator('.sisa').innerText(), /stok 23 sachet/); await foto(pc, 'g12b-kasir-kemasan');
   await nav(pc, 'Riwayat Gym'); await pc.waitForSelector('.angka-grid');
   assert.match(await pc.locator('.angka-kartu:has-text("Modal minuman terjual")').innerText(), /Rp14\.000/); // 2 Pocari × 7.000
   assert.match(await pc.locator('.angka-kartu:has-text("Laba minuman")').innerText(), /Rp36\.000/); // 50.000 − 14.000 (yang lain belum punya modal)
@@ -150,4 +179,4 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e gym lulus');
-})().catch(async (e) => { console.error(e.message.split('\n')[0]); process.exit(1); });
+})().catch(async (e) => { console.error(e.message.split('\n').slice(0, 6).join('\n')); console.error((e.stack || '').split('\n').find((x) => x.includes('e2e-gym.js')) || ''); process.exit(1); });

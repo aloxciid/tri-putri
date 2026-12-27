@@ -132,17 +132,17 @@
   };
 
   /** Bagikan berkas (menu bagikan HP: WhatsApp, email, …); kalau tidak bisa, unduh. */
-  A.bagikanBerkas = function (blob, nama) {
+  A.bagikanBerkas = function (blob, nama, teks) {
     var berkas = new File([blob], nama, { type: blob.type });
     var unduh = function () {
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; document.body.append(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); A.pesan('PDF diunduh: ' + nama);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); A.pesan('Berkas diunduh: ' + nama);
     };
     if (!(navigator.canShare && navigator.canShare({ files: [berkas] }))) return unduh();
-    var bagi = function () { return navigator.share({ files: [berkas], title: nama }); };
+    var bagi = function () { return navigator.share(teks ? { files: [berkas], title: nama, text: teks } : { files: [berkas], title: nama }); };
     bagi().catch(function (e) {
       if (e.name === 'AbortError') return;
-      var h = A.h, dl = A.dialog('PDF siap', h('div', h('p', nama), h('div.tombol-dua',
+      var h = A.h, dl = A.dialog('Berkas siap', h('div', h('p', nama), h('div.tombol-dua',
         h('button.utama', { type: 'button', onclick: function () { bagi().then(function () { dl.close(); }, function (e2) { if (e2.name !== 'AbortError') A.pesan(e2.message, true); }); } }, 'Bagikan'),
         h('button', { type: 'button', onclick: function () { dl.close(); unduh(); } }, 'Unduh'))));
     });

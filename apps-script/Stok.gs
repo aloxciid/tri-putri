@@ -43,6 +43,9 @@ function aturBarang_(lama, kiriman, label, ubah) {
     var nama = cekTeks_(g.nama, 'Nama ' + label, 40, true), harga = cekUang_(g.harga, 'Harga ' + nama);
     var ada = lama.filter(function (x) { return x.id === g.id; })[0];
     var stok = ada ? Number(ada.stok) : 0, tambah = cekUang_(g.tambah || 0, 'Tambah stok ' + nama, true);
+    // Barang datang per kemasan (misalnya 3 box): diubah ke satuan dasar
+    var tambahK = cekUang_(g.tambahKemasan || 0, 'Tambah kemasan ' + nama, true);
+    if (tambahK) { var isiK = Number((g.kemasan && g.kemasan.isi) || (ada && ada.kemasan && ada.kemasan.isi) || 0); if (!isiK) throw tolak_(nama + ' belum punya kemasan.'); tambah += tambahK * isiK; }
     if (g.stokBaru !== undefined && g.stokBaru !== '' && g.stokBaru !== null) {
       var sb = cekUang_(g.stokBaru, 'Stok ' + nama, true);
       if (sb !== stok) ubah.push('stok ' + nama + ' ' + stok + ' > ' + sb);
@@ -58,6 +61,16 @@ function aturBarang_(lama, kiriman, label, ubah) {
       if (ada && Number(ada.modal || 0) !== o.modal) ubah.push('modal ' + nama + ' ' + rp_(Number(ada.modal || 0)) + ' > ' + rp_(o.modal));
     } else if (ada && ada.modal !== undefined) o.modal = Number(ada.modal);
     if (g.pakaiStok === false || (ada && ada.pakaiStok === false && g.pakaiStok === undefined)) o.pakaiStok = false;
+    // Satuan dasar (botol, sachet, ...) dan satu kemasan besar opsional (box isi 12 dengan harga sendiri). Stok selalu dalam satuan dasar.
+    if (g.satuan !== undefined) { var sat = cekTeks_(g.satuan, 'Satuan ' + nama, 15); if (sat) o.satuan = sat; } else if (ada && ada.satuan) o.satuan = ada.satuan;
+    if (g.kemasan !== undefined) {
+      if (g.kemasan && (g.kemasan.nama || g.kemasan.isi || g.kemasan.harga)) {
+        var kn = cekTeks_(g.kemasan.nama, 'Nama kemasan ' + nama, 15, true), ki = cekUang_(g.kemasan.isi, 'Isi kemasan ' + nama);
+        if (ki < 2 || ki > 1000) throw tolak_('Isi kemasan ' + nama + ' harus 2 sampai 1000.');
+        o.kemasan = { nama: kn, isi: ki, harga: cekUang_(g.kemasan.harga, 'Harga kemasan ' + nama), modal: cekUang_(g.kemasan.modal || 0, 'Modal kemasan ' + nama, true) };
+      }
+      if (JSON.stringify(o.kemasan || null) !== JSON.stringify((ada && ada.kemasan) || null)) ubah.push('kemasan ' + nama + ' ' + (o.kemasan ? o.kemasan.nama + ' isi ' + o.kemasan.isi + ' ' + rp_(o.kemasan.harga) : 'dihapus'));
+    } else if (ada && ada.kemasan) o.kemasan = ada.kemasan;
     return o;
   });
 }

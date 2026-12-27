@@ -135,6 +135,12 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 - **Sales yang setor belakangan (misalnya sales rokok):** catat **Bon pelanggan** atas namanya senilai barang yang di-scan saat dia mengambil barang, lalu **Bayar bon** (tunai dan/atau TF) saat dia menyetor. Jangan dicatat lagi sebagai Penjualan TF/QRIS.
 
+## Gym: satuan, kemasan, dan kartu member
+
+- **Satuan dan kemasan** (Pengaturan Gym → Minuman & barang): setiap barang punya satuan dasar (botol, kaleng, sachet, gelas, ...) dan boleh punya satu kemasan besar dengan isi dan harga sendiri (misalnya box isi 12 sachet Rp250.000). Stok selalu dalam satuan dasar; menjual 1 box mengurangi 12 sachet, menghapus penjualannya mengembalikan 12. Barang datang bisa diisi per kemasan. Modal kemasan kosong = modal satuan × isi. Protein ready to drink dicatat sebagai barang tanpa stok dengan satuan gelas.
+- **Nomor member** urut (0001, 0002, ...) untuk kartu; member lama diberi nomor saat setup dijalankan.
+- **Kartu member**: dari detail member atau tombol "Kartu" di catatan paket. Kartu digital (gambar berisi paket, tanggal mulai, masa berlaku, dan kode QR) dikirim lewat menu bagikan HP, jadi tidak perlu mencetak kartu baru setiap perpanjang. Kartu permanen (tanpa tanggal) dicetak sekali, ukuran kartu 85,6 × 54 mm. Kode QR membuka data member itu di aplikasi (#member-0001) bagi staff yang sudah masuk.
+
 ## Rental motor
 
 Menu sendiri (Homestay → Rental motor). Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym, dan diurus staff homestay mana pun.

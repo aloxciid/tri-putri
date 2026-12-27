@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.10.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.11.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -177,6 +177,7 @@
     var per = o.per || 15, hal = 0, data = o.data || [], tunda;
     var ul = h(o.kelas || 'ul.daftar'), nav = h('div.halaman-nav'), info = h('p.redup.jumlah-cari');
     var q = o.cari ? h('input.cari', { type: 'search', placeholder: o.placeholder || 'Cari', 'aria-label': o.placeholder || 'Cari', autocomplete: 'off', enterkeyhint: 'search' }) : null;
+    if (q && o.awal) q.value = o.awal; // kata pencarian awal (misalnya dari kode QR kartu member)
     var baris = (q || o.alat) && h('div.cari-baris', q && h('div.dengan-ikon', A.ikon('cari'), q), o.alat);
     var w = h('div.daftar-cari', baris, info, ul, nav);
     var rata = function (s) { return String(s === undefined || s === null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };

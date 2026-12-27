@@ -61,7 +61,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await catat(hp, 'Breakfast', async (d) => { await d.getByLabel('Nama barang').fill('Telur 1 tray'); await d.getByLabel('Harga total').fill('53000'); });
   // Minuman untuk stok gym: total terisi dari harga modal, stok gym bertambah; lalu dihapus lagi supaya hitungan berikutnya tetap
   await catat(hp, 'Minuman untuk gym', async (d) => {
-    await d.getByLabel('Minuman').selectOption('aqua'); await d.getByLabel('Jumlah botol').fill('24');
+    await d.getByLabel('Minuman').selectOption('aqua'); await d.getByLabel('Jumlah (dalam satuan)').fill('24');
     assert.strictEqual(await d.getByLabel('Total harga scan iPos').inputValue(), '96.000'); await foto(hp, 't22-minuman-gym');
   });
   assert.strictEqual(stokAqua(), 24);

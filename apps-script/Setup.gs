@@ -58,6 +58,10 @@ function setup() {
       if (dipindah.length) catat_(SISTEM, 'MIGRASI', 'Staff Gym diberi akses tambahan Staff Homestay lokasi gym: ' + dipindah.join(', '));
     }
 
+    // Sekali (v2.11): nomor member untuk kartu
+    var bernomor = migrasiNomorMember_();
+    if (bernomor) catat_(SISTEM, 'MIGRASI', bernomor + ' member lama diberi nomor kartu.');
+
     if (!bacaTabel_('Users').length) {
       // Username dibuat acak supaya tidak bisa ditebak ("admin")
       var u = {

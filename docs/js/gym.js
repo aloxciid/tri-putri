@@ -136,6 +136,69 @@
     return 'Halo ' + m.nama + ', dari The Central Gym. ' + (m.aktif ? 'Masa aktif member Anda berakhir ' + tglPendek(m.sampai) + ' (sisa ' + m.sisa + ' hari).' : 'Masa aktif member Anda sudah berakhir ' + tglPendek(m.sampai) + '.') + ' Mau diperpanjang? Kami tunggu kedatangannya.';
   }
 
+  // ---------- Kartu member ----------
+  // Digital (dikirim lewat WhatsApp setiap daftar/perpanjang, berisi masa berlaku) dan permanen (dicetak sekali, tanpa tanggal).
+  var tglKartu = function (t) { return t ? new Date(t + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '-'; };
+  var tautanKartu = function (nomor) { return location.origin + location.pathname + '#member-' + nomor; };
+  function gambarKartu(m, digital) {
+    var W = 1012, H = 638, k = document.createElement('canvas'); k.width = W; k.height = H;
+    var c = k.getContext('2d'), F = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+    var g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0d0c0a'); g.addColorStop(1, '#2b2516');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(227,189,69,.08)'; c.lineWidth = 2;
+    for (var i = -H; i < W; i += 46) { c.beginPath(); c.moveTo(i, H); c.lineTo(i + H, 0); c.stroke(); }
+    c.fillStyle = '#e3bd45'; c.fillRect(0, 0, 16, H);
+    var teks = function (t, x, y, ukuran, warna, tebal, rata) { c.font = (tebal ? '700 ' : '400 ') + ukuran + 'px ' + F; c.fillStyle = warna; c.textAlign = rata || 'left'; c.fillText(t, x, y); };
+    var pas = function (t, ukuran, lebar, tebal) { c.font = (tebal ? '700 ' : '400 ') + ukuran + 'px ' + F; while (t.length > 3 && c.measureText(t).width > lebar) t = t.slice(0, -2).trim() + '…'; return t; };
+    teks('THE CENTRAL GYM', 64, 104, 54, '#ffffff', true);
+    teks('K U T A  ·  L O M B O K', 66, 146, 22, '#e3bd45', true);
+    teks(digital ? 'MEMBER' : 'MEMBER CARD', W - 60, 100, 26, '#e3bd45', true, 'right');
+    teks(pas(m.nama.toUpperCase(), 58, 560, true), 64, 292, 58, '#ffffff', true);
+    teks('No. ' + (m.nomor || '-'), 66, 352, 40, '#e3bd45', true);
+    var baris = digital ? [['Paket', (m.paket || '-') + ' · ' + (m.kategoriNama || '')], ['Mulai', tglKartu(m.mulai)], ['Berlaku s.d.', tglKartu(m.sampai)]]
+      : [['Kategori', m.kategoriNama || '-'], ['', 'Kartu pribadi, tidak dapat dipinjamkan.'], ['', 'Masa berlaku dicek di resepsionis.']];
+    baris.forEach(function (b, j) {
+      var y = 440 + j * 48;
+      if (b[0]) { teks(b[0], 66, y, 26, '#a79f8b'); teks(pas(b[1], 28, 360, j === 2 && digital), 250, y, 28, j === 2 && digital ? '#e3bd45' : '#ece6d6', j === 2 && digital); }
+      else teks(b[1], 66, y, 24, '#a79f8b');
+    });
+    // Kode QR: dipindai dengan kamera HP staff, membuka data member di aplikasi
+    var mat = QR.matriks(tautanKartu(m.nomor)), n = mat.length, kotak = 270, x0 = W - 60 - kotak, y0 = 210, s = Math.floor((kotak - 24) / n), tepi = (kotak - s * n) / 2;
+    c.fillStyle = '#ffffff'; c.beginPath(); if (c.roundRect) c.roundRect(x0, y0, kotak, kotak, 18); else c.rect(x0, y0, kotak, kotak); c.fill();
+    c.fillStyle = '#000000';
+    mat.forEach(function (r, y) { r.forEach(function (v, x) { if (v) c.fillRect(x0 + tepi + x * s, y0 + tepi + y * s, s, s); }); });
+    teks('Pindai untuk cek member', x0 + kotak / 2, y0 + kotak + 38, 20, '#a79f8b', false, 'center');
+    k.setAttribute('role', 'img'); k.setAttribute('aria-label', 'Kartu member ' + m.nama + ', nomor ' + m.nomor);
+    return k;
+  }
+  function cetakKartu(m) {
+    gambarKartu(m, false).toBlob(function (b) {
+      var url = URL.createObjectURL(b), lama = document.getElementById('cetak-formulir');
+      if (lama) lama.remove();
+      var lembar = h('div.lembar-kartu', { id: 'cetak-formulir' }, h('img', { src: url, alt: 'Kartu member ' + m.nama }), h('p', 'Potong mengikuti garis, lalu laminasi. Kartu ini dipakai terus; perpanjangan cukup dicatat di aplikasi.'));
+      document.body.append(lembar); document.body.classList.add('mencetak');
+      var selesai = function () { document.body.classList.remove('mencetak'); lembar.remove(); URL.revokeObjectURL(url); window.removeEventListener('afterprint', selesai); };
+      window.addEventListener('afterprint', selesai);
+      setTimeout(function () { window.print(); }, 200);
+    });
+  }
+  function kartuMember(m) {
+    if (!m.nomor) { A.pesan('Member ini belum punya nomor. Minta admin menjalankan setup sekali.', true); return; }
+    var kanvas = gambarKartu(m, true);
+    var pesanWa = 'Halo ' + m.nama + ', ini kartu member The Central Gym Anda. No. ' + m.nomor + ', berlaku sampai ' + tglKartu(m.sampai) + '. Tunjukkan kartu ini saat datang. Terima kasih!';
+    var dlg = A.dialog('Kartu member ' + m.nama, h('div.kartu-dialog', h('div.kartu-pratinjau', kanvas),
+      h('p.redup', 'Kartu digital berisi masa berlaku terbaru. Kirim ke member setiap daftar atau perpanjang, jadi tidak perlu mencetak kartu baru.'),
+      h('button.utama.lebar', { type: 'button', onclick: function () { kanvas.toBlob(function (b) { A.bagikanBerkas(b, 'Kartu-member-' + m.nomor + '.png', pesanWa); }); } }, 'Kirim kartu (WhatsApp, dll.)'),
+      h('div.tombol-dua', h('button', { type: 'button', onclick: function () { cetakKartu(m); } }, 'Cetak kartu permanen'),
+        m.hp ? A.tombolWa('Kirim teks saja', m.hp, function () { return pesanWa; }) : h('span'))));
+    dlg.classList.add('lebar');
+  }
+  A.kartuMember = kartuMember;
+  var dataKartu = function (t, d) {
+    var m = ((d && d.member) || []).filter(function (x) { return x.id === t.memberId; })[0] || {};
+    return { nama: t.nama, nomor: m.nomor || '', kategoriNama: t.kategoriNama, paket: t.paketNama, mulai: t.mulai, sampai: m.sampai || t.sampai, hp: m.hp || '' };
+  };
+
   function barisKunjungan(t, d, opsi) {
     opsi = opsi || {};
     var hp = opsi.hp || (d && t.memberId ? ((d.member || []).filter(function (m) { return m.id === t.memberId; })[0] || {}).hp : '');
@@ -148,6 +211,7 @@
         h('div.aksi',
           t.status === 'belum' && h('button.utama', { type: 'button', onclick: function () { lunaskan(t); } }, 'Lunas'),
           t.status === 'lunas' && A.tombolWa('Kwitansi', hp, function () { return kwitansiGym(t); }),
+          d && t.memberId && h('button', { type: 'button', onclick: function () { kartuMember(dataKartu(t, d)); } }, 'Kartu'),
           d && t.bolehUbah && h('button', { type: 'button', onclick: function () { if (t.memberId) formMember(d, { ubah: t }); else formTamu(d, t.kategori, t); } }, 'Ubah'),
           d && t.bolehUbah && h('button', { type: 'button', onclick: function () { hapusKunjungan(t); } }, 'Hapus'))));
   }
@@ -193,7 +257,12 @@
     var dlg = A.dialog(m.nama, h('div',
       h('p.hasil-kas.' + (m.aktif ? (m.sisa <= 3 ? 'lebih' : 'pas') : 'kurang'), m.aktif ? 'Aktif, sisa ' + m.sisa + ' hari' : 'Sudah habis'),
       m.sampai && h('div.baris-hasil', h('span', 'Berlaku sampai'), h('b', A.tglPanjang(m.sampai))),
+      h('div.baris-hasil', h('span', 'Nomor member'), h('b', m.nomor || '-')),
       h('div.baris-hasil', h('span', 'Kategori'), h('b', m.kategoriNama)),
+      h('button.lebar', { type: 'button', onclick: function () {
+        var akhir = (m.riwayat || [])[0] || {};
+        kartuMember({ nama: m.nama, nomor: m.nomor, kategoriNama: m.kategoriNama, paket: akhir.paketNama, mulai: akhir.mulai, sampai: m.sampai, hp: m.hp });
+      } }, 'Kartu member (kirim / cetak)'),
       h('button.utama.lebar', { type: 'button', onclick: function () { dlg.close(); A.api('gymHariIni').then(function (x) { formMember(x, { member: x.member.filter(function (y) { return y.id === m.id; })[0] }); }); } }, 'Perpanjang'),
       h('h3', 'Riwayat paket'),
       A.daftarCari({ data: m.riwayat, kelas: 'ul.daftar.catatan-daftar', per: 5, kosong: 'Riwayat lama sudah diarsip.', baris: function (t) { return barisKunjungan(t, null, { tanggal: true, hp: m.hp }); } }),
@@ -207,7 +276,7 @@
     return A.api('gymMember').then(function (d) {
       var item = function (m) {
         return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { detailMember(m, d); }, onkeydown: function (e) { if (e.key === 'Enter') detailMember(m, d); } },
-          h('div', h('b', m.nama), h('span.redup', m.kategoriNama + (m.hp ? ' · ' + m.hp : '') + (m.sampai ? ' · s.d. ' + tglPendek(m.sampai) : ''))),
+          h('div', h('b', m.nama), h('span.redup', (m.nomor ? 'No. ' + m.nomor + ' · ' : '') + m.kategoriNama + (m.hp ? ' · ' + m.hp : '') + (m.sampai ? ' · s.d. ' + tglPendek(m.sampai) : ''))),
           h('div.kanan', h('span.tanda.' + (!m.aktif ? '' : m.sisa <= 3 ? 'awas' : 'baik'), m.aktif ? m.sisa + ' hari' : 'Habis'),
             m.hp && ((m.aktif && m.sisa <= 3) || (!m.aktif && m.sampai && m.sampai >= baruHabis)) && A.tombolWa('Ingatkan', m.hp, function () { return pengingatGym(m); })));
       };
@@ -216,7 +285,11 @@
       var tab = A.pilihTombol('member-tab', [['aktif', 'Aktif (' + aktif.length + ')'], ['segera', 'Hampir habis (' + segera.length + ')'], ['habis', 'Sudah habis (' + (d.member.length - aktif.length) + ')']],
         'aktif', function () { daftar.segarkan(); });
       tab.classList.add('pil');
-      var daftar = A.daftarCari({ data: d.member, per: 15, alat: tab, placeholder: 'Cari nama atau nomor HP', cari: function (m) { return m.nama + ' ' + (m.hp || '') + ' ' + (m.hp || '').replace(/\D/g, ''); },
+      // Dibuka dari kode QR kartu member: langsung cari nomornya, pilih tab yang berisi member itu, dan buka detailnya
+      var awal = A.cariMemberAwal || ''; A.cariMemberAwal = '';
+      var dariKartu = awal && d.member.filter(function (m) { return m.nomor === awal; })[0];
+      if (dariKartu) { tab.querySelector('input[value="' + (!dariKartu.aktif ? 'habis' : dariKartu.sisa <= 3 ? 'segera' : 'aktif') + '"]').checked = true; setTimeout(function () { detailMember(dariKartu, d); }, 0); }
+      var daftar = A.daftarCari({ data: d.member, per: 15, alat: tab, awal: awal, placeholder: 'Cari nama, nomor member, atau HP', cari: function (m) { return m.nama + ' ' + (m.nomor || '') + ' ' + (m.hp || '') + ' ' + (m.hp || '').replace(/\D/g, ''); },
         saring: function (m) { var t = tab.nilai(); return t === 'habis' ? !m.aktif : t === 'segera' ? m.aktif && m.sisa <= 3 : m.aktif; },
         baris: item, kosong: 'Tidak ada member di sini.' });
       return h('div.sempit', h('button.utama.lebar', { type: 'button', onclick: function () { A.api('gymHariIni').then(function (x) { formMember(x); }); } }, 'Daftar member baru'), daftar);
@@ -232,30 +305,38 @@
       var bar = h('div.bar-keranjang', { hidden: true, role: 'status' }, h('div', barJumlah, barTotal),
         h('button.utama', { type: 'button', onclick: function () { if (kartuKasir) kartuKasir.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Lanjut bayar ›'));
       var bayar = A.pilihTombol('bayar-minuman', BAYAR.slice(0, 2), 'tunai');
-      var stokSisa = function (b) { return b.pakaiStok === false ? Infinity : b.stok - (keranjang[b.id] || 0); };
+      // Pilihan jual: satuan dasar, dan kemasan kalau ada (misalnya box isi 12). Stok bersama, dalam satuan dasar.
+      var JUAL = [];
+      d.barang.forEach(function (b) { JUAL.push({ kunci: b.id, b: b, k: null }); if (b.kemasan) JUAL.push({ kunci: b.id + '#k', b: b, k: b.kemasan }); });
+      var isiDari = function (x) { return x.k ? Number(x.k.isi) : 1; };
+      var terpakai = function (b) { return JUAL.reduce(function (a, x) { return x.b === b ? a + (keranjang[x.kunci] || 0) * isiDari(x) : a; }, 0); };
+      var stokSisa = function (x) { return x.b.pakaiStok === false ? Infinity : Math.floor((x.b.stok - terpakai(x.b)) / isiDari(x)); };
+      var namaJual = function (x) { return x.b.nama + (x.k ? ' (' + x.k.nama + ' isi ' + x.k.isi + ')' : ''); };
+      var hargaJual = function (x) { return x.k ? Number(x.k.harga) : Number(x.b.harga); };
       function gambar() {
-        var ids = Object.keys(keranjang).filter(function (k) { return keranjang[k] > 0; }), total = 0;
-        d.barang.forEach(function (b) {
-          var el = tombol[b.id], n = keranjang[b.id] || 0;
-          el.querySelector('.jumlah').textContent = n ? n : '';
-          el.querySelector('.sisa').textContent = b.pakaiStok === false ? '' : 'stok ' + stokSisa(b);
-          el.disabled = stokSisa(b) <= 0;
-          el.classList.toggle('dipilih', n > 0);
+        var ids = JUAL.filter(function (x) { return keranjang[x.kunci] > 0; }), total = 0, n = 0;
+        JUAL.forEach(function (x) {
+          var el = tombol[x.kunci], j = keranjang[x.kunci] || 0, sisa = stokSisa(x);
+          el.querySelector('.jumlah').textContent = j ? j : '';
+          el.querySelector('.sisa').textContent = x.b.pakaiStok === false ? '' : 'stok ' + sisa + ' ' + (x.k ? x.k.nama : x.b.satuan || '');
+          el.disabled = sisa <= 0;
+          el.classList.toggle('dipilih', j > 0);
         });
-        isiKeranjang.replaceChildren.apply(isiKeranjang, ids.length ? ids.map(function (k) {
-          var b = d.barang.filter(function (x) { return x.id === k; })[0], sub = b.harga * keranjang[k]; total += sub;
-          return h('div.keranjang-baris', h('span', b.nama), h('div.jumlah-atur',
-            h('button', { type: 'button', 'aria-label': 'Kurangi ' + b.nama, onclick: function () { keranjang[k]--; gambar(); } }, '−'),
-            h('b', String(keranjang[k])),
-            h('button', { type: 'button', 'aria-label': 'Tambah ' + b.nama, disabled: stokSisa(b) <= 0, onclick: function () { keranjang[k]++; gambar(); } }, '+')),
+        isiKeranjang.replaceChildren.apply(isiKeranjang, ids.length ? ids.map(function (x) {
+          var j = keranjang[x.kunci], sub = hargaJual(x) * j; total += sub; n += j;
+          return h('div.keranjang-baris', h('span', namaJual(x)), h('div.jumlah-atur',
+            h('button', { type: 'button', 'aria-label': 'Kurangi ' + namaJual(x), onclick: function () { keranjang[x.kunci]--; gambar(); } }, '−'),
+            h('b', String(j)),
+            h('button', { type: 'button', 'aria-label': 'Tambah ' + namaJual(x), disabled: stokSisa(x) <= 0, onclick: function () { keranjang[x.kunci]++; gambar(); } }, '+')),
             h('b.angka', A.rp(sub)));
         }).concat([h('div.keranjang-total', h('span', 'Total'), h('b', A.rp(total)))]) : [h('p.redup', 'Ketuk barang untuk menambah ke keranjang.')]);
-        var n = ids.reduce(function (a, k) { return a + keranjang[k]; }, 0);
         barJumlah.textContent = n + ' barang'; barTotal.textContent = A.rp(total); bar.hidden = !n;
       }
-      var grid = h('div.tombol-barang', d.barang.map(function (b) {
-        return tombol[b.id] = h('button', { type: 'button', onclick: function () { if (stokSisa(b) > 0) { keranjang[b.id] = (keranjang[b.id] || 0) + 1; gambar(); } } },
-          h('span.jumlah'), h('b', b.nama), h('span.harga-barang', A.rp(b.harga)), h('small.sisa'));
+      var tambahKe = function (x) { if (stokSisa(x) > 0) { keranjang[x.kunci] = (keranjang[x.kunci] || 0) + 1; gambar(); } };
+      var grid = h('div.tombol-barang', JUAL.map(function (x) {
+        return tombol[x.kunci] = h('button' + (x.k ? '.kemasan' : ''), { type: 'button', onclick: function () { tambahKe(x); } },
+          h('span.jumlah'), h('b', x.b.nama), x.k ? h('span.label-kemasan', x.k.nama + ' isi ' + x.k.isi) : null,
+          h('span.harga-barang', A.rp(hargaJual(x)), !x.k && x.b.satuan && h('small.per-satuan', ' / ' + x.b.satuan)), h('small.sisa'));
       }));
       // Cari minuman: ketik sebagian nama; Enter menambahkan kalau hanya satu yang cocok
       var cari = h('input.cari', { type: 'search', placeholder: 'Cari minuman', 'aria-label': 'Cari minuman', autocomplete: 'off', enterkeyhint: 'done' });
@@ -263,9 +344,9 @@
       var rata = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
       var saring = function () {
         var kata = rata(cari.value).trim().split(/\s+/).filter(Boolean), cocok = [];
-        d.barang.forEach(function (b) {
-          var ya = kata.every(function (k) { return rata(b.nama).indexOf(k) !== -1; });
-          tombol[b.id].hidden = !ya; if (ya) cocok.push(b);
+        JUAL.forEach(function (x) {
+          var ya = kata.every(function (k) { return rata(namaJual(x)).indexOf(k) !== -1; });
+          tombol[x.kunci].hidden = !ya; if (ya) cocok.push(x);
         });
         kosong.textContent = 'Tidak ada minuman yang cocok dengan "' + cari.value.trim() + '".'; kosong.hidden = cocok.length > 0;
         return cocok;
@@ -274,12 +355,12 @@
       cari.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter') return;
         e.preventDefault();
-        var cocok = saring().filter(function (b) { return stokSisa(b) > 0; });
-        if (cocok.length === 1) { keranjang[cocok[0].id] = (keranjang[cocok[0].id] || 0) + 1; gambar(); cari.select(); }
+        var cocok = saring().filter(function (x) { return stokSisa(x) > 0; });
+        if (cocok.length === 1) { tambahKe(cocok[0]); cari.select(); }
       });
       gambar();
       kartuKasir = h('section.kartu.kasir-kartu', h('h2', 'Keranjang'), isiKeranjang, A.form([A.kolom('Dibayar dengan', bayar)], 'Bayar', function () {
-          var isi = Object.keys(keranjang).filter(function (k) { return keranjang[k] > 0; }).map(function (k) { return { id: k, jumlah: keranjang[k] }; });
+          var isi = JUAL.filter(function (x) { return keranjang[x.kunci] > 0; }).map(function (x) { return { id: x.b.id, jumlah: keranjang[x.kunci], kemasan: !!x.k }; });
           if (!isi.length) throw new Error('Keranjang masih kosong.');
           return A.api('gymJual', { isi: isi, metode: bayar.nilai() }).then(function (r) { A.pesan('Terjual ' + A.rp(r.total) + '.'); segarkan(); });
         }));
@@ -466,11 +547,27 @@
           harga: A.uang({ required: true, 'aria-label': 'Harga ' + b.nama }, b.harga),
           modal: A.uang({ 'aria-label': 'Modal ' + b.nama }, b.modal || ''),
           tambah: h('input', { type: 'number', min: 0, max: 9999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok ' + b.nama }),
-          stokCek: h('input', { type: 'checkbox' }) };
+          stokCek: h('input', { type: 'checkbox' }),
+          satuan: h('input', { maxlength: 15, value: b.satuan || '', list: 'daftar-satuan', placeholder: 'botol', 'aria-label': 'Satuan ' + b.nama }) };
         o.stokCek.checked = b.pakaiStok !== false;
-        o.el = h('div.galon-baris.barang-gym', A.kolom('Nama', o.nama), A.kolom('Harga jual', o.harga), A.kolom('Modal', o.modal),
-          b.id ? h('div.kolom', h('span', 'Stok sekarang'), h('b.stok', b.pakaiStok === false ? '-' : String(b.stok))) : h('label.centang', o.stokCek, 'Pakai stok'),
-          (b.pakaiStok !== false || !b.id) ? A.kolom('Tambah stok', o.tambah) : h('span'));
+        // Kemasan besar opsional: misalnya box isi 12 sachet dengan harga sendiri; stok tetap dihitung dalam satuan dasar
+        var k = b.kemasan || {};
+        o.kNama = h('input', { maxlength: 15, value: k.nama || '', placeholder: 'box', list: 'daftar-satuan', 'aria-label': 'Nama kemasan ' + b.nama });
+        o.kIsi = h('input', { type: 'number', min: 2, max: 1000, inputmode: 'numeric', value: k.isi || '', placeholder: '12', 'aria-label': 'Isi kemasan ' + b.nama });
+        o.kHarga = A.uang({ 'aria-label': 'Harga kemasan ' + b.nama }, k.harga || '');
+        o.kModal = A.uang({ 'aria-label': 'Modal kemasan ' + b.nama }, k.modal || '');
+        o.kTambah = h('input', { type: 'number', min: 0, max: 999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok per kemasan ' + b.nama });
+        var ringkasK = function () { return o.kNama.value && o.kIsi.value ? 'Kemasan: ' + o.kNama.value + ' isi ' + o.kIsi.value + (o.kHarga.nilai() ? ' · ' + A.rp(o.kHarga.nilai()) : '') : '+ Jual per kemasan juga (box, pack)'; };
+        var judulK = h('summary', ringkasK());
+        [o.kNama, o.kIsi, o.kHarga].forEach(function (i) { i.addEventListener('input', function () { judulK.textContent = ringkasK(); }); });
+        o.kemasanEl = h('details.kemasan-atur', judulK, h('div.kemasan-isi',
+          A.kolom('Nama kemasan', o.kNama), A.kolom('Isi (' + (b.satuan || 'satuan') + ')', o.kIsi), A.kolom('Harga kemasan', o.kHarga),
+          A.kolom('Modal kemasan (boleh kosong)', o.kModal, 'Kosong = modal satuan × isi.'),
+          b.id && b.pakaiStok !== false && A.kolom('Barang datang (kemasan)', o.kTambah, 'Ditambahkan ke stok sebanyak isinya.'),
+          h('button', { type: 'button', onclick: function () { [o.kNama, o.kIsi, o.kHarga, o.kModal, o.kTambah].forEach(function (i) { i.value = ''; }); judulK.textContent = ringkasK(); } }, 'Hapus kemasan')));
+        o.el = h('div.galon-baris.barang-gym', A.kolom('Nama', o.nama), A.kolom('Satuan', o.satuan), A.kolom('Harga jual', o.harga), A.kolom('Modal', o.modal),
+          b.id ? h('div.kolom', h('span', 'Stok sekarang'), h('b.stok', b.pakaiStok === false ? '-' : String(b.stok) + (b.satuan ? ' ' + b.satuan : ''))) : h('label.centang', o.stokCek, 'Pakai stok'),
+          (b.pakaiStok !== false || !b.id) ? A.kolom('Tambah stok', o.tambah) : h('span'), o.kemasanEl);
         return o;
       };
       var barang = d.barang.map(barisBarang), wadahBarang = h('div.galon-atur', barang.map(function (o) { return o.el; }));
@@ -483,10 +580,14 @@
               return { id: o.id, nama: o.nama.value, jenis: o.jenis.value, n: Number(o.n.value), harga: hg };
             }) });
           })),
-        h('section.kartu', h('h2', 'Minuman dan barang'), h('p.redup', 'Harga jual dipakai otomatis di kasir minuman. Modal = harga scan di iPos toko (bukan harga supplier), supaya laba toko tidak terhitung dua kali. Barang tanpa stok (misalnya takaran protein) tidak ikut opname.'),
+        h('section.kartu', h('h2', 'Minuman dan barang'), h('p.redup', 'Harga jual dipakai otomatis di kasir minuman. Modal = harga scan di iPos toko (bukan harga supplier), supaya laba toko tidak terhitung dua kali. Barang tanpa stok (misalnya protein ready to drink per gelas) tidak ikut opname. Stok dihitung dalam satuan; barang yang juga dijual per box atau pack diberi kemasan, lalu stoknya berkurang sebanyak isinya.'),
+          h('datalist', { id: 'daftar-satuan' }, ['botol', 'kaleng', 'sachet', 'scoop', 'gelas', 'box', 'pack', 'jar', 'pcs'].map(function (x) { return h('option', { value: x }); })),
           A.form([wadahBarang, h('button', { type: 'button', onclick: function () { var o = barisBarang(); barang.push(o); wadahBarang.append(o.el); } }, 'Tambah barang')], 'Simpan barang', function () {
             return simpan({ barang: barang.map(function (o) {
-              return { id: o.id, nama: o.nama.value, harga: o.harga.nilai(), modal: o.modal.nilai(), tambah: Number(o.tambah.value) || 0, pakaiStok: o.id ? o.pakaiStok !== false : o.stokCek.checked };
+              var adaK = o.kNama.value.trim() || o.kIsi.value || o.kHarga.nilai();
+              return { id: o.id, nama: o.nama.value, satuan: o.satuan.value, harga: o.harga.nilai(), modal: o.modal.nilai(), tambah: Number(o.tambah.value) || 0,
+                kemasan: adaK ? { nama: o.kNama.value, isi: Number(o.kIsi.value) || 0, harga: o.kHarga.nilai(), modal: o.kModal.nilai() } : null, tambahKemasan: Number(o.kTambah.value) || 0,
+                pakaiStok: o.id ? o.pakaiStok !== false : o.stokCek.checked };
             }) });
           })));
     });
