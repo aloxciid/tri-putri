@@ -896,3 +896,25 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 }
 .kartu-kasir .lebar { margin: 0; width: 100%; }
 .kartu-kasir .polos, .kartu-kasir .polos:hover { border-color: transparent; background: none; }
+
+/* ---------- Kasir minuman ---------- */
+.tombol-barang button { border-radius: 12px; }
+.tombol-barang .harga-barang { font-weight: 700; }
+.tombol-barang button:disabled { opacity: .45; cursor: not-allowed; }
+.bar-keranjang { display: none; }
+@media (max-width: 859px) {
+  .tombol-barang { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tombol-barang button { min-height: 76px; padding: 8px; gap: 1px; }
+  .tombol-barang button b { font-size: 13.5px; }
+  .tombol-barang .harga-barang { font-size: 13.5px; }
+  .tombol-barang small { font-size: 11.5px; }
+  .bar-keranjang { position: fixed; left: 10px; right: 10px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 2; display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--hitam); color: #ddd6c4; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); transition: opacity .15s, transform .15s; }
+  .bar-keranjang[hidden], .bar-keranjang.tertutup { opacity: 0; transform: translateY(12px); pointer-events: none; }
+  .bar-keranjang[hidden] { display: none !important; }
+  .bar-keranjang > div { display: grid; line-height: 1.25; }
+  .bar-keranjang span { font-size: 13px; }
+  .bar-keranjang b { color: var(--emas); font-size: 18px; font-variant-numeric: tabular-nums; }
+  .bar-keranjang .utama { min-height: 42px; padding: 8px 16px; background: var(--emas); border-color: var(--emas); color: #000; }
+  .minuman { padding-bottom: 70px; }
+}

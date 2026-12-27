@@ -87,6 +87,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.getByLabel('Cari minuman').fill('');
   for (const x of ['Pocari Sweat', 'Pocari Sweat', 'Aqua', 'Protein 1 takar']) await hp.click(`.tombol-barang button:has-text("${x}")`);
   assert.match(await hp.locator('.keranjang-total').innerText(), /Rp50\.000/);
+  await hp.evaluate(() => window.scrollTo(0, 0)); await hp.waitForFunction(() => !document.querySelector('.bar-keranjang').classList.contains('tertutup'));
+  assert.match(await hp.locator('.bar-keranjang').innerText(), /4 barang[\s\S]*Rp50\.000/); await foto(hp, 'g5b-bar-keranjang');
+  await hp.click('.bar-keranjang button'); await hp.waitForFunction(() => document.querySelector('.bar-keranjang').classList.contains('tertutup')); // keranjang terlihat, bilah menyingkir
   await hp.locator('.kasir-kartu').scrollIntoViewIfNeeded(); await foto(hp, 'g5-minuman');
   await hp.click('button:text-is("Bayar")'); await hp.waitForSelector('text=Terjual Rp50.000.'); await siap(hp);
   assert.match(await hp.locator('.tombol-barang button:has-text("Pocari Sweat") .sisa').innerText(), /stok 10/);

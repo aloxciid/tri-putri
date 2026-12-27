@@ -227,6 +227,10 @@
   P.gymMinuman = { nama: 'Kasir Minuman', label: 'Kasir minuman', grup: GRUP, urut: 21, role: GYM, isi: function () {
     return A.api('gymHariIni').then(function (d) {
       var keranjang = {}, isiKeranjang = h('div.keranjang'), tombol = {};
+      // Di HP: bilah ringkas keranjang yang selalu terlihat di bawah layar
+      var barJumlah = h('span'), barTotal = h('b'), kartuKasir = null;
+      var bar = h('div.bar-keranjang', { hidden: true, role: 'status' }, h('div', barJumlah, barTotal),
+        h('button.utama', { type: 'button', onclick: function () { if (kartuKasir) kartuKasir.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Lanjut bayar ›'));
       var bayar = A.pilihTombol('bayar-minuman', BAYAR.slice(0, 2), 'tunai');
       var stokSisa = function (b) { return b.pakaiStok === false ? Infinity : b.stok - (keranjang[b.id] || 0); };
       function gambar() {
@@ -246,10 +250,12 @@
             h('button', { type: 'button', 'aria-label': 'Tambah ' + b.nama, disabled: stokSisa(b) <= 0, onclick: function () { keranjang[k]++; gambar(); } }, '+')),
             h('b.angka', A.rp(sub)));
         }).concat([h('div.keranjang-total', h('span', 'Total'), h('b', A.rp(total)))]) : [h('p.redup', 'Ketuk barang untuk menambah ke keranjang.')]);
+        var n = ids.reduce(function (a, k) { return a + keranjang[k]; }, 0);
+        barJumlah.textContent = n + ' barang'; barTotal.textContent = A.rp(total); bar.hidden = !n;
       }
       var grid = h('div.tombol-barang', d.barang.map(function (b) {
         return tombol[b.id] = h('button', { type: 'button', onclick: function () { if (stokSisa(b) > 0) { keranjang[b.id] = (keranjang[b.id] || 0) + 1; gambar(); } } },
-          h('span.jumlah'), h('b', b.nama), h('span', A.rp(b.harga)), h('small.sisa'));
+          h('span.jumlah'), h('b', b.nama), h('span.harga-barang', A.rp(b.harga)), h('small.sisa'));
       }));
       // Cari minuman: ketik sebagian nama; Enter menambahkan kalau hanya satu yang cocok
       var cari = h('input.cari', { type: 'search', placeholder: 'Cari minuman', 'aria-label': 'Cari minuman', autocomplete: 'off', enterkeyhint: 'done' });
@@ -272,12 +278,15 @@
         if (cocok.length === 1) { keranjang[cocok[0].id] = (keranjang[cocok[0].id] || 0) + 1; gambar(); cari.select(); }
       });
       gambar();
-      return h('div.minuman', h('div.minuman-kiri', h('div.dengan-ikon.cari-minuman', A.ikon('cari'), cari), kosong, grid),
-        h('section.kartu.kasir-kartu', h('h2', 'Keranjang'), isiKeranjang, A.form([A.kolom('Dibayar dengan', bayar)], 'Bayar', function () {
+      kartuKasir = h('section.kartu.kasir-kartu', h('h2', 'Keranjang'), isiKeranjang, A.form([A.kolom('Dibayar dengan', bayar)], 'Bayar', function () {
           var isi = Object.keys(keranjang).filter(function (k) { return keranjang[k] > 0; }).map(function (k) { return { id: k, jumlah: keranjang[k] }; });
           if (!isi.length) throw new Error('Keranjang masih kosong.');
           return A.api('gymJual', { isi: isi, metode: bayar.nilai() }).then(function (r) { A.pesan('Terjual ' + A.rp(r.total) + '.'); segarkan(); });
-        })),
+        }));
+      // Bilah disembunyikan saat kartu keranjang sudah terlihat
+      // (batas bawah dikurangi tinggi menu bawah dan bilah ini, supaya kartu yang baru mengintip tidak dihitung)
+      if (window.IntersectionObserver) new IntersectionObserver(function (e) { bar.classList.toggle('tertutup', e[0].isIntersecting); }, { rootMargin: '0px 0px -170px 0px' }).observe(kartuKasir);
+      return h('div.minuman', h('div.minuman-kiri', h('div.dengan-ikon.cari-minuman', A.ikon('cari'), cari), kosong, grid), kartuKasir, bar,
         h('h2.subjudul', 'Penjualan hari ini (' + d.penjualan.length + ')'),
         A.daftarCari({ data: d.penjualan, kelas: 'ul.daftar.catatan-daftar', per: 10, cari: function (n) { return n.isi.join(' ') + ' ' + n.total + ' ' + n.olehNama; }, placeholder: 'Cari barang',
           kosong: 'Belum ada penjualan hari ini.', baris: function (n) {
