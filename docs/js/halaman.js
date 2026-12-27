@@ -281,14 +281,27 @@
       var tombol = function (teks, aksi, beres) {
         return A.form([], teks, function () { return A.api(aksi).then(function (x) { A.pesan(beres(x)); segarkan(); }); });
       };
-      return h('div', h('p', 'Bulan yang sudah lewat diarsip otomatis setiap tanggal ' + r.tanggal + '. Database dibackup otomatis setiap Minggu.'),
-        h('div.unit', h('section.kartu', h('h2', 'Arsip'), h('p', r.siap.length ? 'Siap diarsip: ' + r.siap.map(A.namaBulan).join(', ') : 'Belum ada bulan yang perlu diarsip.'),
-          r.siap.length > 0 && tombol('Arsipkan sekarang', 'arsipkan', function (x) { return x.hasil.length + ' bulan diarsip.'; })),
-        h('section.kartu', h('h2', 'Backup'), h('p', 'Delapan backup terbaru disimpan di Drive.'),
-          tombol('Backup sekarang', 'backup', function (x) { return x.nama + ' dibuat.'; }))),
-        r.arsip.length > 0 && tabel(['Bulan', 'Jumlah baris', 'Dibuat'], r.arsip.map(function (x) {
-          return h('tr', h('td', A.namaBulan(x.bulan)), h('td', x.jumlah), h('td', A.waktu(x.dibuat)));
-        })),
+      // Jadwal otomatis berikutnya (hari ini menurut waktu Lombok)
+      var kini = new Date(Date.now() + 8 * 3600000), y = kini.getUTCFullYear(), m = kini.getUTCMonth(), t = kini.getUTCDate();
+      var isoTgl = function (d) { return d.toISOString().slice(0, 10); };
+      var arsipBerikut = new Date(Date.UTC(y, t < r.tanggal ? m : m + 1, r.tanggal));
+      var mingguBerikut = new Date(Date.UTC(y, m, t + ((7 - kini.getUTCDay()) % 7 || 7)));
+      var jadwal = function (ikon, judul, isi) { return h('div.jadwal-baris', h('span.avatar.log-sistem', { 'aria-hidden': 'true' }, A.ikon(ikon)), h('div', h('b', judul), h('span.redup', isi))); };
+      return h('div.sempit.halaman-arsip',
+        h('div.tamu-atas.arsip-atas',
+          jadwal('kotak', 'Arsip otomatis', 'Setiap tanggal ' + r.tanggal + ', bulan yang sudah lewat dipindah ke file arsip. Berikutnya: ' + A.tglPanjang(isoTgl(arsipBerikut)) + '.'),
+          jadwal('jam', 'Backup otomatis', 'Setiap Minggu, salinan database disimpan di Drive (8 terbaru). Berikutnya: ' + A.tglPanjang(isoTgl(mingguBerikut)) + '.')),
+        h('div.riwayat-grid.dua-kolom',
+          h('section.kartu-ringkas.arsip', h('h3', 'Arsip'),
+            h('p', r.siap.length ? 'Siap diarsip: ' + r.siap.map(A.namaBulan).join(', ') + '.' : 'Semua bulan yang sudah lewat sudah diarsip.'),
+            r.siap.length > 0 ? tombol('Arsipkan sekarang', 'arsipkan', function (x) { return x.hasil.length + ' bulan diarsip.'; }) : h('span.tanda.baik', 'Beres')),
+          h('section.kartu-ringkas.arsip', h('h3', 'Backup'), h('p', 'Buat salinan database sekarang, misalnya sebelum perubahan besar.'),
+            tombol('Backup sekarang', 'backup', function (x) { return x.nama + ' dibuat.'; }))),
+        h('h2.subjudul', 'Bulan yang sudah diarsip (' + r.arsip.length + ')'),
+        r.arsip.length ? h('ul.daftar.daftar-arsip', r.arsip.map(function (x) {
+          return h('li.tamu-baris', h('span.avatar.log-sistem', { 'aria-hidden': 'true' }, x.bulan.slice(5, 7)),
+            h('div.tamu-info', h('b', A.namaBulan(x.bulan)), h('span.redup', x.jumlah + ' baris · diarsip ' + A.waktu(x.dibuat))));
+        })) : h('p.redup', 'Belum ada. Arsip pertama berjalan otomatis tanggal ' + r.tanggal + ' bulan depan.'),
         !r.arsip.length && kosongkanLatihan());
     });
   } };
@@ -296,7 +309,7 @@
   /** Hanya tampil sebelum arsip bulanan pertama berjalan. */
   function kosongkanLatihan() {
     var ketik = h('input', { required: true, maxlength: 20, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'KOSONGKAN' });
-    return h('section.kartu.latihan', h('h2', 'Kosongkan data latihan'),
+    return h('section.kartu.latihan', h('p.zona-bahaya', 'Zona berbahaya'), h('h2', 'Kosongkan data latihan'),
       h('p', 'Pakai sekali, setelah staff selesai mencoba aplikasi dan sebelum dipakai sungguhan.'),
       h('ul', h('li', h('b', 'Dipindah ke file LATIHAN di Drive: '), 'semua catatan toko, tutup kasir, bon, supplier, kunjungan dan member gym, penjualan minuman, tamu homestay, pembayaran, biaya, opname, dan rekap.'),
         h('li', h('b', 'Tetap: '), 'akun, harga, stok, kamar, paket, layanan, foto, dan log.')),

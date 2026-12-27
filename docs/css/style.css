@@ -1150,3 +1150,20 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .log-baris.penting .avatar { background: #f9e0dc; color: var(--merah); }
 .log-daftar li.log-baris { display: flex; }
 @media (max-width: 859px) { .alat-tombol > :only-child { grid-column: 1 / -1; } }
+
+/* ---------- Arsip & backup ---------- */
+.arsip-atas { border-top-color: #8a8170; gap: 12px; }
+.jadwal-baris { display: flex; gap: 12px; align-items: flex-start; }
+.jadwal-baris > div { display: grid; gap: 2px; }
+.jadwal-baris .avatar { width: 38px; height: 38px; flex: none; }
+.jadwal-baris .avatar .ikon, .daftar-arsip .avatar .ikon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.riwayat-grid.dua-kolom { grid-template-columns: 1fr 1fr; margin-bottom: 4px; }
+.kartu-ringkas.arsip { border-top-color: #8a8170; } .kartu-ringkas.arsip h3 { color: #3a3428; }
+.kartu-ringkas.arsip p { margin: 0; color: var(--redup); font-size: 14.5px; }
+.kartu-ringkas.arsip form { margin-top: 4px; }
+.kartu-ringkas.arsip .tanda { justify-self: start; }
+.daftar-arsip li.tamu-baris { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.daftar-arsip .avatar { font-size: 14px; }
+.zona-bahaya { margin: 0 0 4px; color: var(--merah); font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.halaman-arsip .latihan { margin-top: 24px; }
+@media (max-width: 640px) { .riwayat-grid.dua-kolom { grid-template-columns: 1fr; } }
