@@ -1448,3 +1448,9 @@ dialog.dialog-galeri { width: min(920px, calc(100vw - 24px)); }
 @media (max-width: 600px) { .geser-slide { height: min(62vh, 520px); } .dialog-galeri .geser-tombol { width: 38px; height: 38px; font-size: 26px; } }
 /* Layar sentuh: geser jari di mana saja pada foto; tombol panah tidak menutupi tepi foto (tempat jempol mulai menggeser) */
 @media (hover: none) and (pointer: coarse) { .dialog-galeri .geser-tombol { display: none; } }
+
+/* Uang tamu lebih: kembalikan semua, sebagian, atau tidak dikembalikan */
+.kotak-lebih { display: grid; gap: 10px; margin: 4px 0; padding: 14px; border: 1px solid #e3c98a; border-radius: 12px; background: #fdf8ea; }
+.kotak-lebih[hidden] { display: none; }
+.kotak-lebih .lebih-judul { margin: 0; font-weight: 800; color: #6b4d00; }
+.kotak-lebih .redup.kecil { margin: 0; }

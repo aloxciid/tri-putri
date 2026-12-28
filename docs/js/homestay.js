@@ -266,7 +266,10 @@
         h('tbody', item.map(function (x) { return h('tr', h('td', x[0]), h('td.angka', A.rp(x[1]))); })),
         h('tfoot', h('tr', h('th', L.tot), h('th.angka', A.rp(d.tagihan))))),
       d.bayar.length > 0 && h('table.kw-tabel', h('thead', h('tr', h('th', L.bayar), h('th.angka', L.jml))),
-        h('tbody', d.bayar.map(function (b) { return h('tr', h('td', tglP(b.tanggal) + ' · ' + (L.metode[b.metode] || b.metode) + (b.catatan ? ' · ' + b.catatan : '')), h('td.angka', A.rp(b.jumlah))); })),
+        h('tbody', d.bayar.map(function (b) {
+          var nama = b.jumlah < 0 ? (en ? 'Refund' : 'Dikembalikan') + ' (' + (b.metode === 'tunai' ? L.metode.tunai : 'Transfer') + ')' : (L.metode[b.metode] || b.metode);
+          return h('tr', h('td', tglP(b.tanggal) + ' · ' + nama + (b.catatan ? ' · ' + b.catatan : '')), h('td.angka', A.rp(b.jumlah)));
+        })),
         h('tfoot', h('tr', h('th', L.dibayar), h('th.angka', A.rp(d.dibayar))))),
       h('p.kw-status', d.sisa > 0 ? L.sisa + ': ' + A.rp(d.sisa) : L.lunas),
       h('p.kw-terbilang', L.terb + ': ', h('i', terbilang(d.dibayar, en) + ' ' + L.mata)),
@@ -299,19 +302,24 @@
             // Lewat jam check-out di hari keluarnya: boleh dikenakan biaya late check-out (jarang, jadi tidak otomatis)
             var lewat = r.checkout < d.hariIni || (r.checkout === d.hariIni && jamWita() >= (d.jamCheckout || '11:00'));
             var biaya = A.uang({}), ketB = h('input', { maxlength: 80, placeholder: 'Misalnya: keluar jam 15.00' });
+            // Sudah bayar lebih dari malam yang dipakai: kembalikan atau tidak (biaya late check-out mengurangi uang lebih)
+            var lebih = isianLebih(r.lebihKeluar || 0, 'checkout');
+            biaya.addEventListener('input', function () { lebih.perbarui((r.lebihKeluar || 0) - (lewat ? biaya.nilai() : 0)); });
             var dco = A.dialog('Check-out ' + r.tamu + '?', A.form([h('p', pesan),
               lewat && h('div.kolom-stok', h('p.catatan-susulan', 'Sudah lewat jam check-out (' + jamTeks(d.jamCheckout) + '). Kalau dikenakan biaya late check-out, isi di bawah.'),
-                A.kolom('Biaya late check-out (boleh kosong)', biaya), A.kolom('Keterangan (boleh kosong)', ketB))], 'Check-out', function () {
-              return A.api('hsCheckout', { id: r.id, biayaTelat: lewat ? biaya.nilai() : 0, ketTelat: ketB.value }).then(function () { dco.close(); A.pesan('Check-out tercatat.'); muatUlang(); });
+                A.kolom('Biaya late check-out (boleh kosong)', biaya), A.kolom('Keterangan (boleh kosong)', ketB)), lebih], 'Check-out', function () {
+              return A.api('hsCheckout', { id: r.id, biayaTelat: lewat ? biaya.nilai() : 0, ketTelat: ketB.value, kembali: lebih.nilai() })
+                .catch(lebihBerubah(lebih)).then(function () { dco.close(); A.pesan('Check-out tercatat.'); muatUlang(); });
             })); } }, 'Check-out'));
           if (r.status === 'pesan' || r.status === 'menginap') {
             tombol.push(h('button', { type: 'button', onclick: function () { formExtend(r, muatUlang); } }, 'Extend'));
             tombol.push(h('button', { type: 'button', onclick: function () { formPindah(r, muatUlang); } }, 'Pindah kamar'));
             tombol.push(h('button', { type: 'button', onclick: function () { dlg.close(); A.tunggu(function () { return A.api('hsPapan').then(function (p) { formPesan(p, { ubah: r, selesai: function () { detail(grup); } }); }); }); } }, 'Ubah'));
             if (r.status === 'pesan' || d.admin) tombol.push(h('button', { type: 'button', onclick: function () {
-              var alasan = h('input', { required: true, maxlength: 200 });
-              var x = A.dialog('Batalkan reservasi?', A.form([h('p', r.kamarNama + ' · ' + tgl(r.checkin) + ' – ' + tgl(r.checkout)), A.kolom('Alasan', alasan)], 'Batalkan', function () {
-                return A.api('hsBatal', { id: r.id, alasan: alasan.value }).then(function () { x.close(); A.pesan('Reservasi dibatalkan.'); muatUlang(); });
+              var alasan = h('input', { required: true, maxlength: 200 }), lebih = isianLebih(r.lebihBatal || 0, 'batal');
+              var x = A.dialog('Batalkan reservasi?', A.form([h('p', r.kamarNama + ' · ' + tgl(r.checkin) + ' – ' + tgl(r.checkout)), A.kolom('Alasan batal', alasan), lebih], 'Batalkan', function () {
+                return A.api('hsBatal', { id: r.id, alasan: alasan.value, kembali: lebih.nilai() })
+                  .catch(lebihBerubah(lebih)).then(function () { x.close(); A.pesan('Reservasi dibatalkan.'); muatUlang(); });
               }, 'bahaya'));
             } }, 'Batal'));
           }
@@ -340,12 +348,15 @@
           h('button', { type: 'button', onclick: function () { formTambahan(d, grup, muatUlang); } }, 'Tambah biaya'),
           h('h3', 'Pembayaran'),
           d.bayar.length ? h('ul.daftar.catatan-daftar', d.bayar.map(function (b) {
-            return h('li.catatan', h('div', h('b', NAMA_BAYAR[b.metode] || b.metode), h('span.redup', tgl(b.tanggal) + ' · ' + b.olehNama + (b.catatan ? ' · ' + b.catatan : ''))),
-              h('div.kanan', h('b.nominal.plus', A.rp(b.jumlah)), b.bolehHapus && h('button', { type: 'button', onclick: function () { hapusItem('bayar', b.id); } }, 'Hapus')));
+            return h('li.catatan', h('div', h('b', b.kembali ? 'Dikembalikan ke tamu · ' + (b.metode === 'tunai' ? 'Tunai' : 'Transfer') : NAMA_BAYAR[b.metode] || b.metode),
+              h('span.redup', tgl(b.tanggal) + ' · ' + b.olehNama + (b.catatan ? ' · ' + b.catatan : ''))),
+              h('div.kanan', h('b.nominal.' + (b.kembali ? 'minus' : 'plus'), A.rp(b.jumlah)), b.bolehHapus && h('button', { type: 'button', onclick: function () { hapusItem('bayar', b.id); } }, 'Hapus')));
           })) : h('p.redup', 'Belum ada pembayaran.'),
           h('div.kotak-hasil', h('div.baris-hasil', h('span', 'Kamar'), h('b', A.rp(d.kamar))), h('div.baris-hasil', h('span', 'Tambahan'), h('b', A.rp(d.tambahanTotal))),
             d.sewaMotor > 0 && h('div.baris-hasil', h('span', 'Rental motor'), h('b', A.rp(d.sewaMotor))),
-            h('div.baris-hasil', h('span', 'Total tagihan'), h('b', A.rp(d.tagihan))), h('div.baris-hasil', h('span', 'Sudah dibayar'), h('b', A.rp(d.dibayar))),
+            h('div.baris-hasil', h('span', 'Total tagihan'), h('b', A.rp(d.tagihan))),
+            dikembalikan(d) > 0 && h('div.baris-hasil', h('span', 'Dikembalikan ke tamu'), h('b', '−' + A.rp(dikembalikan(d)))),
+            h('div.baris-hasil', h('span', dikembalikan(d) > 0 ? 'Sudah dibayar (bersih)' : 'Sudah dibayar'), h('b', A.rp(d.dibayar))),
             h('p.hasil-kas.' + (d.sisa > 0 ? 'kurang' : 'pas'), d.sisa > 0 ? 'SISA ' + A.rp(d.sisa) : d.sisa < 0 ? 'LEBIH BAYAR ' + A.rp(-d.sisa) : 'LUNAS')),
           d.bonToko && h('section.bon-tamu', h('h3', 'Bon toko'), h('div.baris-hasil', h('span', d.bonToko.nama), h('b' + (d.bonToko.saldo > 0 ? '.minus' : ''), d.bonToko.saldo > 0 ? 'Sisa ' + A.rp(d.bonToko.saldo) : 'Lunas')),
             h('ul.riwayat', d.bonToko.riwayat.map(function (t) { return h('li', h('span', tgl(t.tanggal) + ' · ' + (t.jenis === 'bon' ? 'Belanja' : 'Bayar' + (t.metode === 'tf' ? ' (TF)' : ''))), h('b', A.rp(t.nominal))); }))),
@@ -354,6 +365,13 @@
             var bon = d.bonToko && d.bonToko.saldo > 0 && d.lokasi === 'toko' ? d.bonToko : null;
             if (d.sisa > 0) return h('button.utama.lebar', { type: 'button', onclick: function () { formBayar(grup, d.sisa, muatUlang, bon); } }, 'Terima pembayaran');
             if (bon) return h('button.utama.lebar', { type: 'button', onclick: function () { formBayar(grup, 0, muatUlang, bon); } }, 'Lunasi bon toko ' + A.rp(bon.saldo));
+            // Uang lebih yang belum diselesaikan (misalnya tagihan dikurangi setelah dibayar)
+            if (d.sisa < 0) return h('button.utama.lebar', { type: 'button', onclick: function () {
+              var isian = isianLebih(-d.sisa, 'lain');
+              var dk = A.dialog('Uang lebih ' + r0.tamu, A.form([isian], 'Simpan', function () {
+                return A.api('hsKembali', { grup: grup, lebih: -d.sisa, kembali: isian.nilai() }).then(function () { dk.close(); A.pesan('Tersimpan.'); muatUlang(); });
+              }));
+            } }, 'Selesaikan uang lebih ' + A.rp(-d.sisa));
             return null;
           })(),
           A.tombolWa('Kirim kwitansi lewat WhatsApp', r0.hp, function () { return kwitansi(d); }),
@@ -371,6 +389,49 @@
     }
     muat();
   }
+
+  /**
+   * Uang tamu lebih (check-out lebih awal, batal setelah bayar): kembalikan semua, sebagian, atau tidak dikembalikan.
+   * .perbarui(lebih) mengganti jumlahnya (misalnya setelah biaya late check-out diisi); .nilai() -> isian untuk server (atau galat).
+   */
+  function isianLebih(lebih, sebab) {
+    var judul = h('p.lebih-judul'), ket = h('p.redup.kecil');
+    var pilih = A.pilihTombol('lebih-pilih', [['semua', 'Kembalikan semua'], ['sebagian', 'Sebagian'], ['tidak', 'Tidak dikembalikan']], 'semua', atur);
+    var jumlah = A.uang({ 'aria-label': 'Jumlah dikembalikan' }), cara = A.pilihTombol('lebih-cara', [['tunai', 'Tunai dari laci'], ['tf', 'Transfer']], 'tunai');
+    var catatan = h('input', { maxlength: 100, placeholder: 'Misalnya: diterima langsung oleh tamu' });
+    var alasan = h('input', { maxlength: 120, placeholder: sebab === 'batal' ? 'Misalnya: DP hangus sesuai ketentuan' : 'Misalnya: aturan homestay, tidak ada pengembalian' });
+    var kJumlah = A.kolom('Jumlah dikembalikan', jumlah), kCara = A.kolom('Cara pengembalian', cara), kCatatan = A.kolom('Catatan (boleh kosong)', catatan);
+    var kAlasan = A.kolom('Alasan tidak dikembalikan', alasan, 'Wajib diisi. Sisa uang dicatat sebagai tagihan "' + (sebab === 'batal' ? 'Uang muka' : sebab === 'checkout' ? 'Sisa malam' : 'Kelebihan bayar') + ' tidak dikembalikan".');
+    var el = h('section.kotak-lebih', judul, ket, A.kolom('Uangnya', pilih), kJumlah, kCara, kCatatan, kAlasan);
+    function atur() {
+      var p = pilih.nilai();
+      kJumlah.hidden = p !== 'sebagian'; kCara.hidden = kCatatan.hidden = p === 'tidak'; kAlasan.hidden = p === 'semua';
+      ket.textContent = p === 'semua' ? 'Uang ' + A.rp(lebih) + ' dikembalikan ke tamu.' + (cara.nilai() === 'tunai' ? ' Uang tunai keluar dari laci dan ikut dihitung di tutup kasir.' : '')
+        : p === 'tidak' ? 'Uang tetap diterima homestay, tidak ada yang dikembalikan.' : 'Isi jumlah yang dikembalikan; sisanya tidak dikembalikan.';
+    }
+    cara.addEventListener('change', atur);
+    el.perbarui = function (n) {
+      lebih = Math.max(0, n || 0); el.hidden = !lebih;
+      judul.textContent = 'Uang tamu lebih ' + A.rp(lebih) + (sebab === 'checkout' ? ' (malam yang tidak dipakai)' : sebab === 'batal' ? ' (sudah dibayar)' : '');
+      atur();
+    };
+    el.lebih = function () { return lebih; };
+    el.nilai = function () {
+      if (!lebih) return undefined;
+      var p = pilih.nilai(), n = p === 'semua' ? lebih : p === 'tidak' ? 0 : jumlah.nilai();
+      if (p === 'sebagian' && (!n || n >= lebih)) throw new Error('Jumlah dikembalikan sebagian harus lebih dari 0 dan kurang dari ' + A.rp(lebih) + '.');
+      if (n < lebih && !alasan.value.trim()) throw new Error('Isi alasan tidak dikembalikan.');
+      return { jumlah: n, metode: n > 0 ? cara.nilai() : undefined, catatan: n > 0 ? catatan.value : '', alasan: n < lebih ? alasan.value : '' };
+    };
+    el.perbarui(lebih);
+    return el;
+  }
+  /** Server menghitung uang lebih yang berbeda (tagihan baru berubah): tampilkan jumlah baru lalu minta dipilih lagi. */
+  function lebihBerubah(isian) {
+    return function (e) { if (e && e.kode === 'LEBIH' && e.data) { isian.perbarui(e.data.lebih); throw new Error('Uang tamu lebih ' + A.rp(e.data.lebih) + '. Periksa pilihan di atas lalu simpan lagi.'); } throw e; };
+  }
+
+  function dikembalikan(d) { return d.bayar.filter(function (b) { return b.jumlah < 0; }).reduce(function (a, b) { return a - b.jumlah; }, 0); }
 
   /** Teks kwitansi untuk WhatsApp. Tamu asing (asal bukan Indonesia) mendapat versi Inggris. */
   function kwitansi(d) {
@@ -391,7 +452,10 @@
       baris.push((en ? 'Shop purchases' : 'Belanja toko') + ': ' + A.rp(belanja) + (d.bonToko.saldo > 0 ? (en ? ' (unpaid ' : ' (belum dibayar ') + A.rp(d.bonToko.saldo) + ')' : (en ? ' (paid)' : ' (lunas)')));
     }
     if (d.reservasi.some(function (r) { return r.status === 'menginap' || r.status === 'pesan'; })) baris.push((en ? 'Check-out by ' : 'Check-out paling lambat jam ') + (d.jamCheckout || '11:00'));
-    baris.push(garis, L.tot + ': ' + A.rp(d.tagihan), L.bay + ': ' + A.rp(d.dibayar), d.sisa > 0 ? '*' + L.sisa + ': ' + A.rp(d.sisa) + '*' : '*' + L.lunas + '*', '', L.ty);
+    var balik = dikembalikan(d);
+    baris.push(garis, L.tot + ': ' + A.rp(d.tagihan));
+    if (balik) baris.push((en ? 'Received' : 'Diterima') + ': ' + A.rp(d.dibayar + balik), (en ? 'Refunded' : 'Dikembalikan') + ': ' + A.rp(balik));
+    baris.push(L.bay + ': ' + A.rp(d.dibayar), d.sisa > 0 ? '*' + L.sisa + ': ' + A.rp(d.sisa) + '*' : '*' + L.lunas + '*', '', L.ty);
     return baris.join('\n');
   }
 

@@ -80,7 +80,9 @@ cek('tamu homestay: biaya rental masuk tagihan kamarnya dan dibayar bersama', ()
   assert.strictEqual(d.sewaMotor, 200000); assert.strictEqual(d.tagihan, 600000 + 200000); assert.strictEqual(d.rental.length, 1);
   // Checkout tamu: grup belum selesai selama motor belum kembali
   ok(api('hsBayar', { grup: gTamu, jumlah: 800000, metode: 'tunai' }, hs()));
-  ok(api('hsCheckout', { id: tabel('Hs_Reservasi').find((x) => x.grup === gTamu).id }, hs()));
+  // Keluar lebih awal: sisa malam tidak dikembalikan (sesuai aturan homestay), tagihan tetap Rp800.000
+  ok(api('hsCheckout', { id: tabel('Hs_Reservasi').find((x) => x.grup === gTamu).id, kembali: { jumlah: 0, alasan: 'Aturan homestay' } }, hs()));
+  assert.strictEqual(ok(api('hsDetail', { grup: gTamu }, hs())).sisa, 0);
   assert.strictEqual(tabel('Hs_Reservasi').find((x) => x.grup === gTamu).arsip, '');
   ok(api('rentalKembali', { id }, hs()));
   assert.ok(tabel('Hs_Reservasi').find((x) => x.grup === gTamu).arsip);

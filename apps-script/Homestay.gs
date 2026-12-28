@@ -153,6 +153,48 @@ function catatRiwayat_(r, aksi, sesi) {
   r.riwayat = JSON.stringify(a.slice(-30));
 }
 
+// ---------- Kelebihan bayar (check-out lebih awal, batal setelah bayar) ----------
+// Uang yang dikembalikan dicatat sebagai pembayaran minus (Hs_Bayar), jadi sisa tagihan, tutup kasir (tunai keluar dari laci),
+// dan laporan (uang diterima) otomatis benar. Bagian yang tidak dikembalikan dicatat sebagai baris tagihan, jadi tidak ada lebih bayar.
+
+/** Kelebihan bayar grup kalau reservasi r diganti dengan keadaan barunya (belum disimpan). tambahBaru: baris tagihan yang akan ditambahkan. */
+function lebihSetelah_(r, tambahBaru) {
+  var res = bacaTabel_('Hs_Reservasi').map(function (x) { return x.id === r.id ? r : x; });
+  var g = infoGrup_(r.grup, res, bacaTabel_('Hs_Tambahan').concat(tambahBaru || []), bacaTabel_('Hs_Bayar'));
+  return Math.max(0, -g.sisa);
+}
+function tolakLebih_(lebih) {
+  var e = tolak_('Uang tamu lebih ' + rp_(lebih) + '. Pilih: dikembalikan atau tidak dikembalikan.', 'LEBIH');
+  e.data = { lebih: lebih };
+  return e;
+}
+/**
+ * Selesaikan kelebihan bayar: k = { jumlah (dikembalikan, 0..lebih), metode (tunai/tf), catatan, alasan (wajib kalau ada yang tidak dikembalikan) }.
+ * Mengembalikan baris yang akan ditulis dan keterangan untuk riwayat. sebab: 'checkout' | 'batal' | 'lain'.
+ */
+function siapkanLebih_(grup, lebih, k, lokasi, sebab, sesi) {
+  k = k && typeof k === 'object' ? k : {};
+  var jumlah = cekUang_(k.jumlah || 0, 'Jumlah dikembalikan', true), tahan = lebih - jumlah, o = { bayar: [], tambah: [], ket: [] };
+  if (jumlah > lebih) throw tolak_('Jumlah dikembalikan paling banyak ' + rp_(lebih) + '.');
+  if (jumlah > 0) {
+    var metode = cekPilihan_(k.metode, ['tunai', 'tf'], 'Cara pengembalian'), cat = cekTeks_(k.catatan, 'Catatan pengembalian', 100);
+    o.bayar.push(buatBayarHs_(grup, -jumlah, metode, 'Pengembalian uang' + (cat ? ': ' + cat : ''), lokasi, sesi));
+    o.ket.push('dikembalikan ' + rp_(jumlah) + (metode === 'tunai' ? ' tunai' : ' transfer'));
+  }
+  if (tahan > 0) {
+    var alasan = cekTeks_(k.alasan, 'Alasan tidak dikembalikan', 120, true);
+    o.tambah.push({ id: 'A' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: grup, tanggal: hariIni_(), jenis: 'lain',
+      nama: sebab === 'batal' ? 'Uang muka tidak dikembalikan' : sebab === 'checkout' ? 'Sisa malam tidak dikembalikan' : 'Kelebihan bayar tidak dikembalikan',
+      satuan: 'kali', keterangan: alasan, jumlah: '1', harga: String(tahan), total: String(tahan), arsip: '', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() });
+    o.ket.push('tidak dikembalikan ' + rp_(tahan) + ' (' + alasan + ')');
+  }
+  return o;
+}
+function tulisLebih_(o) {
+  if (o.bayar.length) tambahBaris_('Hs_Bayar', o.bayar);
+  if (o.tambah.length) tambahBaris_('Hs_Tambahan', o.tambah);
+}
+
 function aksiHsSimpan_(d, sesi) {
   sesiHs_(sesi);
   var hari = hariIni_(), lama = d.id ? cariRes_(d.id) : null, semua = bacaTabel_('Hs_Reservasi');
@@ -248,9 +290,18 @@ function aksiHsCheckout_(d, sesi) {
       keterangan: cekTeks_(d.ketTelat, 'Keterangan late check-out', 80), jumlah: '1', harga: String(telat), total: String(telat), arsip: '', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() };
     ket += ', late check-out ' + rp_(telat);
   }
-  r.status = 'selesai'; r.diubah = sekarangIso_(); catatRiwayat_(r, ket, sesi);
+  r.status = 'selesai'; r.diubah = sekarangIso_();
+  // Uang sudah dibayar lebih dari tagihan yang baru (pulang lebih awal): wajib dipilih dikembalikan atau tidak
+  var lebih = lebihSetelah_(r, tambahan ? [tambahan] : []), atasi = null;
+  if (lebih > 0) {
+    if (!d.kembali) throw tolakLebih_(lebih);
+    atasi = siapkanLebih_(r.grup, lebih, d.kembali, lokasiKamarId_(r.kamar), 'checkout', sesi);
+    ket += '. Uang lebih ' + rp_(lebih) + ': ' + atasi.ket.join(', ');
+  }
+  catatRiwayat_(r, ket, sesi);
   ubahBaris_('Hs_Reservasi', r);
   if (tambahan) tambahBaris_('Hs_Tambahan', [tambahan]);
+  if (atasi) tulisLebih_(atasi);
   perbaruiArsip_(r.grup);
   catat_(sesi, 'HS_CHECKOUT', r.tamu + ', ' + r.kamarNama + '. ' + ket);
   return {};
@@ -261,10 +312,19 @@ function aksiHsBatal_(d, sesi) {
   var r = cariRes_(d.id), alasan = cekTeks_(d.alasan, 'Alasan', 200, true);
   if (r.status === 'menginap' && !adminRole_(sesi)) throw tolak_('Tamu sudah menginap. Hanya admin yang bisa membatalkan.', 'AKSES');
   if (r.status !== 'pesan' && r.status !== 'menginap') throw tolak_('Reservasi ini tidak bisa dibatalkan.');
-  r.status = 'batal'; r.diubah = sekarangIso_(); catatRiwayat_(r, 'Dibatalkan: ' + alasan, sesi);
+  r.status = 'batal'; r.diubah = sekarangIso_();
+  // Sudah membayar (DP atau lunas) lebih dari sisa tagihan setelah batal: wajib dipilih dikembalikan atau tidak
+  var lebih = lebihSetelah_(r), atasi = null, ket = 'Dibatalkan: ' + alasan;
+  if (lebih > 0) {
+    if (!d.kembali) throw tolakLebih_(lebih);
+    atasi = siapkanLebih_(r.grup, lebih, d.kembali, lokasiKamarId_(r.kamar), 'batal', sesi);
+    ket += '. Uang lebih ' + rp_(lebih) + ': ' + atasi.ket.join(', ');
+  }
+  catatRiwayat_(r, ket, sesi);
   ubahBaris_('Hs_Reservasi', r);
+  if (atasi) tulisLebih_(atasi);
   perbaruiArsip_(r.grup);
-  catat_(sesi, 'HS_BATAL', r.tamu + ', ' + r.kamarNama + ' ' + r.checkin + '. Alasan: ' + alasan);
+  catat_(sesi, 'HS_BATAL', r.tamu + ', ' + r.kamarNama + ' ' + r.checkin + '. ' + ket.replace(/^Dibatalkan: /, 'Alasan: '));
   return {};
 }
 
@@ -416,6 +476,21 @@ function aksiHsBayar_(d, sesi) {
   return {};
 }
 
+/** Lebih bayar yang tersisa di grup (misalnya data lama, atau setelah tagihan dikurangi): dikembalikan atau tidak. */
+function aksiHsKembali_(d, sesi) {
+  sesiHs_(sesi);
+  var seg = grupAda_(d.grup), info = infoGrup_(seg[0].grup, bacaTabel_('Hs_Reservasi'), bacaTabel_('Hs_Tambahan'), bacaTabel_('Hs_Bayar')), lebih = Math.max(0, -info.sisa);
+  if (!lebih) throw tolak_('Tidak ada kelebihan bayar.');
+  if (Number(d.lebih) !== lebih) throw tolak_('Tagihan berubah: kelebihan bayar sekarang ' + rp_(lebih) + '. Muat ulang lalu coba lagi.');
+  var o = siapkanLebih_(seg[0].grup, lebih, d.kembali, lokasiGrup_(seg), 'lain', sesi), r = seg[seg.length - 1];
+  catatRiwayat_(r, 'Uang lebih ' + rp_(lebih) + ': ' + o.ket.join(', '), sesi); r.diubah = sekarangIso_();
+  ubahBaris_('Hs_Reservasi', r);
+  tulisLebih_(o);
+  perbaruiArsip_(seg[0].grup);
+  catat_(sesi, 'HS_KEMBALI', seg[0].tamu + ': uang lebih ' + rp_(lebih) + ', ' + o.ket.join(', '));
+  return {};
+}
+
 function aksiHsHapusItem_(d, sesi) {
   sesiHs_(sesi);
   var tabel = d.jenis === 'bayar' ? 'Hs_Bayar' : d.jenis === 'tambahan' ? 'Hs_Tambahan' : '';
@@ -445,11 +520,17 @@ function aksiHsDetail_(d, sesi) {
   var boleh = function (x) { return adminRole_(sesi) || (x.oleh === sesi.u && x.tanggal === hari); };
   return {
     hariIni: hari, admin: adminRole_(sesi), layanan: aturHs_('layanan'),
-    reservasi: g.seg.map(function (r) { var o = publikRes_(r); o.identitas = r.identitas || ''; try { o.riwayat = JSON.parse(r.riwayat || '[]'); } catch (e) { o.riwayat = []; } return o; }),
+    reservasi: g.seg.map(function (r) {
+      var o = publikRes_(r); o.identitas = r.identitas || ''; try { o.riwayat = JSON.parse(r.riwayat || '[]'); } catch (e) { o.riwayat = []; }
+      // Perkiraan uang lebih kalau check-out hari ini / dibatalkan sekarang (dipakai jendela check-out dan batal)
+      if (r.status === 'menginap') { var x = {}; Object.keys(r).forEach(function (k) { x[k] = r[k]; }); if (hari < x.checkout) x.checkout = hari > x.checkin ? hari : geserHari_(x.checkin, 1); x.status = 'selesai'; o.lebihKeluar = lebihSetelah_(x); }
+      if (r.status === 'menginap' || r.status === 'pesan') { var y = {}; Object.keys(r).forEach(function (k) { y[k] = r[k]; }); y.status = 'batal'; o.lebihBatal = lebihSetelah_(y); }
+      return o;
+    }),
     identitas: (g.seg.filter(function (r) { return r.identitas; }).pop() || {}).identitas || '', kop: aturHs_('kop'), jamCheckout: aturHs_('jamCheckout'),
     tambahan: g.tambah.map(function (x) { return { id: x.id, tanggal: x.tanggal, jenis: x.jenis, nama: x.nama || x.jenis, satuan: x.satuan || '', keterangan: x.keterangan,
       jumlah: Number(x.jumlah), harga: Number(x.harga), total: Number(x.total), olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
-    bayar: g.bayar.map(function (x) { return { id: x.id, tanggal: x.tanggal, jumlah: Number(x.jumlah), metode: x.metode, catatan: x.catatan, olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
+    bayar: g.bayar.map(function (x) { return { id: x.id, tanggal: x.tanggal, jumlah: Number(x.jumlah), metode: x.metode, catatan: x.catatan, olehNama: x.olehNama, bolehHapus: boleh(x), kembali: Number(x.jumlah) < 0 }; }),
     rental: g.rental.map(function (v) { return publikRental_(v, [], hari, g.rental); }), sewaMotor: g.sewaMotor,
     kamar: g.kamar, tambahanTotal: g.tambahan, tagihan: g.tagihan, dibayar: g.dibayar, sisa: g.sisa, selesai: g.selesai, lokasi: lokasi,
     bonToko: bon ? { nama: bon.nama, saldo: Number(bon.saldo), riwayat: barisCocok_('Toko_Transaksi', 'nama', function (v) { return v === bon.nama; }).map(function (t) {
@@ -493,7 +574,8 @@ function rekapHs_(bulan, data) {
   });
   data.bayar.forEach(function (b) {
     if (b.tanggal.slice(0, 7) !== bulan) return;
-    if (b.metode === 'tunai') a.uangTunai += Number(b.jumlah); else a.uangTf += Number(b.jumlah); // transfer dan lewat aplikasi
+    if (b.metode === 'tunai') a.uangTunai += Number(b.jumlah); else a.uangTf += Number(b.jumlah); // transfer dan lewat aplikasi (pengembalian = minus)
+    if (Number(b.jumlah) < 0) a.dikembalikan = (a.dikembalikan || 0) - Number(b.jumlah);
     if (b.metode === 'ota') a.uangOta = (a.uangOta || 0) + Number(b.jumlah);
     var l = 'uang_' + (b.lokasi === 'gym' ? 'gym' : 'toko'); a[l] = (a[l] || 0) + Number(b.jumlah);
   });

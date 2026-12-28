@@ -113,7 +113,8 @@ function ekstraGym_(sampai) {
   if (e.paket) e.rincian.masuk['Tamu dan member (tunai)'] = e.paket;
   if (e.minuman) e.rincian.masuk['Minuman (tunai)'] = e.minuman;
   if (e.masuk) e.rincian.masuk['Bayar tunai tamu homestay'] = e.masuk;
-  if (e.keluar) e.rincian.keluar['Pengeluaran kas'] = e.keluar;
+  if (e.kasKeluar) e.rincian.keluar['Pengeluaran kas'] = e.kasKeluar;
+  if (e.kembali) e.rincian.keluar['Pengembalian uang tamu homestay'] = e.kembali;
   e.totalMasuk = e.paket + e.minuman + e.masuk;
   return e;
 }

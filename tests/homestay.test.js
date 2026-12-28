@@ -94,9 +94,12 @@ cek('check-out lebih awal mengurangi malam; grup belum lunas tidak diarsip', () 
   ok(api('hsCheckout', { id: R.a.id }, hs()));
   let seg = tabel('Hs_Reservasi').filter((r) => r.grup === R.a.grup);
   assert.strictEqual(seg[0].checkout, '2027-08-12'); assert.strictEqual(seg[0].status, 'selesai'); assert.strictEqual(seg[0].arsip, '');
-  ok(api('hsBatal', { id: seg[1].id, alasan: 'Pulang lebih awal' }, hs())); // reservasi lanjutan dibatalkan
-  const d = ok(api('hsDetail', { grup: R.a.grup }, hs())); assert.strictEqual(d.kamar, 2 * 250000); assert.strictEqual(d.sisa, 500000 + 150000 - 1000000);
-  assert.ok(d.selesai); seg = tabel('Hs_Reservasi').filter((r) => r.grup === R.a.grup); assert.ok(seg.every((r) => r.arsip === '2027-08-12')); // lebih bayar: boleh diarsip
+  // Reservasi lanjutan dibatalkan: uang tamu jadi lebih, wajib dipilih dikembalikan atau tidak
+  const t = api('hsBatal', { id: seg[1].id, alasan: 'Pulang lebih awal' }, hs()); assert.strictEqual(t.kode, 'LEBIH'); assert.strictEqual(t.data.lebih, 1000000 - 500000 - 150000);
+  ok(api('hsBatal', { id: seg[1].id, alasan: 'Pulang lebih awal', kembali: { jumlah: 350000, metode: 'tf' } }, hs())); // ditransfer balik
+  const d = ok(api('hsDetail', { grup: R.a.grup }, hs())); assert.strictEqual(d.kamar, 2 * 250000); assert.strictEqual(d.sisa, 0);
+  assert.ok(d.bayar.some((b) => b.jumlah === -350000 && b.kembali));
+  assert.ok(d.selesai); seg = tabel('Hs_Reservasi').filter((r) => r.grup === R.a.grup); assert.ok(seg.every((r) => r.arsip === '2027-08-12')); // selesai dan pas: diarsip
 });
 cek('foto kamar: admin saja, maksimal 5, hapus memindahkan file ke sampah', () => {
   const jpg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), crypto.randomBytes(800)]).toString('base64');
@@ -114,7 +117,7 @@ cek('kamar yang masih dipakai tidak bisa dihapus atau dinonaktifkan', () => {
 });
 cek('riwayat bulanan: malam terjual, okupansi, uang masuk', () => {
   const r = ok(api('hsRiwayat', { bulan: '2027-08' }, adm()));
-  assert.strictEqual(r.rekap.uangTf, 1000000); assert.strictEqual(r.rekap['layanan_Motor 150cc'], 75000); assert.strictEqual(r.rekap.layanan, 150000);
+  assert.strictEqual(r.rekap.uangTf, 1000000 - 350000); assert.strictEqual(r.rekap.dikembalikan, 350000); // Anna ditransfer balik Rp350.000 assert.strictEqual(r.rekap['layanan_Motor 150cc'], 75000); assert.strictEqual(r.rekap.layanan, 150000);
   assert.strictEqual(r.rekap.malam, 2 + 2 + 2); // Anna 2, Budi 2, Dewi 2
   assert.strictEqual(r.rekap.okupansi, Math.round(6 / (3 * 31) * 1000) / 10);
   assert.ok(r.tamu.find((t) => t.tamu === 'Chen Wei').batal);
@@ -153,7 +156,9 @@ cek('arsip: grup selesai pindah, tamu yang masih aktif tetap', () => {
   const sisa = tabel('Hs_Reservasi').map((r) => r.tamu).sort();
   assert.strictEqual(JSON.stringify(sisa), '["Budi","Dewi"]'); // belum check-out
   assert.strictEqual(tabel('Hs_Bayar').length, 0); assert.strictEqual(tabel('Hs_Tambahan').length, 0);
-  assert.strictEqual(ctx.bacaRekap_('2027-08', 'homestay').uangTf, 1000000 + 800000); // termasuk pelunasan transfer Lea dari tes No. KTP
+  // Termasuk pelunasan transfer Lea dari tes No. KTP, dikurangi uang Anna yang ditransfer balik (pulang lebih awal)
+  assert.strictEqual(ctx.bacaRekap_('2027-08', 'homestay').uangTf, 1000000 + 800000 - 350000);
+  assert.strictEqual(ctx.bacaRekap_('2027-08', 'homestay').dikembalikan, 350000);
   buatAkun(); const r = ok(api('hsRiwayat', { bulan: '2027-08' }, adm())); assert.ok(r.arsip); assert.ok(r.tamu.some((t) => t.tamu === 'Anna'));
   assert.strictEqual(ctx.periksaLog_(), '');
 });

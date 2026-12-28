@@ -85,6 +85,7 @@ function rute_() {
     hsExtend:      { f: aksiHsExtend_, role: H, tulis: true, unit: 'homestay' },
     hsPindah:      { f: aksiHsPindah_, role: H, tulis: true, unit: 'homestay' },
     hsTambahan:    { f: aksiHsTambahan_, role: H, tulis: true, unit: 'homestay' },
+    hsKembali:     { f: aksiHsKembali_, role: H, tulis: true, unit: 'homestay' },
     hsBayar:       { f: aksiHsBayar_, role: H, tulis: true, unit: 'homestay' },
     hsHapusItem:   { f: aksiHsHapusItem_, role: H, tulis: true, unit: 'homestay' },
     hsDetail:      { f: aksiHsDetail_, role: H, unit: 'homestay' },

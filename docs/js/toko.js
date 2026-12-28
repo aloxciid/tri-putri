@@ -251,10 +251,12 @@
   };
 
   function laciHomestay(d, lokasi) {
-    var masuk = (d.tamuBayar || []).reduce(function (a, b) { return a + b.jumlah; }, 0);
+    var tb = d.tamuBayar || [], bayar = tb.filter(function (b) { return b.jumlah > 0; }), balik = tb.filter(function (b) { return b.jumlah < 0; });
+    var masuk = bayar.reduce(function (a, b) { return a + b.jumlah; }, 0), keluar = -balik.reduce(function (a, b) { return a + b.jumlah; }, 0);
     return h('section.laci-hs', h('div.alat', h('h2.subjudul', 'Homestay di laci ini'),
       (A.user.lokasi || []).indexOf(lokasi) !== -1 && h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: lokasi, unit: 'homestay' }); } }, 'Pengeluaran kas')),
-      h('p.redup', masuk ? 'Bayar tunai tamu homestay ' + A.rp(masuk) + ' (' + d.tamuBayar.length + ' kali) ikut dihitung di tutup kasir.' : 'Belum ada bayar tunai tamu homestay sejak tutup kasir terakhir.'),
+      h('p.redup', masuk ? 'Bayar tunai tamu homestay ' + A.rp(masuk) + ' (' + bayar.length + ' kali) ikut dihitung di tutup kasir.' : 'Belum ada bayar tunai tamu homestay sejak tutup kasir terakhir.'),
+      keluar > 0 && h('p.redup', 'Uang dikembalikan ke tamu homestay ' + A.rp(keluar) + ' (' + balik.length + ' kali) keluar dari laci ini.'),
       (d.kas || []).length > 0 && A.daftarKas(d.kas));
   }
 

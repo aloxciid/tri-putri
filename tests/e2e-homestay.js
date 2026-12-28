@@ -232,7 +232,10 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await foto(pc, 'h11b-kalender-2minggu'); await pc.click('.segmen label:has-text("1 bulan")'); await pc.waitForSelector('table.kalender.rentang-bulan');
   await nav(pc, 'Riwayat Homestay'); await pc.waitForSelector('.riwayat-hero'); await foto(pc, 'h12-riwayat');
   assert.match(await pc.locator('.riwayat-hero').innerText(), /Rp1\.200\.000/); // termasuk DP rental motor Rp200.000
-  assert.match(await pc.locator('.kartu-ringkas:has-text("Hunian")').innerText(), /Okupansi/); assert.match(await pc.locator('.kartu-ringkas:has-text("Sumber pemesanan")').innerText(), /Langsung\s*3 tamu/);
+  assert.match(await pc.locator('.kartu-ringkas:has-text("Hunian")').innerText(), /Okupansi/); // Jumlah tamu "Langsung" bulan ini dari server: tamu uji bisa check-in bulan depan kalau tes jalan di akhir bulan
+  const langsung = await pc.evaluate(() => A.api('hsRiwayat', {}).then((r) => r.rekap.sumber_Langsung || 0));
+  assert.ok(langsung >= 2, 'tamu langsung bulan ini: ' + langsung);
+  assert.match(await pc.locator('.kartu-ringkas:has-text("Sumber pemesanan")').innerText(), new RegExp('Langsung\\s*' + langsung + ' tamu'));
   await nav(pc, 'Papan Kamar'); await foto(pc, 'h13-papan-pc');
 
   // ---------- Admin memasukkan booking Traveloka yang sudah lunas: staff mendapat pemberitahuan ----------

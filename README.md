@@ -134,6 +134,15 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Lupa tutup kasir**: Beranda admin menampilkan kartu merah "Kasir toko/gym belum ditutup", dan setiap pagi jam 07.00 WITA admin mendapat pemberitahuan di lonceng. Halaman Tutup Kasir langsung membuka hari pertama yang terlewat; **tutup susulan** hanya memuat catatan hari itu (catatan sebelum jam 06.00 masuk hari sebelumnya, pelunasan gym belakangan masuk hari pelunasannya), sehingga tiap hari tetap ditutup terpisah. Memilih tanggal hari ini tetap memuat semua yang belum ditutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
+## Check-out lebih awal dan batal setelah bayar
+
+- Saat tamu pulang lebih awal, tagihan dihitung ulang sesuai malam yang dipakai dan kamarnya langsung kosong.
+- Kalau uang yang sudah dibayar lebih dari tagihan baru, jendela check-out (atau batal) menanyakan **Kembalikan semua**, **Sebagian**, atau **Tidak dikembalikan**.
+- Uang yang dikembalikan dicatat sebagai pembayaran minus. Kalau tunai, uangnya keluar dari laci lokasi itu dan ikut dihitung di tutup kasir ("Pengembalian uang tamu homestay"). Laporan homestay hanya menghitung uang yang benar-benar diterima.
+- Bagian yang tidak dikembalikan wajib diberi alasan, lalu dicatat sebagai tagihan "Sisa malam tidak dikembalikan" (atau "Uang muka tidak dikembalikan" saat batal). Tagihan jadi pas, tidak ada lebih bayar.
+- Kalau uang lebih muncul belakangan (misalnya admin menghapus layanan yang sudah dibayar), detail tamu menampilkan tombol **Selesaikan uang lebih**.
+- Kwitansi menampilkan uang yang diterima, yang dikembalikan, dan yang dibayar bersih.
+
 ## Data dan formulir tamu
 
 - **No. KTP / paspor** dicatat saat reservasi atau saat check-in (cukup nomornya, tidak perlu foto). Hanya tampil di detail tamu, tidak di papan kamar, dan ikut tersalin saat pindah kamar atau extend.
@@ -225,6 +234,8 @@ node tests/e2e-scan.js              # scan kartu member dengan kamera palsu (QR)
 node tests/admin-unit.test.js       # admin per usaha: 7 kombinasi x semua aksi, laporan, biaya, kas, lonceng, foto
 node tests/e2e-admin-unit.js        # admin per usaha di browser: menu, beranda, laporan, biaya, Kelola Akun
 node tests/e2e-foto-geser.js        # foto kamar: satu foto besar, geser kiri/kanan, tombol dan panah keyboard
+node tests/kembali.test.js          # uang tamu lebih: dikembalikan semua/sebagian/tidak, batal setelah DP, tutup kasir, laporan
+node tests/e2e-kembali.js           # uang tamu lebih di browser: jendela check-out, batal, detail tamu, kwitansi
 node tests/server.js         # coba di http://localhost:8080
 ```
 

@@ -60,7 +60,10 @@ function ekstraLaci_(lokasi, sampai) {
   var tamu = sampaiTanggal_(barisCocok_('Hs_Bayar', 'tutup', function (v) { return v === ''; }).filter(function (b) { return b.metode === 'tunai' && (b.lokasi || 'toko') === lokasi; }), sampai);
   var kas = sampaiTanggal_(barisCocok_('Kas', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.lokasi === lokasi; }), sampai);
   var jml = function (a, k) { return a.reduce(function (s, x) { return s + Number(x[k]); }, 0); };
-  return { tamu: tamu, kas: kas, masuk: jml(tamu, 'jumlah'), keluar: jml(kas, 'jumlah') };
+  // Pengembalian uang tamu (pembayaran minus) keluar dari laci, bukan mengurangi uang masuk
+  var kembali = -tamu.filter(function (b) { return Number(b.jumlah) < 0; }).reduce(function (s, b) { return s + Number(b.jumlah); }, 0);
+  var kasKeluar = jml(kas, 'jumlah');
+  return { tamu: tamu, kas: kas, masuk: jml(tamu, 'jumlah') + kembali, keluar: kasKeluar + kembali, kasKeluar: kasKeluar, kembali: kembali };
 }
 
 function ringkasToko_(rows, ekstra) {
@@ -68,7 +71,8 @@ function ringkasToko_(rows, ekstra) {
   rows.forEach(function (t) { r.kas += efekKas_(t); });
   if (ekstra) {
     if (ekstra.masuk) r.masuk['Bayar tunai tamu homestay'] = ekstra.masuk;
-    if (ekstra.keluar) r.keluar['Pengeluaran kas'] = ekstra.keluar;
+    if (ekstra.kasKeluar) r.keluar['Pengeluaran kas'] = ekstra.kasKeluar;
+    if (ekstra.kembali) r.keluar['Pengembalian uang tamu homestay'] = ekstra.kembali;
     r.kas += ekstra.masuk - ekstra.keluar;
   }
   var tambah = function (grup, k, n) { if (n) r[grup][k] = (r[grup][k] || 0) + n; };
