@@ -41,10 +41,20 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.locator('.kamar-baris').nth(11).getByLabel('Tipe kamar').fill('Family'); await pc.locator('.kamar-baris').nth(11).getByLabel('Harga per malam').fill('450000');
   await pc.click('button:text-is("Simpan kamar")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
   // Layanan: tambah sewa motor 125cc
-  await bukaTab(pc, 'Layanan'); await pc.click('button:text-is("Tambah layanan")'); await pc.locator('.layanan-baris').last().getByLabel('Nama layanan').fill('Sewa motor 125cc');
+  await bukaTab(pc, 'Layanan'); await pc.click('button:has-text("Tambah layanan")'); await pc.locator('.layanan-baris').last().getByLabel('Nama layanan').fill('Sewa motor 125cc');
   await pc.locator('.layanan-baris').last().getByLabel('Harga layanan').fill('100000'); await pc.click('button:text-is("Simpan layanan")');
   await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
   await pc.waitForFunction(() => document.querySelectorAll('.layanan-baris').length === 2, null, { timeout: 5000 });
+  { // Reservasi & cetak: sumber pemesanan berupa chip, "Langsung" terkunci; contoh kop ikut berubah
+    await bukaTab(pc, 'Reservasi'); assert.strictEqual(await pc.locator('.editor-daftar li.terkunci').innerText(), 'Langsung');
+    assert.strictEqual(await pc.locator('button[aria-label="Hapus Langsung"]').count(), 0);
+    const ts = pc.getByLabel('Tambah sumber pemesanan'); await ts.fill('Tiket.com'); await ts.press('Enter'); await pc.click('button[aria-label="Hapus Airbnb"]');
+    await pc.click('button:text-is("Simpan sumber")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
+    const sb = ok(api('hsAtur', {}, sa)).sumber; assert.ok(sb[0] === 'Langsung' && sb.includes('Tiket.com') && !sb.includes('Airbnb') && sb[sb.length - 1] === 'Lainnya', sb.join(','));
+    await bukaTab(pc, 'Reservasi'); await pc.getByLabel('Alamat').fill('Jln. Raya Kuta, Lombok'); assert.match(await pc.locator('.contoh-kop').innerText(), /Jln\. Raya Kuta, Lombok/);
+    await foto(pc, 'h2b-reservasi-cetak'); await bukaTab(pc, 'Kamar');
+    assert.match(await pc.locator('.ringkas-kamar').innerText(), /12\s*kamar/);
+  }
   // foto kamar 101
   const gambar = Buffer.from(await pc.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = 2400; c.height = 1800; const x = c.getContext('2d');

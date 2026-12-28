@@ -792,32 +792,46 @@
 
   P.hsAtur = { nama: 'Pengaturan Homestay', label: 'Homestay', grup: 'Pengaturan', urut: 62, role: ADMIN, isi: function () {
     return A.api('hsAtur').then(function (d) {
-      var baris = [], wadah = h('div.kamar-atur');
-      var lokasiMassal = A.pilihan({ 'aria-label': 'Lokasi kamar baru' }, [['toko', 'lokasi toko'], ['gym', 'lokasi gym']], 'toko');
+      var simpan = function (data) { return A.api('hsSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
+      var hapusX = function (label, fn) { return h('button.hapus-baris', { type: 'button', 'aria-label': label, title: 'Hapus', onclick: fn }, '×'); };
+
+      // ---------- Kamar ----------
+      var baris = [], wadah = h('div.kamar-atur'), ringkas = h('div.ringkas-kamar');
+      var lokasiMassal = A.pilihan({ 'aria-label': 'Lokasi kamar baru' }, [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']], 'toko');
+      var hitung = function () {
+        var n = { toko: 0, gym: 0, mati: 0 };
+        baris.forEach(function (o) { n[o.lokasi.value]++; if (!o.aktif.checked) n.mati++; });
+        A.ganti(ringkas, h('span.pil-info', h('b', String(baris.length)), ' kamar'), h('span.pil-info', 'Lokasi toko ', h('b', String(n.toko))),
+          h('span.pil-info', 'Lokasi gym ', h('b', String(n.gym))), n.mati ? h('span.pil-info.awas', h('b', String(n.mati)), ' nonaktif') : null);
+      };
       var buatBaris = function (k) {
         k = k || { id: '', nama: '', tipe: '', harga: '', aktif: true, foto: [], lokasi: lokasiMassal.value };
-        var o = { k: k, nama: h('input', { required: true, maxlength: 30, value: k.nama, 'aria-label': 'Nama kamar' }), tipe: h('input', { maxlength: 30, value: k.tipe || '', 'aria-label': 'Tipe kamar' }),
+        var o = { k: k, nama: h('input', { required: true, maxlength: 30, value: k.nama, 'aria-label': 'Nama kamar' }), tipe: h('input', { maxlength: 30, value: k.tipe || '', 'aria-label': 'Tipe kamar', placeholder: 'Standar' }),
           harga: A.uang({ required: true, 'aria-label': 'Harga per malam' }, k.harga), aktif: h('input', { type: 'checkbox' }),
           lokasi: A.pilihan({ 'aria-label': 'Lokasi kamar' }, [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']], k.lokasi || 'toko') };
         o.aktif.checked = k.aktif !== false;
-        o.el = h('div.kamar-baris', A.kolom('Kamar', o.nama), A.kolom('Tipe', o.tipe), A.kolom('Harga / malam', o.harga), A.kolom('Lokasi', o.lokasi),
-          h('div.kamar-tombol', h('label.centang', o.aktif, 'Aktif'), k.id ? h('button', { type: 'button', onclick: function () { aturFoto(k); } }, 'Foto (' + (k.foto || []).length + ')') : h('span.redup', 'baru'),
-            h('button', { type: 'button', 'aria-label': 'Hapus kamar', onclick: function () { baris.splice(baris.indexOf(o), 1); o.el.remove(); } }, 'Hapus')));
+        o.el = h('div.kamar-baris' + (o.aktif.checked ? '' : '.nonaktif'), A.kolom('Kamar', o.nama), A.kolom('Tipe', o.tipe), A.kolom('Harga / malam', o.harga), A.kolom('Lokasi', o.lokasi),
+          h('div.kamar-tombol', h('label.centang', o.aktif, 'Aktif'),
+            k.id ? h('button.foto-kamar', { type: 'button', onclick: function () { aturFoto(k); } }, 'Foto (' + (k.foto || []).length + ')') : h('span.tanda-baru', 'baru'),
+            hapusX('Hapus kamar ' + (k.nama || 'baru'), function () { baris.splice(baris.indexOf(o), 1); o.el.remove(); hitung(); })));
+        o.aktif.addEventListener('change', function () { o.el.classList.toggle('nonaktif', !o.aktif.checked); hitung(); });
+        o.lokasi.addEventListener('change', hitung);
         baris.push(o); wadah.append(o.el);
       };
-      d.kamar.forEach(buatBaris);
+      d.kamar.forEach(buatBaris); hitung();
       var dari = h('input', { type: 'number', min: 1, max: 999, inputmode: 'numeric', value: 101, 'aria-label': 'Nomor awal' }), sampai = h('input', { type: 'number', min: 1, max: 999, inputmode: 'numeric', value: 110, 'aria-label': 'Nomor akhir' });
-      var hargaMassal = A.uang({ 'aria-label': 'Harga kamar baru' }, 250000), barisL = [], wadahL = h('div.galon-atur');
-      var buatLayanan = function (l) {
-        l = l || { id: '', nama: '', satuan: 'hari', harga: '' };
-        var o = { id: l.id, nama: h('input', { required: true, maxlength: 40, value: l.nama, 'aria-label': 'Nama layanan', placeholder: 'Misalnya: Laundry, antar jemput' }),
-          satuan: A.pilihan({ 'aria-label': 'Satuan' }, d.satuan.map(function (s) { return [s, 'per ' + s]; }), l.satuan), harga: A.uang({ 'aria-label': 'Harga layanan' }, l.harga) };
-        o.el = h('div.galon-baris.layanan-baris', A.kolom('Nama layanan', o.nama), A.kolom('Satuan', o.satuan), A.kolom('Harga (0 = isi saat mencatat)', o.harga),
-          h('button', { type: 'button', onclick: function () { barisL.splice(barisL.indexOf(o), 1); o.el.remove(); } }, 'Hapus'));
-        barisL.push(o); wadahL.append(o.el);
-      };
-      d.layanan.forEach(buatLayanan);
-      // Rental motor: daftar unit, plat, harga per hari, lokasi
+      var hargaMassal = A.uang({ 'aria-label': 'Harga kamar baru' }, 250000);
+      var massal = h('details.tambah-massal-atur', { open: !d.kamar.length }, h('summary', 'Tambah banyak kamar sekaligus (misalnya 101 sampai 110)'),
+        h('div.tambah-massal-isi', A.kolom('Nomor awal', dari), A.kolom('Nomor akhir', sampai), A.kolom('Harga / malam', hargaMassal), A.kolom('Lokasi', lokasiMassal),
+          h('button', { type: 'button', onclick: function () {
+            var a = Number(dari.value), b = Number(sampai.value);
+            if (!a || !b || b < a || b - a > 60) { A.pesan('Isi nomor awal dan akhir (paling banyak 60 kamar sekaligus).', true); return; }
+            var ada = baris.map(function (o) { return o.nama.value; }), n = 0;
+            for (var i = a; i <= b; i++) if (ada.indexOf(String(i)) === -1) { buatBaris({ id: '', nama: String(i), tipe: '', harga: hargaMassal.nilai(), aktif: true, foto: [], lokasi: lokasiMassal.value }); n++; }
+            hitung(); A.pesan(n ? n + ' kamar ditambahkan. Tekan Simpan kamar.' : 'Semua nomor itu sudah ada.');
+          } }, 'Tambahkan')));
+
+      // ---------- Motor dan layanan ----------
       var barisM = [], wadahM = h('div.galon-atur');
       var buatMotor = function (m) {
         m = m || { id: '', nama: '', plat: '', harga: '', aktif: true };
@@ -825,47 +839,67 @@
           plat: h('input', { required: true, maxlength: 15, value: m.plat, 'aria-label': 'Plat nomor', placeholder: 'DR 2839 GX', autocapitalize: 'characters' }),
           harga: A.uang({ required: true, 'aria-label': 'Harga per hari' }, m.harga), aktif: h('input', { type: 'checkbox' }) };
         o.aktif.checked = m.aktif !== false;
-        o.el = h('div.galon-baris.motor-baris', A.kolom('Motor', o.nama), A.kolom('Plat', o.plat), A.kolom('Harga / hari', o.harga),
-          h('div.kamar-tombol', h('label.centang', o.aktif, 'Aktif'), h('button', { type: 'button', onclick: function () { barisM.splice(barisM.indexOf(o), 1); o.el.remove(); } }, 'Hapus')));
+        o.el = h('div.galon-baris.motor-baris' + (o.aktif.checked ? '' : '.nonaktif'), A.kolom('Motor', o.nama), A.kolom('Plat', o.plat), A.kolom('Harga / hari', o.harga),
+          h('div.kamar-tombol', h('label.centang', o.aktif, 'Aktif'), hapusX('Hapus motor ' + (m.nama || 'baru'), function () { barisM.splice(barisM.indexOf(o), 1); o.el.remove(); })));
+        o.aktif.addEventListener('change', function () { o.el.classList.toggle('nonaktif', !o.aktif.checked); });
         barisM.push(o); wadahM.append(o.el);
       };
       (d.motor || []).forEach(buatMotor);
-      var sumber = h('textarea', { rows: d.sumber.length + 1, required: true }, d.sumber.join('\n'));
-      var simpan = function (data) { return A.api('hsSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
-      return h('div',
-        h('section.kartu', h('h2', 'Kamar'), h('p.redup', 'Lokasi menentukan siapa yang mengelola kamar: lokasi toko oleh staff toko, lokasi gym oleh staff gym. Kamar yang masih punya tamu atau pesanan tidak bisa dihapus, dinonaktifkan, atau dipindah lokasinya. Foto kamar maksimal 5, hanya admin yang bisa mengganti.'),
-          A.form([wadah, h('div.tambah-massal', h('span', 'Tambah kamar nomor'), dari, h('span', 'sampai'), sampai, h('span', 'harga'), hargaMassal, h('span', 'di'), lokasiMassal,
-            h('button', { type: 'button', onclick: function () {
-              var a = Number(dari.value), b = Number(sampai.value);
-              if (!a || !b || b < a || b - a > 60) { A.pesan('Isi nomor awal dan akhir (paling banyak 60 kamar sekaligus).', true); return; }
-              var ada = baris.map(function (o) { return o.nama.value; });
-              for (var i = a; i <= b; i++) if (ada.indexOf(String(i)) === -1) buatBaris({ id: '', nama: String(i), tipe: '', harga: hargaMassal.nilai(), aktif: true, foto: [], lokasi: lokasiMassal.value });
-            } }, 'Tambahkan')),
-            h('button', { type: 'button', onclick: function () { buatBaris(); } }, 'Tambah satu kamar')], 'Simpan kamar', function () {
+      var barisL = [], wadahL = h('div.galon-atur');
+      var buatLayanan = function (l) {
+        l = l || { id: '', nama: '', satuan: 'hari', harga: '' };
+        var o = { id: l.id, nama: h('input', { required: true, maxlength: 40, value: l.nama, 'aria-label': 'Nama layanan', placeholder: 'Misalnya: Laundry, antar jemput' }),
+          satuan: A.pilihan({ 'aria-label': 'Satuan' }, d.satuan.map(function (s) { return [s, 'per ' + s]; }), l.satuan), harga: A.uang({ 'aria-label': 'Harga layanan', placeholder: '0' }, l.harga) };
+        o.el = h('div.galon-baris.layanan-baris', A.kolom('Nama layanan', o.nama), A.kolom('Satuan', o.satuan), A.kolom('Harga', o.harga),
+          hapusX('Hapus layanan ' + (l.nama || 'baru'), function () { barisL.splice(barisL.indexOf(o), 1); o.el.remove(); }));
+        barisL.push(o); wadahL.append(o.el);
+      };
+      d.layanan.forEach(buatLayanan);
+
+      // ---------- Reservasi dan cetak ----------
+      var kop = d.kop || {};
+      var jamCo = h('input', { type: 'time', required: true, value: d.jamCheckout || '11:00', 'aria-label': 'Batas jam check-out' });
+      var sumber = A.editorDaftar(d.sumber, 'sumber pemesanan', 'Misalnya Tiket.com', 'Langsung');
+      var alamat = h('input', { maxlength: 100, value: kop.alamat || '', placeholder: 'Misalnya: Jln. Raya Kuta Beach, Lombok - Indonesia', 'aria-label': 'Alamat' });
+      var kontak = h('input', { maxlength: 100, value: kop.kontak || '', placeholder: 'Misalnya: Email / WhatsApp homestay', 'aria-label': 'Kontak' });
+      var kertas = A.pilihTombol('kertas-cetak', [['F4', 'F4 / Folio'], ['A4', 'A4'], ['A5', 'A5']], kop.kertas || 'F4');
+      var kAlamat = h('small'), kKontak = h('small');
+      var segarKop = function () { kAlamat.textContent = alamat.value || '(alamat belum diisi)'; kKontak.textContent = kontak.value || '(kontak belum diisi)'; kAlamat.classList.toggle('kosong', !alamat.value); kKontak.classList.toggle('kosong', !kontak.value); };
+      alamat.addEventListener('input', segarKop); kontak.addEventListener('input', segarKop); segarKop();
+      var contohKop = h('div.contoh-kop', { 'aria-label': 'Contoh kop' }, h('div.form-kop', h('img.form-logo', { src: 'img/logo-cetak.png', alt: '' }),
+        h('div', h('b.form-nama', 'TRI PUTRI'), h('span.form-sub', 'Homestay'), kAlamat, kKontak)));
+
+      return h('div.unit.atur-hs',
+        h('section.kartu', h('h2', 'Kamar'),
+          h('p.redup', 'Lokasi menentukan siapa yang mengelola kamar: lokasi toko oleh staff toko, lokasi gym oleh staff gym. Kamar yang masih punya tamu atau pesanan tidak bisa dihapus, dinonaktifkan, atau dipindah lokasinya. Foto kamar maksimal 5.'),
+          ringkas,
+          A.form([wadah, massal, h('button.tambah-jenis', { type: 'button', onclick: function () { buatBaris(); hitung(); baris[baris.length - 1].nama.focus(); } }, '+ Tambah satu kamar')], 'Simpan kamar', function () {
             return simpan({ kamar: baris.map(function (o) { return { id: o.k.id, nama: o.nama.value, tipe: o.tipe.value, harga: o.harga.nilai(), aktif: o.aktif.checked, lokasi: o.lokasi.value }; }) });
           })),
-        h('section.kartu', h('h2', 'Rental motor'), h('p.redup', 'Daftar motor untuk menu Rental Motor. Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym. Harga per hari bisa didiskon staff saat menyewakan (dengan alasan). Motor yang sedang disewa tidak bisa dihapus atau dinonaktifkan.'),
-          A.form([wadahM, h('button', { type: 'button', onclick: function () { buatMotor(); } }, 'Tambah motor')], 'Simpan daftar motor', function () {
-            return simpan({ motor: barisM.map(function (o) { return { id: o.id, nama: o.nama.value, plat: o.plat.value, harga: o.harga.nilai(), aktif: o.aktif.checked }; }) });
-          })),
-        h('div.unit',
-          h('section.kartu', h('h2', 'Layanan tambahan'), h('p.redup', 'Misalnya laundry, antar jemput, sewa mobil. Rental motor punya menu sendiri. Harga bisa diubah staff saat mencatat.'),
-            A.form([wadahL, h('button', { type: 'button', onclick: function () { buatLayanan(); } }, 'Tambah layanan')], 'Simpan layanan', function () {
-              return simpan({ layanan: barisL.map(function (o) { return { id: o.id, nama: o.nama.value, satuan: o.satuan.value, harga: o.harga.nilai() }; }) });
+        h('section.kartu', h('h2', 'Motor dan layanan'),
+          h('div.sub-atur', h('h3', 'Rental motor'),
+            h('p.redup', 'Motor dipakai bersama tamu homestay lokasi toko maupun gym. Harga per hari bisa didiskon staff saat menyewakan (dengan alasan). Motor yang sedang disewa tidak bisa dihapus atau dinonaktifkan.'),
+            A.form([wadahM, h('button.tambah-jenis', { type: 'button', onclick: function () { buatMotor(); barisM[barisM.length - 1].nama.focus(); } }, '+ Tambah motor')], 'Simpan daftar motor', function () {
+              return simpan({ motor: barisM.map(function (o) { return { id: o.id, nama: o.nama.value, plat: o.plat.value, harga: o.harga.nilai(), aktif: o.aktif.checked }; }) });
             })),
-          (function () {
-            var alamat = h('input', { maxlength: 100, value: (d.kop || {}).alamat || '', placeholder: 'Misalnya: Jln. Raya Kuta Beach, Lombok - Indonesia' });
-            var kontak = h('input', { maxlength: 100, value: (d.kop || {}).kontak || '', placeholder: 'Misalnya: Email / WhatsApp homestay' });
-            var jamCo = h('input', { type: 'time', required: true, value: d.jamCheckout || '11:00' });
-            var kertas = A.pilihTombol('kertas-cetak', [['F4', 'F4 / Folio'], ['A4', 'A4'], ['A5', 'A5']], (d.kop || {}).kertas || 'F4');
-            return h('section.kartu', h('h2', 'Check-out, formulir, dan kwitansi'), h('p.redup', 'Jam check-out dipakai di papan kamar, pengingat, formulir tamu, dan kwitansi. Alamat dan kontak tampil di kop formulir dan kwitansi yang dicetak.'),
-              A.form([A.kolom('Batas jam check-out', jamCo), A.kolom('Alamat', alamat), A.kolom('Kontak', kontak), A.kolom('Ukuran kertas awal saat mencetak', kertas, 'Tetap bisa diganti setiap kali mencetak.')], 'Simpan', function () {
-                return simpan({ jamCheckout: jamCo.value, kop: { alamat: alamat.value, kontak: kontak.value, kertas: kertas.nilai() } });
-              }));
-          })(),
-          h('section.kartu', h('h2', 'Sumber pemesanan'), A.form([A.kolom('Satu per baris. Baris pertama = tamu langsung.', sumber)], 'Simpan sumber', function () {
-            return simpan({ sumber: sumber.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) });
-          }))));
+          h('div.sub-atur', h('h3', 'Layanan tambahan'),
+            h('p.redup', 'Misalnya laundry, antar jemput, sewa mobil. Harga bisa diubah staff saat mencatat; harga 0 berarti staff mengisinya sendiri.'),
+            A.form([wadahL, h('button.tambah-jenis', { type: 'button', onclick: function () { buatLayanan(); barisL[barisL.length - 1].nama.focus(); } }, '+ Tambah layanan')], 'Simpan layanan', function () {
+              return simpan({ layanan: barisL.map(function (o) { return { id: o.id, nama: o.nama.value, satuan: o.satuan.value, harga: o.harga.nilai() }; }) });
+            }))),
+        h('section.kartu', h('h2', 'Reservasi dan cetak'),
+          h('div.sub-atur', h('h3', 'Jam check-out'),
+            A.form([A.kolom('Batas jam check-out', jamCo, 'Dipakai di papan kamar (oranye lalu merah), pengingat di lonceng 30 menit sesudahnya, formulir tamu, dan kwitansi.')],
+              'Simpan jam check-out', function () { return simpan({ jamCheckout: jamCo.value }); })),
+          h('div.sub-atur', h('h3', 'Sumber pemesanan'),
+            h('p.redup', 'Pilihan sumber saat mencatat reservasi. "Langsung" dipakai staff untuk tamu yang datang sendiri, jadi tidak bisa dihapus; sumber lain diisi admin.'),
+            A.form([sumber.el], 'Simpan sumber', function () { return simpan({ sumber: sumber.nilai() }); })),
+          h('div.sub-atur', h('h3', 'Kop formulir dan kwitansi'),
+            h('p.redup', 'Tampil di bagian atas formulir tamu dan kwitansi yang dicetak atau dibagikan sebagai PDF.'),
+            contohKop,
+            A.form([A.kolom('Alamat', alamat), A.kolom('Kontak', kontak), A.kolom('Ukuran kertas awal saat mencetak', kertas, 'Tetap bisa diganti setiap kali mencetak.')], 'Simpan kop', function () {
+              return simpan({ kop: { alamat: alamat.value, kontak: kontak.value, kertas: kertas.nilai() } });
+            }))));
     });
   } };
 })();

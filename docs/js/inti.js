@@ -122,6 +122,32 @@
     return h('div.tab-halaman', h('div.tab-bar', { role: 'tablist' }, tombol), panel);
   };
   /** Halaman berisi banyak kartu (mis. pengaturan) → satu kartu per tab, judul kartu jadi nama tab. */
+  /** Daftar pilihan (bank, penjualan TF, sumber pemesanan) yang diubah satu per satu: hapus dengan tombol, tambah lewat kotak isian.
+   kunci = pilihan yang tidak boleh dihapus (tetap paling atas). */
+  A.editorDaftar = function (awal, label, contoh, kunci) {
+    var isi = awal.slice(), daftar = h('ul.daftar-pilih'), salah = h('p.galat', { hidden: true });
+    var masuk = h('input', { maxlength: 40, placeholder: contoh, 'aria-label': 'Tambah ' + label, enterkeyhint: 'done' });
+    var gambar = function () {
+      daftar.replaceChildren.apply(daftar, isi.map(function (x, i) {
+        if (kunci && x === kunci) return h('li.terkunci', { title: 'Tidak bisa dihapus' }, h('span', x), A.ikon('gembok'));
+        return h('li', h('span', x), h('button.hapus-pilih', { type: 'button', 'aria-label': 'Hapus ' + x, title: 'Hapus', disabled: isi.length === 1, onclick: function () { isi.splice(i, 1); gambar(); } }, '×'));
+      }));
+    };
+    var tambah = function () {
+      var v = masuk.value.trim(); salah.hidden = true;
+      if (!v) return;
+      if (isi.some(function (x) { return x.toLowerCase() === v.toLowerCase(); })) { salah.textContent = v + ' sudah ada.'; salah.hidden = false; return; }
+      if (isi.length >= 30) { salah.textContent = 'Paling banyak 30 pilihan.'; salah.hidden = false; return; }
+      // Pilihan "Lainnya" tetap paling bawah
+      var j = isi.map(function (x) { return x.toLowerCase(); }).indexOf('lainnya');
+      if (j === -1) isi.push(v); else isi.splice(j, 0, v);
+      masuk.value = ''; gambar(); masuk.focus();
+    };
+    masuk.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tambah(); } });
+    gambar();
+    return { el: h('div.editor-daftar', daftar, h('div.tambah-pilih', masuk, h('button', { type: 'button', onclick: tambah }, 'Tambah')), salah),
+      nilai: function () { if (masuk.value.trim()) tambah(); return isi.slice(); } };
+  };
   A.tabKartu = function (kunci, root, pendek) {
     var kartu = Array.prototype.filter.call(root.querySelectorAll('section.kartu'), function (s) { return !s.parentElement.closest('section.kartu'); });
     if (kartu.length < 2) return root;

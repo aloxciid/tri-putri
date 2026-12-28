@@ -566,31 +566,6 @@
   } };
 
   // ---------- Pengaturan toko (admin) ----------
-  /** Daftar pilihan (bank, penjualan TF) yang diubah satu per satu: hapus dengan tombol, tambah lewat kotak isian. */
-  function editorDaftar(awal, label, contoh) {
-    var isi = awal.slice(), daftar = h('ul.daftar-pilih'), salah = h('p.galat', { hidden: true });
-    var masuk = h('input', { maxlength: 40, placeholder: contoh, 'aria-label': 'Tambah ' + label, enterkeyhint: 'done' });
-    var gambar = function () {
-      daftar.replaceChildren.apply(daftar, isi.map(function (x, i) {
-        return h('li', h('span', x), h('button.hapus-pilih', { type: 'button', 'aria-label': 'Hapus ' + x, title: 'Hapus', disabled: isi.length === 1, onclick: function () { isi.splice(i, 1); gambar(); } }, '×'));
-      }));
-    };
-    var tambah = function () {
-      var v = masuk.value.trim(); salah.hidden = true;
-      if (!v) return;
-      if (isi.some(function (x) { return x.toLowerCase() === v.toLowerCase(); })) { salah.textContent = v + ' sudah ada.'; salah.hidden = false; return; }
-      if (isi.length >= 30) { salah.textContent = 'Paling banyak 30 pilihan.'; salah.hidden = false; return; }
-      // Pilihan "Lainnya" tetap paling bawah
-      var j = isi.map(function (x) { return x.toLowerCase(); }).indexOf('lainnya');
-      if (j === -1) isi.push(v); else isi.splice(j, 0, v);
-      masuk.value = ''; gambar(); masuk.focus();
-    };
-    masuk.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tambah(); } });
-    gambar();
-    return { el: h('div.editor-daftar', daftar, h('div.tambah-pilih', masuk, h('button', { type: 'button', onclick: tambah }, 'Tambah')), salah),
-      nilai: function () { if (masuk.value.trim()) tambah(); return isi.slice(); } };
-  }
-
   P.tokoAtur = { nama: 'Pengaturan Toko', label: 'Toko', grup: 'Pengaturan', urut: 60, role: ADMIN, isi: function () {
     return A.api('tokoAtur').then(function (d) {
       var simpan = function (data) { return A.api('tokoSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
@@ -615,8 +590,8 @@
       var habis = d.galon.filter(function (g) { return !Number(g.stok); }).length;
 
       // Pilihan di catatan
-      var bank = editorDaftar(d.bank, 'bank', 'Nama bank, misalnya Jago');
-      var nontunai = editorDaftar(d.nontunai, 'penjualan TF / QRIS', 'Misalnya Pulsa');
+      var bank = A.editorDaftar(d.bank, 'bank', 'Nama bank, misalnya Jago');
+      var nontunai = A.editorDaftar(d.nontunai, 'penjualan TF / QRIS', 'Misalnya Pulsa');
 
       // Kasir dan WhatsApp
       var wa = h('input', { type: 'tel', maxlength: 20, value: d.waBos || '', placeholder: '08xx atau +62xx', inputmode: 'tel', autocomplete: 'tel' });
