@@ -292,13 +292,8 @@
         var infoId = h('p.redup', d.identitas ? 'No. KTP / paspor: ' + d.identitas : 'No. KTP / paspor belum diisi (isi lewat Ubah atau saat check-in).');
         var aksiRes = function (r) {
           var tombol = [];
-          if (r.status === 'pesan') tombol.push(h('button.utama', { type: 'button', onclick: function () {
-            // Saat check-in, catat No. KTP / paspor kalau belum diisi
-            var no = h('input', { maxlength: 30, value: d.identitas, autocapitalize: 'characters', autocomplete: 'off' });
-            var dc = A.dialog('Check-in ' + r.tamu, A.form([h('p', 'Kamar ' + r.kamarNama + ', ' + tgl(r.checkin) + ' – ' + tgl(r.checkout) + '.'),
-              A.kolom('No. KTP / paspor (boleh kosong)', no, 'Cukup catat nomornya; tidak perlu memotret paspor.')], 'Check-in', function () {
-              return A.api('hsCheckin', { id: r.id, identitas: no.value }).then(function () { dc.close(); A.pesan('Check-in tercatat.'); muatUlang(); });
-            })); } }, 'Check-in'));
+          if (r.status === 'pesan') tombol.push(h('button.utama', { type: 'button', onclick: function () { formCheckin(r, d.identitas || '', muatUlang); } },
+            r.checkin > d.hariIni ? 'Check-in (mulai ' + tgl(r.checkin) + ')' : 'Check-in'));
           if (r.status === 'menginap') tombol.push(h('button.utama', { type: 'button', onclick: function () {
             var pesan = (d.sisa > 0 ? 'Masih ada sisa tagihan ' + A.rp(d.sisa) + '. ' : '') + (d.bonToko && d.bonToko.saldo > 0 ? 'Bon toko ' + A.rp(d.bonToko.saldo) + ' belum dilunasi. ' : '') + (r.checkout > d.hariIni ? 'Tamu pulang lebih awal: malamnya dihitung sampai hari ini. ' : '') +
               (d.rental.some(function (v) { return v.status === 'sewa'; }) ? 'Motor sewaan belum dikembalikan. ' : '') + 'Kamar ' + r.kamarNama + ' akan menjadi kosong.';
@@ -474,6 +469,17 @@
     atur();
   }
 
+  /** Check-in tamu yang sudah dipesan. identitas: No. KTP/paspor yang sudah ada ('' kalau belum; undefined kalau tidak diketahui). */
+  function formCheckin(r, identitas, selesai) {
+    if (r.checkin > (A.hariIniHs || r.checkin)) { A.pesan('Tanggal check-in ' + tgl(r.checkin) + ' belum tiba. Kalau tamu datang lebih awal, ubah dulu tanggal check-in-nya lewat Ubah.', true); return; }
+    // Saat check-in, catat No. KTP / paspor kalau belum diisi
+    var no = h('input', { maxlength: 30, value: identitas || '', autocapitalize: 'characters', autocomplete: 'off', placeholder: identitas === undefined ? 'Kosongkan kalau sudah pernah diisi' : '' });
+    var dc = A.dialog('Check-in ' + r.tamu, A.form([h('p', 'Kamar ' + r.kamarNama + ', ' + tgl(r.checkin) + ' – ' + tgl(r.checkout) + '.'),
+      A.kolom('No. KTP / paspor (boleh kosong)', no, 'Cukup catat nomornya; tidak perlu memotret paspor.')], 'Check-in', function () {
+      return A.api('hsCheckin', { id: r.id, identitas: no.value }).then(function () { dc.close(); A.pesan('Check-in tercatat: ' + r.tamu + ', kamar ' + r.kamarNama + '.'); selesai(); });
+    }));
+  }
+
   function formBayar(grup, sisa, selesai, bon) {
     var jumlah = A.uang({ disabled: sisa <= 0 }, sisa > 0 ? sisa : ''), metode = A.pilihTombol('bayar-hs', bayarPilihan(), 'tunai'), catatan = h('input', { maxlength: 120, placeholder: 'Misalnya: DP, pelunasan' });
     var lunasi = h('input', { type: 'checkbox' }), total = h('p.total');
@@ -497,7 +503,10 @@
       h('div.baris-hasil', h('span', k.tipe || 'Kamar'), h('b', A.rp(k.harga) + ' / malam')),
       s.r && h('div.kotak-hasil', h('b', s.r.tamu), h('span', tgl(s.r.checkin) + ' – ' + tgl(s.r.checkout) + ' · ' + s.r.statusNama), h('span.redup', s.ket),
         s.r.sisa > 0 && h('span.minus', 'Sisa tagihan ' + A.rp(s.r.sisa)),
-        h('button.utama', { type: 'button', onclick: function () { dlg.close(); detail(s.r.grup); } }, 'Buka tamu')),
+        s.kelas === 'datang' && s.r.status === 'pesan' && s.r.checkin <= d.hariIni
+          ? h('div.aksi-member.dua', h('button.utama', { type: 'button', onclick: function () { dlg.close(); A.hariIniHs = d.hariIni; formCheckin(s.r, undefined, segarkan); } }, 'Check-in sekarang'),
+              h('button', { type: 'button', onclick: function () { dlg.close(); detail(s.r.grup); } }, 'Buka tamu'))
+          : h('button.utama', { type: 'button', onclick: function () { dlg.close(); detail(s.r.grup); } }, 'Buka tamu')),
       h('h3', 'Pesanan berikutnya'),
       h('ul.daftar', s.res.filter(function (r) { return r !== s.r && r.status === 'pesan'; }).map(function (r) {
         return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { dlg.close(); detail(r.grup); } }, h('div', h('b', r.tamu), h('span.redup', tgl(r.checkin) + ' – ' + tgl(r.checkout))), h('span.tanda.awas', r.malam + ' malam'));

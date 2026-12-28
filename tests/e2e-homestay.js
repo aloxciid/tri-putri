@@ -251,6 +251,17 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await hp.locator('main li.klik').first().click(); await hp.locator('dialog .hasil-kas').waitFor(); assert.strictEqual(await hp.locator('dialog .hasil-kas').innerText(), 'LUNAS');
   await hp.locator('dialog .dialog-kepala button').first().click();
 
+  { // Reservasi tanpa centang "tamu sudah datang": check-in langsung dari jendela kamar di Papan Kamar
+    const ts = ok(api('masuk', { username: 'sari.hs', kunci: kunci('Kerang8Pantai', 'sari.hs') })).token, pp = ok(api('hsPapan', {}, ts));
+    const kosong = pp.kamar.find((k) => !pp.reservasi.some((r) => r.kamar === k.id && r.status !== 'batal' && r.checkin <= pp.hariIni && r.checkout > pp.hariIni));
+    ok(api('hsSimpan', { kamar: kosong.id, tamu: 'Tamu Lupa Centang', checkin: pp.hariIni, checkout: new Date(Date.parse(pp.hariIni) + 864e5).toISOString().slice(0, 10) }, ts));
+    const g = await buat({ viewport: { width: 360, height: 780 } }); await masuk(g, 'sari.hs', 'Kerang8Pantai'); await g.waitForSelector('h1:text-is("Papan Kamar")'); await siap(g);
+    await g.locator('button.kamar.datang', { hasText: kosong.nama }).first().click();
+    await g.locator('dialog button:text-is("Check-in sekarang")').click(); await g.locator('dialog').last().getByLabel('No. KTP / paspor (boleh kosong)').fill('b1234567');
+    await foto(g, 'h20-checkin-dari-kamar'); await g.locator('dialog').last().locator('button:text-is("Check-in")').click(); await g.waitForSelector('text=Check-in tercatat');
+    const r = m.ctx.bacaTabel_('Hs_Reservasi').find((x) => x.tamu === 'Tamu Lupa Centang'); assert.strictEqual(r.status, 'menginap'); assert.strictEqual(r.identitas, 'B1234567');
+    await g.close();
+  }
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e homestay lulus');
 })().catch((e) => { console.error(e.message.split('\n').slice(0, 3).join('\n')); process.exit(1); });
