@@ -551,59 +551,120 @@
   P.gymAtur = { nama: 'Pengaturan Gym', label: 'Gym', grup: 'Pengaturan', urut: 61, role: ADMIN, isi: function () {
     return A.api('gymAtur').then(function (d) {
       var kat = Object.keys(d.kategori);
+      var simpan = function (data) { return A.api('gymSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
+      var batal = function (daftar, o) { return h('button.hapus-baris', { type: 'button', 'aria-label': 'Batalkan baris baru', title: 'Batalkan', onclick: function () { daftar.splice(daftar.indexOf(o), 1); o.el.remove(); } }, '×'); };
+
+      // ---------- Paket: satu baris per paket (di laptop seperti tabel) ----------
+      var paket = [];
       var barisPaket = function (p) {
-        p = p || { id: '', nama: '', jenis: 'hari', n: 1, harga: {} };
-        var o = { id: p.id, nama: h('input', { required: true, maxlength: 40, value: p.nama, 'aria-label': 'Nama paket' }),
+        var baru = !p; p = p || { id: '', nama: '', jenis: 'hari', n: 1, harga: {} };
+        var o = { id: p.id, nama: h('input', { required: true, maxlength: 40, value: p.nama, 'aria-label': 'Nama paket', placeholder: 'Nama paket' }),
           n: h('input', { type: 'number', required: true, min: 1, max: 366, inputmode: 'numeric', value: p.n, 'aria-label': 'Lama' }),
           jenis: A.pilihan({ 'aria-label': 'Satuan' }, [['hari', 'hari'], ['bulan', 'bulan']], p.jenis), harga: {} };
-        kat.forEach(function (k) { o.harga[k] = A.uang({ required: true, 'aria-label': 'Harga ' + d.kategori[k] }, p.harga[k]); });
-        o.el = h('div.galon-baris.paket-baris', A.kolom('Nama paket', o.nama), h('div.kolom', h('span', 'Lama'), h('div.lama', o.n, o.jenis)),
-          kat.map(function (k) { return A.kolom(d.kategori[k], o.harga[k]); }));
+        kat.forEach(function (k) { o.harga[k] = A.uang({ required: true, 'aria-label': 'Harga ' + d.kategori[k] + (p.nama ? ' ' + p.nama : '') }, p.harga[k]); });
+        o.el = h('div.galon-baris.paket-gym', A.kolom('Nama paket', o.nama), h('div.kolom.kolom-lama', h('span', 'Lama'), h('div.lama', o.n, o.jenis)),
+          kat.map(function (k) { return A.kolom(d.kategori[k], o.harga[k]); }), baru && batal(paket, o));
         return o;
       };
-      var paket = d.paket.map(barisPaket), wadahPaket = h('div.galon-atur', paket.map(function (o) { return o.el; }));
+      paket = d.paket.map(barisPaket);
+      var wadahPaket = h('div.galon-atur', paket.map(function (o) { return o.el; }));
+
+      // ---------- Minuman dan barang ----------
+      var barang = [];
       var barisBarang = function (b) {
-        b = b || { id: '', nama: '', harga: '', stok: 0 };
-        var o = { id: b.id, pakaiStok: b.pakaiStok, nama: h('input', { required: true, maxlength: 40, value: b.nama, 'aria-label': 'Nama barang' }),
-          harga: A.uang({ required: true, 'aria-label': 'Harga ' + b.nama }, b.harga),
-          modal: A.uang({ 'aria-label': 'Modal ' + b.nama }, b.modal || ''),
-          tambah: h('input', { type: 'number', min: 0, max: 9999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok ' + b.nama }),
-          stokCek: h('input', { type: 'checkbox' }),
-          satuan: h('input', { maxlength: 15, value: b.satuan || '', list: 'daftar-satuan', placeholder: 'botol', 'aria-label': 'Satuan ' + b.nama }) };
-        o.stokCek.checked = b.pakaiStok !== false;
+        var baru = !b; b = b || { id: '', nama: '', harga: '', stok: 0 };
+        var pakaiStok = b.pakaiStok !== false, label = b.nama || 'barang baru';
+        var o = { id: b.id, pakaiStok: b.pakaiStok, stok: Number(b.stok) || 0, nama: h('input', { required: true, maxlength: 40, value: b.nama, 'aria-label': 'Nama barang', placeholder: 'Nama barang' }),
+          harga: A.uang({ required: true, 'aria-label': 'Harga ' + label }, b.harga),
+          modal: A.uang({ 'aria-label': 'Modal ' + label }, b.modal || ''),
+          tambah: h('input', { type: 'number', min: 0, max: 9999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok ' + label }),
+          stokCek: h('input', { type: 'checkbox', 'aria-label': 'Pakai stok' }),
+          satuan: h('input', { maxlength: 15, value: b.satuan || '', list: 'daftar-satuan', placeholder: 'botol', 'aria-label': 'Satuan ' + label }) };
+        o.stokCek.checked = pakaiStok;
         // Kemasan besar opsional: misalnya box isi 12 sachet dengan harga sendiri; stok tetap dihitung dalam satuan dasar
         var k = b.kemasan || {};
-        o.kNama = h('input', { maxlength: 15, value: k.nama || '', placeholder: 'box', list: 'daftar-satuan', 'aria-label': 'Nama kemasan ' + b.nama });
-        o.kIsi = h('input', { type: 'number', min: 2, max: 1000, inputmode: 'numeric', value: k.isi || '', placeholder: '12', 'aria-label': 'Isi kemasan ' + b.nama });
-        o.kHarga = A.uang({ 'aria-label': 'Harga kemasan ' + b.nama }, k.harga || '');
-        o.kModal = A.uang({ 'aria-label': 'Modal kemasan ' + b.nama }, k.modal || '');
-        o.kTambah = h('input', { type: 'number', min: 0, max: 999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok per kemasan ' + b.nama });
-        var ringkasK = function () { return o.kNama.value && o.kIsi.value ? 'Kemasan: ' + o.kNama.value + ' isi ' + o.kIsi.value + (o.kHarga.nilai() ? ' · ' + A.rp(o.kHarga.nilai()) : '') : '+ Jual per kemasan juga (box, pack)'; };
+        o.kNama = h('input', { maxlength: 15, value: k.nama || '', placeholder: 'box', list: 'daftar-satuan', 'aria-label': 'Nama kemasan ' + label });
+        o.kIsi = h('input', { type: 'number', min: 2, max: 1000, inputmode: 'numeric', value: k.isi || '', placeholder: '12', 'aria-label': 'Isi kemasan ' + label });
+        o.kHarga = A.uang({ 'aria-label': 'Harga kemasan ' + label }, k.harga || '');
+        o.kModal = A.uang({ 'aria-label': 'Modal kemasan ' + label }, k.modal || '');
+        o.kTambah = h('input', { type: 'number', min: 0, max: 999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok per kemasan ' + label });
+        var punyaK = function () { return !!(o.kNama.value && o.kIsi.value); };
+        var ringkasK = function () { return punyaK() ? 'Kemasan: ' + o.kNama.value + ' isi ' + o.kIsi.value + (o.kHarga.nilai() ? ' · ' + A.rp(o.kHarga.nilai()) : '') : '+ Jual per kemasan juga (box, pack)'; };
         var judulK = h('summary', ringkasK());
-        [o.kNama, o.kIsi, o.kHarga].forEach(function (i) { i.addEventListener('input', function () { judulK.textContent = ringkasK(); }); });
         o.kemasanEl = h('details.kemasan-atur', judulK, h('div.kemasan-isi',
           A.kolom('Nama kemasan', o.kNama), A.kolom('Isi (' + (b.satuan || 'satuan') + ')', o.kIsi), A.kolom('Harga kemasan', o.kHarga),
           A.kolom('Modal kemasan (boleh kosong)', o.kModal, 'Kosong = modal satuan × isi.'),
-          b.id && b.pakaiStok !== false && A.kolom('Barang datang (kemasan)', o.kTambah, 'Ditambahkan ke stok sebanyak isinya.'),
-          h('button', { type: 'button', onclick: function () { [o.kNama, o.kIsi, o.kHarga, o.kModal, o.kTambah].forEach(function (i) { i.value = ''; }); judulK.textContent = ringkasK(); } }, 'Hapus kemasan')));
+          b.id && pakaiStok && A.kolom('Barang datang (kemasan)', o.kTambah, 'Ditambahkan ke stok sebanyak isinya.'),
+          h('button', { type: 'button', onclick: function () { [o.kNama, o.kIsi, o.kHarga, o.kModal, o.kTambah].forEach(function (i) { i.value = ''; }); segarBaris(); } }, 'Hapus kemasan')));
+        // Stok sekarang, dan stok setelah barang datang (satuan + kemasan × isi)
+        var nilaiStok = h('b.stok-galon' + (b.id && pakaiStok && !o.stok ? '.habis' : '') + (b.id && !pakaiStok ? '.tanpa' : ''), 
+          !b.id ? 'baru' : pakaiStok ? String(o.stok) + (b.satuan ? ' ' + b.satuan : '') : 'tanpa stok');
+        var jadi = h('span.stok-jadi');
+        var segarBaris = function () {
+          judulK.textContent = ringkasK();
+          var t = (Number(o.tambah.value) || 0) + (Number(o.kTambah.value) || 0) * (Number(o.kIsi.value) || 0);
+          jadi.textContent = b.id && pakaiStok && t > 0 ? '→ ' + (o.stok + t) : '';
+          o.modal.classList.toggle('kosong', !o.modal.nilai());
+          saring();
+        };
+        [o.tambah, o.kTambah, o.kNama, o.kIsi, o.kHarga, o.modal, o.nama].forEach(function (i) { i.addEventListener('input', segarBaris); });
+        // Barang lama boleh dihapus kalau stoknya 0 (atau tanpa stok): riwayat penjualannya tetap ada
+        var hapus = baru ? batal(barang, o) : (!pakaiStok || !o.stok) && h('button.hapus-baris', { type: 'button', 'aria-label': 'Hapus ' + b.nama, title: 'Hapus dari daftar', onclick: function () {
+          A.yakin('Hapus ' + b.nama + '?', b.nama + ' hilang dari kasir minuman setelah Anda menekan Simpan barang. Riwayat penjualannya tetap tersimpan.', 'Hapus', true).then(function (ya) {
+            if (!ya) return; barang.splice(barang.indexOf(o), 1); o.el.remove(); hitungRingkas(); A.pesan(b.nama + ' dihapus dari daftar. Tekan Simpan barang untuk menyimpan.');
+          });
+        } }, '×');
         o.el = h('div.galon-baris.barang-gym', A.kolom('Nama', o.nama), A.kolom('Satuan', o.satuan), A.kolom('Harga jual', o.harga), A.kolom('Modal', o.modal),
-          b.id ? h('div.kolom', h('span', 'Stok sekarang'), h('b.stok', b.pakaiStok === false ? '-' : String(b.stok) + (b.satuan ? ' ' + b.satuan : ''))) : h('label.centang', o.stokCek, 'Pakai stok'),
-          (b.pakaiStok !== false || !b.id) ? A.kolom('Tambah stok', o.tambah) : h('span'), o.kemasanEl);
+          h('div.kolom.kolom-stok', h('span', 'Stok sekarang'), h('div.stok', baru ? h('label.centang', o.stokCek, 'Pakai stok') : nilaiStok, jadi, hapus)),
+          (pakaiStok || baru) ? A.kolom('Barang datang', o.tambah) : h('div.kolom.kosong-kolom'), o.kemasanEl);
+        o.cocok = function (q, f) {
+          if (q && o.nama.value.toLowerCase().indexOf(q) === -1) return false;
+          if (f === 'habis') return !!(o.id && o.pakaiStok !== false && !o.stok);
+          if (f === 'modal') return !o.modal.nilai();
+          if (f === 'kemasan') return punyaK();
+          return true;
+        };
+        o.modal.classList.toggle('kosong', !o.modal.nilai());
         return o;
       };
-      var barang = d.barang.map(barisBarang), wadahBarang = h('div.galon-atur', barang.map(function (o) { return o.el; }));
-      var simpan = function (data) { return A.api('gymSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
-      return h('div.unit',
-        h('section.kartu', h('h2', 'Paket dan harga'), h('p.redup', 'Lama "bulan" dihitung sebulan kalender dikurangi satu hari, misalnya 5 Juni sampai 4 Juli. Paket 1 hari dipakai untuk tombol tamu harian.'),
-          A.form([wadahPaket, h('button', { type: 'button', onclick: function () { var o = barisPaket(); paket.push(o); wadahPaket.append(o.el); } }, 'Tambah paket')], 'Simpan paket', function () {
+
+      var cari = h('input', { type: 'search', placeholder: 'Cari barang', 'aria-label': 'Cari barang' }), filter = 'semua';
+      var FILTER = [['semua', 'Semua'], ['habis', 'Stok habis'], ['modal', 'Belum ada modal'], ['kemasan', 'Per kemasan']];
+      var tombolF = FILTER.map(function (f) {
+        return h('button', { type: 'button', 'aria-pressed': f[0] === filter ? 'true' : 'false', onclick: function () { filter = f[0]; tombolF.forEach(function (t, i) { t.setAttribute('aria-pressed', FILTER[i][0] === filter ? 'true' : 'false'); }); saring(); } }, f[1], h('span.jml'));
+      });
+      var kosongCari = h('p.redup.kosong-cari', { hidden: true }, 'Tidak ada barang yang cocok.');
+      function hitungRingkas() {
+        FILTER.forEach(function (f, i) { tombolF[i].querySelector('.jml').textContent = ' ' + barang.filter(function (o) { return o.cocok('', f[0]); }).length; });
+      }
+      function saring() {
+        var q = cari.value.trim().toLowerCase(), n = 0;
+        barang.forEach(function (o) { var c = o.cocok(q, filter) || !o.id; o.el.hidden = !c; if (c) n++; });
+        kosongCari.hidden = n > 0; hitungRingkas();
+      }
+      cari.addEventListener('input', saring);
+      barang = d.barang.map(barisBarang);
+      var wadahBarang = h('div.galon-atur', barang.map(function (o) { return o.el; }));
+      saring();
+
+      var tanpaModal = d.barang.filter(function (b) { return !b.modal; }).length, habis = d.barang.filter(function (b) { return b.pakaiStok !== false && !Number(b.stok); }).length;
+      return h('div.unit.atur-gym',
+        h('section.kartu', h('h2', 'Paket dan harga'),
+          h('p.redup', 'Lama "bulan" dihitung sebulan kalender dikurangi satu hari, misalnya 5 Juni sampai 4 Juli. Paket 1 hari dipakai untuk tombol tamu harian.'),
+          A.form([wadahPaket, h('button.tambah-jenis', { type: 'button', onclick: function () { var o = barisPaket(); paket.push(o); wadahPaket.append(o.el); o.nama.focus(); } }, '+ Tambah paket')], 'Simpan paket', function () {
             return simpan({ paket: paket.map(function (o) {
               var hg = {}; kat.forEach(function (k) { hg[k] = o.harga[k].nilai(); });
               return { id: o.id, nama: o.nama.value, jenis: o.jenis.value, n: Number(o.n.value), harga: hg };
             }) });
           })),
-        h('section.kartu', h('h2', 'Minuman dan barang'), h('p.redup', 'Harga jual dipakai otomatis di kasir minuman. Modal = harga scan di iPos toko (bukan harga supplier), supaya laba toko tidak terhitung dua kali. Barang tanpa stok (misalnya protein ready to drink per gelas) tidak ikut opname. Stok dihitung dalam satuan; barang yang juga dijual per box atau pack diberi kemasan, lalu stoknya berkurang sebanyak isinya.'),
+        h('section.kartu', h('h2', 'Minuman dan barang'),
+          h('p.redup', 'Harga jual dipakai otomatis di kasir minuman. Modal = harga scan di iPos toko (bukan harga supplier), supaya laba toko tidak terhitung dua kali. Stok dihitung dalam satuan; barang yang juga dijual per box atau pack diberi kemasan.'),
+          (habis || tanpaModal) ? h('p.peringatan-stok', [habis && habis + ' barang stoknya habis', tanpaModal && tanpaModal + ' barang belum ada harga modal (laba minuman jadi kurang tepat)'].filter(Boolean).join('. ') + '.') : null,
+          h('div.alat-barang', h('div.dengan-ikon', A.ikon('cari'), cari), h('div.saring-barang', { role: 'group', 'aria-label': 'Saring barang' }, tombolF)),
           h('datalist', { id: 'daftar-satuan' }, ['botol', 'kaleng', 'sachet', 'scoop', 'gelas', 'box', 'pack', 'jar', 'pcs'].map(function (x) { return h('option', { value: x }); })),
-          A.form([wadahBarang, h('button', { type: 'button', onclick: function () { var o = barisBarang(); barang.push(o); wadahBarang.append(o.el); } }, 'Tambah barang')], 'Simpan barang', function () {
+          A.form([wadahBarang, kosongCari, h('button.tambah-jenis', { type: 'button', onclick: function () {
+            cari.value = ''; var o = barisBarang(); barang.push(o); wadahBarang.append(o.el); saring(); o.nama.focus();
+          } }, '+ Tambah barang')], 'Simpan barang', function () {
             return simpan({ barang: barang.map(function (o) {
               var adaK = o.kNama.value.trim() || o.kIsi.value || o.kHarga.nilai();
               return { id: o.id, nama: o.nama.value, satuan: o.satuan.value, harga: o.harga.nilai(), modal: o.modal.nilai(), tambah: Number(o.tambah.value) || 0,

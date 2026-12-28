@@ -1254,3 +1254,61 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
   .galon-toko .kolom-stok .stok { flex-direction: column; gap: 2px; }
   .galon-toko > .kolom:nth-child(2) > span:first-child, .galon-toko > .kolom:nth-child(4) > span:first-child { font-size: 13px; }
 }
+
+/* Pengaturan gym: paket seperti tabel, barang ringkas di HP, cari dan saring barang */
+.galon-baris.paket-gym { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; padding: 10px 12px; }
+.paket-gym > .kolom:first-child { flex: 1 1 100%; }
+.paket-gym > .kolom-lama { flex: 1 1 100%; }
+.paket-gym .lama { display: grid; grid-template-columns: 76px minmax(0, 120px); gap: 8px; }
+.paket-gym > .kolom:nth-child(n+3) { flex: 1 1 calc(33.33% - 7px); min-width: 0; }
+.paket-gym > .hapus-baris { flex: none; align-self: center; }
+.galon-baris.barang-gym { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; padding: 10px 12px; }
+.barang-gym > .kolom { min-width: 0; }
+.barang-gym > .kolom:nth-child(1) { flex: 1 1 calc(100% - 150px); order: 1; }
+.barang-gym > .kolom-stok { flex: none; order: 2; align-self: center; max-width: 150px; }
+.barang-gym > .kolom:nth-child(3) { flex: 1 1 calc(50% - 5px); order: 3; }
+.barang-gym > .kolom:nth-child(4) { flex: 1 1 calc(50% - 5px); order: 4; }
+.barang-gym > .kolom:nth-child(2) { flex: 1 1 calc(50% - 5px); order: 5; }
+.barang-gym > .kolom:nth-child(6) { flex: 1 1 calc(50% - 5px); order: 6; }
+.barang-gym > .kemasan-atur { flex: 1 0 100%; order: 7; margin: 0; }
+.stok-galon.tanpa { background: #eeebe3; color: var(--redup); font-weight: 600; }
+.barang-gym .hapus-baris { width: 30px; height: 30px; font-size: 17px; }
+.barang-gym .kolom-stok .stok { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.barang-gym .stok-galon { white-space: nowrap; }
+.atur-gym input.kosong, .tab-panel .barang-gym input.kosong { border-color: #e3b04b; background: #fffaf0; }
+.kemasan-atur > summary { min-height: 30px; padding: 2px 0; font-size: 13px; }
+.alat-barang { display: grid; gap: 10px; margin: 0 0 14px; }
+.saring-barang { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.saring-barang::-webkit-scrollbar { display: none; }
+.saring-barang button { flex: none; min-height: 36px; padding: 6px 14px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
+.saring-barang button[aria-pressed="true"] { background: var(--tinta); color: var(--emas, #e8c35a); border-color: var(--tinta); }
+.saring-barang .jml { opacity: .7; font-variant-numeric: tabular-nums; }
+.kosong-cari { margin: 8px 0 12px; }
+@media (min-width: 860px) {
+  .alat-barang { grid-template-columns: minmax(220px, 320px) 1fr; align-items: center; }
+  .tab-panel .galon-baris.paket-gym { flex-wrap: nowrap; }
+  .tab-panel .galon-baris.paket-gym > * { flex: 1 1 0; }
+  .tab-panel .galon-baris.paket-gym > .kolom:first-child { flex-grow: 1.8; }
+  .tab-panel .galon-baris.paket-gym > .kolom-lama { flex-grow: 1.4; }
+  .tab-panel .galon-baris.paket-gym > .hapus-baris { flex: none; }
+  .tab-panel .paket-gym .lama { grid-template-columns: 70px minmax(0, 1fr); }
+  .tab-panel .galon-baris.barang-gym { row-gap: 2px; padding-bottom: 6px; }
+  .tab-panel .galon-baris.barang-gym > * { order: 0; flex: 1 1 0; align-self: flex-end; }
+  .tab-panel .galon-baris.barang-gym > .kolom:nth-child(1) { flex-grow: 1.8; }
+  .tab-panel .galon-baris.barang-gym > .kolom-stok { flex-grow: 1.3; max-width: none; align-self: center; }
+  .tab-panel .galon-baris.barang-gym .kolom-stok .stok { justify-content: flex-start; flex-wrap: nowrap; }
+  .tab-panel .galon-baris.barang-gym > .kemasan-atur { flex: 1 0 100%; order: 9; }
+}
+@media (max-width: 859px) {
+  .barang-gym > .kolom:nth-child(1) > span:first-child, .barang-gym > .kolom-stok > span:first-child {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .barang-gym > .kolom:nth-child(n+2) > span:first-child, .paket-gym .kolom > span:first-child { font-size: 13px; }
+  .barang-gym .kolom-stok .stok { flex-wrap: nowrap; }
+  .barang-gym .stok-galon { font-size: 14.5px; }
+  .paket-gym > .kolom:first-child { flex: 1 1 100%; min-width: 0; }
+  .paket-gym > .kolom-lama { flex: none; width: 168px; }
+  .paket-gym .lama { grid-template-columns: 58px minmax(0, 1fr); }
+  .paket-gym > .kolom:nth-child(n+3) input { padding-left: 8px; padding-right: 8px; font-size: 15px; }
+  .barang-gym .stok-jadi { font-size: 13px; }
+}

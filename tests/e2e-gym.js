@@ -158,7 +158,18 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(await pc.locator('.riwayat-hero').innerText(), /Rp1\.070\.000/); // paket 500+200+200, tamu 15+15+50+40, minuman 50
   await pc.click('li.klik'); await pc.locator('dialog h3').first().waitFor(); await foto(pc, 'g11-detail-hari'); await pc.click('dialog .dialog-kepala button');
   await nav(pc, 'Kasir Minuman'); await foto(pc, 'g12-minuman-pc');
+  { const st = ok(api('gymAtur', {}, adm)).barang.find((x) => x.id === 'whey12').stok; ok(api('gymOpname', { hitung: [{ id: 'whey12', sistem: st, fisik: 0 }], catatan: 'diganti kemasan box di Whey sachet' }, adm)); }
   await nav(pc, 'Pengaturan Gym'); await bukaTab(pc, 'Minuman');
+  { // Cari dan saring barang; barang stok 0 bisa dihapus dari daftar (baru tersimpan setelah Simpan barang)
+    const n0 = await pc.locator('.barang-gym:not([hidden])').count();
+    await pc.getByLabel('Cari barang').fill('coca'); assert.strictEqual(await pc.locator('.barang-gym:not([hidden])').count(), 2);
+    await pc.getByLabel('Cari barang').fill(''); await pc.click('.saring-barang button:has-text("Belum ada modal")');
+    const nModal = await pc.locator('.barang-gym:not([hidden])').count(); assert.ok(nModal > 0 && nModal <= n0, 'saring modal ' + nModal);
+    assert.strictEqual(await pc.locator('.barang-gym:not([hidden]) input.kosong').count(), nModal);
+    await pc.click('.saring-barang button:has-text("Semua")'); assert.strictEqual(await pc.locator('.barang-gym:not([hidden])').count(), n0);
+    await pc.click('button[aria-label="Hapus Whey sachet isi 12"]'); await pc.locator('dialog button:text-is("Hapus")').click();
+    await pc.waitForFunction((n) => document.querySelectorAll('.barang-gym').length === n, n0 - 1);
+  }
   const modalPocari = pc.getByLabel('Modal Pocari Sweat');
   await modalPocari.fill('7000'); await modalPocari.scrollIntoViewIfNeeded(); await foto(pc, 'g13-pengaturan');
   // Kemasan: Whey sachet juga dijual per box isi 12; barang datang 2 box
@@ -167,6 +178,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await bWhey.getByLabel('Harga kemasan Whey sachet').fill('250000'); await bWhey.getByLabel('Tambah stok per kemasan Whey sachet').fill('2');
   assert.match(await bWhey.locator('summary').innerText(), /Kemasan: box isi 12 · Rp250\.000/); await bWhey.scrollIntoViewIfNeeded(); await foto(pc, 'g13b-kemasan');
   await pc.click('button:text-is("Simpan barang")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
+  assert.ok(!ok(api('gymAtur', {}, adm)).barang.some((x) => x.id === 'whey12'), 'Whey sachet isi 12 terhapus');
   await nav(pc, 'Kasir Minuman');
   const tileBox = pc.locator('.tombol-barang button.kemasan:has-text("Whey sachet")'); assert.match(await tileBox.innerText(), /box isi 12[\s\S]*Rp250\.000[\s\S]*stok 3 box/); // 12 + 24 = 36 sachet
   const tileSachet = pc.locator('.tombol-barang button:not(.kemasan)').filter({ has: pc.locator('b', { hasText: /^Whey sachet$/ }) });
