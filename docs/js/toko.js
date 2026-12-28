@@ -566,41 +566,94 @@
   } };
 
   // ---------- Pengaturan toko (admin) ----------
+  /** Daftar pilihan (bank, penjualan TF) yang diubah satu per satu: hapus dengan tombol, tambah lewat kotak isian. */
+  function editorDaftar(awal, label, contoh) {
+    var isi = awal.slice(), daftar = h('ul.daftar-pilih'), salah = h('p.galat', { hidden: true });
+    var masuk = h('input', { maxlength: 40, placeholder: contoh, 'aria-label': 'Tambah ' + label, enterkeyhint: 'done' });
+    var gambar = function () {
+      daftar.replaceChildren.apply(daftar, isi.map(function (x, i) {
+        return h('li', h('span', x), h('button.hapus-pilih', { type: 'button', 'aria-label': 'Hapus ' + x, title: 'Hapus', disabled: isi.length === 1, onclick: function () { isi.splice(i, 1); gambar(); } }, '×'));
+      }));
+    };
+    var tambah = function () {
+      var v = masuk.value.trim(); salah.hidden = true;
+      if (!v) return;
+      if (isi.some(function (x) { return x.toLowerCase() === v.toLowerCase(); })) { salah.textContent = v + ' sudah ada.'; salah.hidden = false; return; }
+      if (isi.length >= 30) { salah.textContent = 'Paling banyak 30 pilihan.'; salah.hidden = false; return; }
+      // Pilihan "Lainnya" tetap paling bawah
+      var j = isi.map(function (x) { return x.toLowerCase(); }).indexOf('lainnya');
+      if (j === -1) isi.push(v); else isi.splice(j, 0, v);
+      masuk.value = ''; gambar(); masuk.focus();
+    };
+    masuk.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tambah(); } });
+    gambar();
+    return { el: h('div.editor-daftar', daftar, h('div.tambah-pilih', masuk, h('button', { type: 'button', onclick: tambah }, 'Tambah')), salah),
+      nilai: function () { if (masuk.value.trim()) tambah(); return isi.slice(); } };
+  }
+
   P.tokoAtur = { nama: 'Pengaturan Toko', label: 'Toko', grup: 'Pengaturan', urut: 60, role: ADMIN, isi: function () {
     return A.api('tokoAtur').then(function (d) {
-      var baris = d.galon.map(function (g) {
-        return { id: g.id, nama: h('input', { value: g.nama, maxlength: 40, required: true, 'aria-label': 'Nama' }), harga: A.uang({ required: true, 'aria-label': 'Harga ' + g.nama }, g.harga),
-          stok: g.stok, tambah: h('input', { type: 'number', min: 0, max: 9999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Tambah stok ' + g.nama }),
-          koreksi: h('input', { type: 'number', min: 0, max: 99999, inputmode: 'numeric', placeholder: String(g.stok), 'aria-label': 'Koreksi stok ' + g.nama }) };
-      });
-      var tbody = h('div.galon-atur');
-      var gambar = function () {
-        tbody.replaceChildren.apply(tbody, baris.map(function (b) {
-          return h('div.galon-baris', A.kolom('Nama', b.nama), A.kolom('Harga galon / tabung', b.harga),
-            h('div.kolom', h('span', 'Stok sekarang'), h('b.stok', b.id ? String(b.stok) : 'baru')), A.kolom('Tambah stok (barang datang)', b.tambah));
-        }));
-      };
-      gambar();
-      var teksDaftar = function (a) { return h('textarea', { rows: Math.min(10, a.length + 1), required: true }, a.join('\n')); };
-      var bank = teksDaftar(d.bank), nontunai = teksDaftar(d.nontunai), awal = A.uang({});
       var simpan = function (data) { return A.api('tokoSimpanAtur', data).then(function () { A.pesan('Pengaturan disimpan.'); segarkan(); }); };
-      var pecah = function (t) { return t.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
-      return h('div.unit',
-        h('section.kartu', h('h2', 'Galon dan gas'), h('p.redup', 'Harga di sini dipakai otomatis saat staff mencatat. Stok berkurang sendiri setiap penjualan. Kalau hitungan stok beda, pakai menu Stok Galon, bagian Opname.'),
-          A.form([tbody, h('button', { type: 'button', onclick: function () {
-            baris.push({ id: '', nama: h('input', { maxlength: 40, required: true }), harga: A.uang({ required: true }), stok: 0, tambah: h('input', { type: 'number', min: 0, inputmode: 'numeric' }) });
-            gambar();
-          } }, 'Tambah jenis')], 'Simpan galon dan gas', function () {
-            return simpan({ galon: baris.map(function (b) { return { id: b.id, nama: b.nama.value, harga: b.harga.nilai(), tambah: Number(b.tambah.value) || 0}; }) });
-          })),
-        h('section.kartu', h('h2', 'WhatsApp bos'), (function () {
-          var wa = h('input', { type: 'tel', maxlength: 20, value: d.waBos || '', placeholder: '08xx atau +62xx' });
-          return A.form([A.kolom('Nomor WhatsApp yang dikabari setelah tutup kasir', wa, 'Staff menekan tombol setelah tutup kasir; WhatsApp terbuka dengan ringkasannya.')], 'Simpan nomor', function () { return simpan({ waBos: wa.value }); });
-        })()),
-        h('section.kartu', h('h2', 'Daftar bank'), A.form([A.kolom('Satu bank per baris', bank)], 'Simpan daftar bank', function () { return simpan({ bank: pecah(bank) }); })),
-        h('section.kartu', h('h2', 'Penjualan TF / QRIS'), A.form([A.kolom('Satu nama per baris', nontunai, 'Contoh: Komputer, Rokok Dane.')], 'Simpan daftar', function () { return simpan({ nontunai: pecah(nontunai) }); })),
-        !d.terakhir.id && h('section.kartu', h('h2', 'Uang kasir awal'), A.form([h('p', 'Uang di kasir sebelum aplikasi dipakai. Hanya bisa diisi sebelum tutup kasir pertama. Sekarang: ' + A.rp(d.terakhir.sisa) + '.'),
-          A.kolom('Uang kemarin awal', awal)], 'Simpan', function () { return simpan({ uangAwal: awal.nilai() }); })));
+
+      // Galon dan gas: nama, harga, stok sekarang, barang datang (stok akhir langsung terlihat)
+      var wadah = h('div.galon-atur');
+      var barisGalon = function (g) {
+        var o = { id: g ? g.id : '', stok: g ? Number(g.stok) || 0 : 0 };
+        o.nama = h('input', { value: g ? g.nama : '', maxlength: 40, required: true, 'aria-label': 'Nama', placeholder: 'Galon …' });
+        o.harga = A.uang({ required: true, 'aria-label': 'Harga ' + (g ? g.nama : 'jenis baru') }, g ? g.harga : '');
+        o.tambah = h('input', { type: 'number', min: 0, max: 9999, inputmode: 'numeric', placeholder: '0', 'aria-label': 'Barang datang ' + (g ? g.nama : 'jenis baru') });
+        var nilaiStok = h('b.stok-galon' + (o.id && !o.stok ? '.habis' : ''), h('span.hp-saja', o.id ? 'stok ' : ''), o.id ? String(o.stok) : 'baru');
+        var jadi = h('span.stok-jadi');
+        o.tambah.addEventListener('input', function () { var t = Number(o.tambah.value) || 0; jadi.textContent = t > 0 ? '→ ' + (o.stok + t) : ''; });
+        o.el = h('div.galon-baris.galon-toko', A.kolom('Nama', o.nama), A.kolom('Harga jual', o.harga),
+          h('div.kolom.kolom-stok', h('span', 'Stok sekarang'), h('div.stok', nilaiStok, jadi,
+            !o.id && h('button.hapus-baris', { type: 'button', 'aria-label': 'Batalkan jenis baru', title: 'Batalkan', onclick: function () { baris.splice(baris.indexOf(o), 1); o.el.remove(); } }, '×'))),
+          A.kolom('Barang datang', o.tambah));
+        return o;
+      };
+      var baris = d.galon.map(barisGalon); wadah.append.apply(wadah, baris.map(function (o) { return o.el; }));
+      var habis = d.galon.filter(function (g) { return !Number(g.stok); }).length;
+
+      // Pilihan di catatan
+      var bank = editorDaftar(d.bank, 'bank', 'Nama bank, misalnya Jago');
+      var nontunai = editorDaftar(d.nontunai, 'penjualan TF / QRIS', 'Misalnya Pulsa');
+
+      // Kasir dan WhatsApp
+      var wa = h('input', { type: 'tel', maxlength: 20, value: d.waBos || '', placeholder: '08xx atau +62xx', inputmode: 'tel', autocomplete: 'tel' });
+      var awal = A.uang({ 'aria-label': 'Uang kasir awal' });
+      var t = d.terakhir || {};
+
+      return h('div.unit.atur-toko',
+        h('section.kartu',
+          h('h2', 'Galon dan gas'),
+          h('p.redup', 'Harga dipakai otomatis saat staff mencatat, dan stok berkurang sendiri setiap penjualan. Isi Barang datang saat ada kiriman. Kalau hitungan stok beda, pakai Stok Galon, bagian Opname.'),
+          habis ? h('p.peringatan-stok', habis + ' jenis stoknya 0. Isi Barang datang kalau sudah ada kiriman.') : null,
+          A.form([wadah, h('button.tambah-jenis', { type: 'button', onclick: function () { var o = barisGalon(); baris.push(o); wadah.append(o.el); o.nama.focus(); } }, '+ Tambah jenis galon / gas')],
+            'Simpan galon dan gas', function () {
+              return simpan({ galon: baris.map(function (o) { return { id: o.id, nama: o.nama.value, harga: o.harga.nilai(), tambah: Number(o.tambah.value) || 0 }; }) });
+            })),
+        h('section.kartu',
+          h('h2', 'Pilihan di catatan'),
+          h('p.redup', 'Muncul sebagai pilihan saat staff mencatat. Pilihan yang dihapus tidak mengubah catatan lama.'),
+          h('div.sub-atur', h('h3', 'Bank untuk transfer dan tarik tunai'),
+            A.form([bank.el], 'Simpan daftar bank', function () { return simpan({ bank: bank.nilai() }); })),
+          h('div.sub-atur', h('h3', 'Penjualan TF / QRIS'), h('p.redup', 'Penjualan iPos yang uangnya masuk rekening, misalnya Komputer atau Rokok Dane.'),
+            A.form([nontunai.el], 'Simpan daftar penjualan', function () { return simpan({ nontunai: nontunai.nilai() }); }))),
+        h('section.kartu',
+          h('h2', 'Kasir dan WhatsApp'),
+          h('div.sub-atur', h('h3', 'WhatsApp bos'),
+            A.form([A.kolom('Nomor yang dikabari setelah tutup kasir', wa, 'Setelah tutup kasir, admin menekan tombol Kabari bos; WhatsApp terbuka dengan ringkasannya.'),
+              h('button.wa.coba-wa', { type: 'button', onclick: function () {
+                if (!/^[0-9+ ()-]{8,20}$/.test(wa.value.trim())) { A.pesan('Isi nomor WhatsApp dulu.', true); return; }
+                A.bukaWa(wa.value.trim(), 'Tes dari aplikasi Tri Putri: nomor ini akan menerima ringkasan tutup kasir toko dan gym.');
+              } }, 'Coba kirim pesan tes')], 'Simpan nomor', function () { return simpan({ waBos: wa.value }); })),
+          h('div.sub-atur', h('h3', 'Uang kasir awal'),
+            t.id ? h('div.info-awal',
+              h('p', 'Sudah tidak bisa diubah karena tutup kasir pertama sudah dilakukan.'),
+              h('div.baris-ringkas', h('span', 'Tutup kasir terakhir'), h('b', t.tanggal ? A.tglPanjang(t.tanggal) : '-')),
+              h('div.baris-ringkas', h('span', 'Sisa uang kasir untuk besok'), h('b', A.rp(t.sisa))))
+              : A.form([h('p.redup', 'Uang di laci kasir sebelum aplikasi dipakai. Hanya bisa diisi sebelum tutup kasir pertama. Sekarang: ' + A.rp(t.sisa) + '.'),
+                A.kolom('Uang di laci saat mulai memakai aplikasi', awal)], 'Simpan uang kasir awal', function () { return simpan({ uangAwal: awal.nilai() }); }))));
     });
   } };
 })();

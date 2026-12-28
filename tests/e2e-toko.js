@@ -209,6 +209,24 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.locator('dialog').last().getByLabel('Alasan (tercatat di log)').fill('Harga telur naik'); await pc.locator('dialog').last().locator('button:text-is("Lanjutkan")').click();
   await pc.waitForSelector('text=Tersimpan.'); assert.ok(m.ctx.bacaTabel_('Log').some((l) => /alasan: Harga telur naik/.test(l.rincian)));
   await nav(pc, 'Pengaturan Toko'); await siap(pc); await foto(pc, 't14-pengaturan');
+  { // Pengaturan toko: daftar bank berupa chip, barang datang menampilkan stok akhir, baris baru bisa dibatalkan
+    await bukaTab(pc, 'Pilihan di catatan'); const tb = pc.getByLabel('Tambah bank');
+    await tb.fill('bri'); await tb.press('Enter'); await pc.waitForSelector('.editor-daftar .galat:text("sudah ada")');
+    await tb.fill('Jago'); await tb.press('Enter'); await pc.click('button[aria-label="Hapus DANA"]');
+    const chip = await pc.locator('.editor-daftar').first().locator('li span').allInnerTexts();
+    assert.ok(chip.indexOf('Jago') === chip.length - 2 && chip[chip.length - 1] === 'Lainnya' && chip.indexOf('DANA') === -1, chip.join(','));
+    await pc.click('button:text-is("Simpan daftar bank")'); await pc.waitForSelector('text=Pengaturan disimpan.'); await siap(pc);
+    const bk = ok(api('tokoAtur', {}, adm)).bank; assert.ok(bk.includes('Jago') && !bk.includes('DANA') && bk[bk.length - 1] === 'Lainnya', bk.join(','));
+    await bukaTab(pc, 'Galon dan gas'); const s0 = ok(api('tokoAtur', {}, adm)).galon.find((g) => g.id === 'cleo').stok;
+    await pc.getByLabel('Barang datang Galon Cleo').fill('3');
+    assert.strictEqual((await pc.locator('.galon-toko').filter({ has: pc.getByLabel('Barang datang Galon Cleo') }).locator('.stok-jadi').innerText()).trim(), '→ ' + (s0 + 3));
+    const nBaris = await pc.locator('.galon-toko').count(); await pc.click('text=+ Tambah jenis galon / gas');
+    assert.strictEqual(await pc.locator('.galon-toko').count(), nBaris + 1); await pc.click('button[aria-label="Batalkan jenis baru"]');
+    assert.strictEqual(await pc.locator('.galon-toko').count(), nBaris); await foto(pc, 't14c-pengaturan-galon');
+    await pc.click('button:text-is("Simpan galon dan gas")'); await pc.waitForSelector('text=Pengaturan disimpan.');
+    assert.strictEqual(ok(api('tokoAtur', {}, adm)).galon.find((g) => g.id === 'cleo').stok, s0 + 3);
+    await siap(pc); await bukaTab(pc, 'Kasir & WhatsApp'); await pc.locator('button:text-is("Coba kirim pesan tes")').waitFor(); await foto(pc, 't14d-pengaturan-kasir');
+  }
   { // Pengaturan bertab di HP admin
     const hpA = await buat({ viewport: { width: 390, height: 844 } }); await masuk(hpA, 'budi.admin', 'Pohon9Kelapa'); await hpA.waitForSelector('text=Halo, Budi');
     await nav(hpA, 'Pengaturan Toko'); await siap(hpA); await hpA.locator('.tab-bar').waitFor();
