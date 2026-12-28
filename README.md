@@ -224,6 +224,7 @@ node tests/skenario-tampilan.js     # skenario tampilan (V-) di browser; hasil d
 node tests/e2e-scan.js              # scan kartu member dengan kamera palsu (QR) dan pesan kartu dua bahasa
 node tests/admin-unit.test.js       # admin per usaha: 7 kombinasi x semua aksi, laporan, biaya, kas, lonceng, foto
 node tests/e2e-admin-unit.js        # admin per usaha di browser: menu, beranda, laporan, biaya, Kelola Akun
+node tests/e2e-foto-geser.js        # foto kamar: satu foto besar, geser kiri/kanan, tombol dan panah keyboard
 node tests/server.js         # coba di http://localhost:8080
 ```
 

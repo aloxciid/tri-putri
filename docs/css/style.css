@@ -1428,3 +1428,23 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 @keyframes muat-buka-tampil { to { opacity: .75; } }
 @keyframes muat-buka-geser { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { .muat-buka span { width: 100%; animation: muat-buka-tampil .15s .12s forwards; } }
+
+/* Penampil foto geser (A.galeriFoto): satu foto besar, geser kiri/kanan */
+dialog.dialog-galeri { width: min(920px, calc(100vw - 24px)); }
+.geser { position: relative; }
+.geser-jalur { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none; border-radius: 10px; background: #15130f; outline-offset: 3px; }
+.geser-jalur::-webkit-scrollbar { display: none; }
+.geser-slide { flex: 0 0 100%; display: grid; place-items: center; height: min(68vh, 600px); scroll-snap-align: center; scroll-snap-stop: always; }
+.geser-slide img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.geser-slide .galat { color: #f3d9d2; padding: 16px; text-align: center; }
+.dialog-galeri .geser-tombol { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; min-height: 0;
+  padding: 0 0 3px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .45); color: #fff; font-size: 30px; line-height: 1; cursor: pointer; }
+.dialog-galeri .geser-tombol:hover { background: rgba(0, 0, 0, .65); }
+.dialog-galeri .geser-tombol.kiri { left: 10px; } .dialog-galeri .geser-tombol.kanan { right: 10px; }
+.dialog-galeri .geser-tombol:disabled { opacity: 0; pointer-events: none; }
+.geser-hitung { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px;
+  background: rgba(0, 0, 0, .55); color: #fff; font-size: 13px; font-weight: 700; pointer-events: none; }
+@media (max-width: 600px) { .geser-slide { height: min(62vh, 520px); } .dialog-galeri .geser-tombol { width: 38px; height: 38px; font-size: 26px; } }
+/* Layar sentuh: geser jari di mana saja pada foto; tombol panah tidak menutupi tepi foto (tempat jempol mulai menggeser) */
+@media (hover: none) and (pointer: coarse) { .dialog-galeri .geser-tombol { display: none; } }

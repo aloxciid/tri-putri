@@ -34,16 +34,15 @@
   }
 
   // ---------- Foto kamar ----------
-  function galeri(foto) {
+  /** Gambar kecil foto kamar. Diketuk: penampil geser mulai dari foto itu. satu = hanya gambar kecil nomor itu (pengaturan). */
+  function galeri(foto, judul, satu) {
     var w = h('div.galeri');
-    foto.forEach(function (id) {
-      var kotak = h('button.foto-kecil', { type: 'button', 'aria-label': 'Lihat foto kamar', onclick: function () { A.lihatFoto(id, 'Foto kamar'); } }, h('span.putar'));
+    foto.forEach(function (id, i) {
+      if (satu !== undefined && i !== satu) return;
+      var kotak = h('button.foto-kecil', { type: 'button', 'aria-label': 'Lihat foto kamar ' + (i + 1) + ' dari ' + foto.length,
+        onclick: function () { A.galeriFoto(foto, i, judul || 'Foto kamar'); } }, h('span.putar'));
       w.append(kotak);
-      A.api('lihatFoto', { id: id }).then(function (r) {
-        var b = atob(r.isi), a = new Uint8Array(b.length);
-        for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
-        A.ganti(kotak, h('img', { src: URL.createObjectURL(new Blob([a], { type: r.tipe })), alt: '' }));
-      }, function () { A.ganti(kotak, h('span.redup', '!')); });
+      A.urlFoto(id).then(function (url) { A.ganti(kotak, h('img', { src: url, alt: '' })); }, function () { A.ganti(kotak, h('span.redup', '!')); });
     });
     return w;
   }
@@ -499,7 +498,7 @@
   function bukaKamar(k, d) {
     var s = keadaan(k, d);
     var dlg = A.dialog('Kamar ' + k.nama, h('div',
-      k.foto.length ? galeri(k.foto) : h('p.redup', 'Belum ada foto kamar.'),
+      k.foto.length ? galeri(k.foto, 'Kamar ' + k.nama) : h('p.redup', 'Belum ada foto kamar.'),
       h('div.baris-hasil', h('span', k.tipe || 'Kamar'), h('b', A.rp(k.harga) + ' / malam')),
       s.r && h('div.kotak-hasil', h('b', s.r.tamu), h('span', tgl(s.r.checkin) + ' – ' + tgl(s.r.checkout) + ' · ' + s.r.statusNama), h('span.redup', s.ket),
         s.r.sisa > 0 && h('span.minus', 'Sisa tagihan ' + A.rp(s.r.sisa)),
@@ -797,8 +796,8 @@
     function gambar(foto) {
       var file = h('input.sembunyi', { type: 'file', accept: 'image/*', multiple: true, onchange: function () { if (file.files.length) unggah(file.files, 5 - foto.length); } });
       A.ganti(isi, h('p.redup', foto.length + ' dari 5 foto. Foto dikecilkan otomatis dan langsung tersimpan begitu dipilih.'),
-        h('div.galeri.atur', foto.map(function (id) {
-          return h('div.foto-atur', galeri([id]), h('button', { type: 'button', onclick: function () {
+        h('div.galeri.atur', foto.map(function (id, i) {
+          return h('div.foto-atur', galeri(foto, 'Kamar ' + k.nama, i), h('button', { type: 'button', onclick: function () {
             A.yakin('Hapus foto ini?', 'Foto akan dihapus dari kamar ' + k.nama + '.', 'Hapus', true).then(function (ya) {
               if (ya) A.api('hsFoto', { kamar: k.id, hapus: id }).then(function (r) { k.foto = r.foto; gambar(r.foto); }, function (e) { A.pesan(e.message, true); });
             });

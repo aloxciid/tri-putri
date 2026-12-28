@@ -513,6 +513,72 @@
     return w;
   };
 
+  /** Foto kamar: dimuat sekali per sesi, dipakai ulang oleh gambar kecil dan penampil geser. */
+  var urlFotoSimpan = {};
+  A.urlFoto = function (id) {
+    if (!urlFotoSimpan[id]) {
+      urlFotoSimpan[id] = A.api('lihatFoto', { id: id }).then(function (r) {
+        var b = atob(r.isi), a = new Uint8Array(b.length);
+        for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+        return URL.createObjectURL(new Blob([a], { type: r.tipe }));
+      }, function (e) { delete urlFotoSimpan[id]; throw e; });
+    }
+    return urlFotoSimpan[id];
+  };
+
+  /**
+   * Penampil beberapa foto: satu foto besar, geser kiri/kanan (jari, tombol ‹ ›, atau panah keyboard).
+   * Foto dimuat saat didekati (yang tampil dan kiri-kanannya).
+   */
+  A.galeriFoto = function (ids, mulai, judul) {
+    var n = ids.length, idx = Math.max(0, Math.min(n - 1, mulai || 0)), dimuat = {};
+    var slide = ids.map(function (id, i) { return h('div.geser-slide', { role: 'group', 'aria-label': 'Foto ' + (i + 1) + ' dari ' + n }, A.memuat(0)); });
+    var jalur = h('div.geser-jalur', { tabindex: 0, 'aria-label': (judul || 'Foto') + ', geser ke kiri atau kanan' }, slide);
+    var hitung = h('span.geser-hitung', { 'aria-live': 'polite' });
+    var kiri = h('button.geser-tombol.kiri', { type: 'button', 'aria-label': 'Foto sebelumnya', onclick: function () { ke(idx - 1); } }, '‹');
+    var kanan = h('button.geser-tombol.kanan', { type: 'button', 'aria-label': 'Foto berikutnya', onclick: function () { ke(idx + 1); } }, '›');
+    var d = A.dialog(judul || 'Foto', h('div.geser' + (n > 1 ? '' : '.satu'), jalur, n > 1 && kiri, n > 1 && kanan, n > 1 && hitung));
+    d.classList.add('lebar'); d.classList.add('dialog-galeri');
+    function muat(i) {
+      if (i < 0 || i >= n || dimuat[i]) return;
+      dimuat[i] = true;
+      A.urlFoto(ids[i]).then(function (url) { A.ganti(slide[i], h('img', { src: url, alt: (judul || 'Foto') + ' ' + (i + 1), draggable: 'false' })); },
+        function (e) { dimuat[i] = false; A.ganti(slide[i], h('p.galat', e.message)); });
+    }
+    function tampil(i) {
+      idx = i; hitung.textContent = (i + 1) + ' / ' + n;
+      var fokusHilang = (i === 0 && document.activeElement === kiri) || (i === n - 1 && document.activeElement === kanan);
+      kiri.disabled = i === 0; kanan.disabled = i === n - 1;
+      if (fokusHilang) jalur.focus({ preventScroll: true }); // tombol di ujung mati: fokus pindah ke foto
+      muat(i); muat(i + 1); muat(i - 1);
+    }
+    var halus = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    function ke(i) {
+      i = Math.max(0, Math.min(n - 1, i));
+      jalur.scrollTo({ left: i * jalur.clientWidth, behavior: halus ? 'smooth' : 'auto' });
+      tampil(i);
+    }
+    var tunda = 0;
+    jalur.addEventListener('scroll', function () {
+      clearTimeout(tunda);
+      tunda = setTimeout(function () { var i = Math.round(jalur.scrollLeft / Math.max(1, jalur.clientWidth)); if (i !== idx) tampil(i); }, 80);
+    });
+    // Panah keyboard selama penampil ini yang paling atas (juga setelah tombol di ujung mati dan fokusnya hilang)
+    var panah = function (e) {
+      var atas = document.querySelectorAll('dialog[open]');
+      if (atas[atas.length - 1] !== d || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); ke(idx - 1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); ke(idx + 1); }
+    };
+    document.addEventListener('keydown', panah);
+    d.addEventListener('close', function () { document.removeEventListener('keydown', panah); });
+    // Ukuran baru (HP diputar): tetap di foto yang sama
+    window.addEventListener('resize', function ulang() { if (!d.isConnected) { window.removeEventListener('resize', ulang); return; } jalur.scrollLeft = idx * jalur.clientWidth; });
+    tampil(idx);
+    requestAnimationFrame(function () { jalur.scrollLeft = idx * jalur.clientWidth; jalur.focus({ preventScroll: true }); });
+    return d;
+  };
+
   A.lihatFoto = function (id, judul) {
     var isi = h('div.foto-besar', A.memuat(0));
     var d = A.dialog(judul || 'Foto', isi), url = '';
