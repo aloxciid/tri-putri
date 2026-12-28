@@ -44,6 +44,9 @@ const cek = async (kode, fn) => {
     const masalah = [];
     for (const n of nama) {
       try { await bukaHalaman(p, n); await siap(p); await p.waitForTimeout(150); const l = await luber(p); if (l > 0) masalah.push(n + ' melebar ' + l + 'px');
+        // Tulisan tombol yang terpotong atau keluar dari tombolnya (layar HP sempit)
+        const potong = await p.evaluate(() => [...document.querySelectorAll('main button, .tab-bar button')].filter((b) => !b.classList.contains('kolom-batang') && b.offsetParent && b.clientWidth > 0 && b.scrollWidth - b.clientWidth > 1 && getComputedStyle(b).textOverflow !== 'ellipsis').map((b) => b.innerText.trim().slice(0, 30)));
+        if (potong.length) masalah.push(n + ': tombol terpotong ' + potong.join(', '));
         if (await p.locator('#pesan .roti.salah').count()) masalah.push(n + ': ' + (await p.locator('#pesan .roti.salah').innerText()));
       } catch (e) { masalah.push(n + ': ' + e.message.split('\n')[0]); }
     }
@@ -143,6 +146,18 @@ const cek = async (kode, fn) => {
     assert.ok(jelas, 'pesan gagal tidak jelas: ' + teks.join(' / ').slice(0, 150)); assert.strictEqual(bon.length, 1);
     const n = ok(api('tokoHariIni', {}, adm)).transaksi.filter((t) => t.nama === 'Pak Offline').length; assert.strictEqual(n, 1, 'tersimpan ' + n + ' kali');
     return 'Pesan gagal muncul saat internet mati; setelah internet kembali tersimpan satu kali.';
+  });
+  await cek('V-11', async () => {
+    const ad = ok(api('masuk', { username: 'uji.admin', kunci: kunci(SANDI('uji.admin'), 'uji.admin') })).token;
+    const k = ok(api('hsPapan', {}, ad)).kamar.find((x) => x.nama === '101').id, hari = ok(api('tokoHariIni', {}, ad)).hariIni;
+    ok(api('hsSimpan', { kamar: k, tamu: 'Tamu Sempit', checkin: hari, checkout: new Date(Date.parse(hari) + 864e5).toISOString().slice(0, 10), langsungMasuk: true, bayar: { jumlah: 300000, metode: 'tunai' } }, ad));
+    const grup = m.ctx.bacaTabel_('Hs_Reservasi').find((r) => r.tamu === 'Tamu Sempit').grup;
+    const { p, c } = await buka({ viewport: { width: 360, height: 780 }, isMobile: true }); await masuk(p, 'uji.admin', SANDI('uji.admin'));
+    await bukaHalaman(p, 'Papan Kamar'); await siap(p); await p.evaluate((g) => A.detailTamu(g), grup); await p.waitForSelector('dialog .aksi-res');
+    const potong = await p.evaluate(() => [...document.querySelectorAll('dialog[open] button')].filter((b) => b.offsetParent && b.scrollWidth - b.clientWidth > 1).map((b) => b.innerText.trim()));
+    const lebar = await p.evaluate(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth - d.clientWidth; }); await c.close();
+    assert.strictEqual(potong.length + (lebar > 0 ? 1 : 0), 0, 'terpotong: ' + potong.join(', ') + ' melebar ' + lebar);
+    return 'Detail tamu di layar 360 px: tombol Check-out, Extend, Pindah kamar, Ubah, Batal tidak terpotong.';
   });
   HASIL['V-09'] = { hasil: 'Manual', catatan: 'Butuh menunggu 8 jam. Di server tiruan, sesi superadmin yang diam ditolak dan diminta masuk lagi (tes server).' };
   // V-10: tidak ada peringatan beda versi

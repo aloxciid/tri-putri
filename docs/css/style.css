@@ -1367,3 +1367,17 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .daftar.daftar-notif li.tamu-baris { align-items: flex-start; }
 .daftar-notif .avatar { margin-top: 2px; }
 @media (max-width: 520px) { .daftar-biaya .nominal { font-size: 15px; } .daftar-biaya .avatar { width: 36px; height: 36px; font-size: 14px; } }
+
+/* Detail tamu di HP: tombol aksi kamar selebar baris; tombol utama (check-in/check-out) penuh, sisanya dua kolom */
+@media (max-width: 700px) {
+  .catatan-daftar li.catatan > .aksi-res { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0 2px; }
+  .catatan-daftar li.catatan > .aksi-res button { min-width: 0; width: 100%; padding-left: 8px; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .catatan-daftar li.catatan > .aksi-res .utama { grid-column: 1 / -1; }
+}
+
+/* Grafik batang sempit (HP, atau tiga grafik berdampingan): label bulan berselang supaya tidak menempel; bulan terpilih tetap tampil */
+.grafik { container-type: inline-size; }
+@container (max-width: 400px) {
+  .kolom-batang:nth-child(even):not(.aktif) .bln { visibility: hidden; }
+  .kolom-batang:nth-child(odd):has(+ .kolom-batang.aktif) .bln { visibility: hidden; }
+}
