@@ -1347,3 +1347,23 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
   .tab-panel .galon-baris.layanan-baris > .hapus-baris { flex: none; align-self: center; }
   .tab-panel .kamar-baris > .kamar-tombol { align-self: center; }
 }
+
+/* Biaya operasional dan pemberitahuan */
+.dua-kolom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+@media (max-width: 520px) { .dua-kolom { grid-template-columns: 1fr; } }
+.avatar.um { background: #eeebe3; color: #6f6656; }
+.avatar .ikon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.isian-batang.u-toko { background: var(--toko); } .isian-batang.u-gym { background: var(--gym); }
+.isian-batang.u-homestay { background: var(--homestay); } .isian-batang.u-umum { background: #8a8170; }
+.riwayat-biaya .alat-tombol button.utama { min-width: 160px; }
+.atur-kategori { margin-top: 18px; padding: 2px 14px 6px; border: 1px solid var(--garis); border-radius: 12px; background: var(--kertas); }
+.atur-kategori > summary { min-height: 46px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.daftar-notif .tamu-info > span:not(.redup) { font-size: 14.5px; line-height: 1.45; }
+.daftar-notif li.notif-baru { background: #fff8e1; }
+.panah-buka { flex: none; align-self: center; color: var(--redup); font-size: 24px; line-height: 1; padding-left: 4px; }
+.daftar.daftar-biaya li.tamu-baris, .daftar.daftar-notif li.tamu-baris { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.daftar.daftar-biaya .tamu-baris .kanan { flex: none; width: auto; }
+.daftar-biaya .nominal { white-space: nowrap; }
+.daftar.daftar-notif li.tamu-baris { align-items: flex-start; }
+.daftar-notif .avatar { margin-top: 2px; }
+@media (max-width: 520px) { .daftar-biaya .nominal { font-size: 15px; } .daftar-biaya .avatar { width: 36px; height: 36px; font-size: 14px; } }

@@ -73,6 +73,14 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await bd.locator('.segmen label:has-text("Toko Tri Putri")').click(); await bd.locator('label.kolom:has(> span:text-is("Kategori")) select').selectOption('Gaji');
   await bd.getByLabel('Keterangan').fill('Gaji April 3 staff'); await bd.getByLabel('Jumlah').fill('4500000'); await bd.locator('button:text-is("Simpan")').click();
   await pc.waitForSelector('text=Biaya disimpan.'); await siap(pc); await foto(pc, 'l7-biaya');
+  { // Biaya: kartu per unit/kategori, saring unit, ketuk baris membuka detail; kategori berupa chip
+    assert.match(await pc.locator('.riwayat-grid').innerText(), /Per unit[\s\S]*Toko Tri Putri\s*Rp4\.500\.000[\s\S]*Per kategori[\s\S]*Gaji/);
+    await pc.locator('.daftar-biaya li.klik', { hasText: 'Gaji April 3 staff' }).click(); const dd = pc.locator('dialog').last();
+    assert.match(await dd.innerText(), /Rp4\.500\.000[\s\S]*Toko Tri Putri[\s\S]*Gaji April 3 staff/); assert.ok(await dd.locator('button:text-is("Ubah")').isVisible());
+    await dd.locator('.dialog-kepala button').click();
+    await pc.locator('details.atur-kategori summary').click(); const tk = pc.getByLabel('Tambah kategori biaya'); await tk.fill('Asuransi'); await tk.press('Enter');
+    await pc.click('button:text-is("Simpan kategori")'); await pc.waitForSelector('text=Kategori disimpan.'); await siap(pc); await foto(pc, 'l7b-biaya-detail');
+  }
   await bukaMenu(pc, 'Laporan Gabungan'); await siap(pc); await pc.waitForSelector('.pahlawan');
   assert.match(await pc.locator('.pahlawan').innerText(), /biaya operasional Rp4\.500\.000/);
   assert.match(await pc.locator('.hari-ini .kartu.gym').innerText(), /Rp15\.000/);

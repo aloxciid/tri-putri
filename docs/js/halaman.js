@@ -114,12 +114,31 @@
         var p = k && A.halaman[k];
         return p && (!p.role || A.punya(p.role)) ? k : '';
       };
-      return h('div.sempit', h('p.redup', 'Pemberitahuan 14 hari terakhir: tamu homestay, stok habis, dan member hampir habis.'),
-        A.daftarCari({ data: daftar, per: 15, kosong: 'Belum ada pemberitahuan.', cari: function (x) { return x.judul + ' ' + x.isi; }, placeholder: 'Cari nama tamu, kamar, barang, atau member', baris: function (x) {
-          var ke = tujuan(x), buka = x.grup && A.detailTamu ? function () { A.detailTamu(x.grup); } : ke ? function () { A.buka(ke); } : null;
-          return h('li' + (buka ? '.klik' : '') + (x.waktu > dilihat ? '.notif-baru' : ''), buka ? { tabindex: 0, role: 'button', onclick: buka, onkeydown: function (e) { if (e.key === 'Enter') buka(); } } : {},
-            h('div', h('b', x.judul), h('span', x.isi), h('span.redup', A.waktu(x.waktu) + ' · dari ' + x.olehNama)));
-        } }));
+      // Jenis pemberitahuan: ikon, warna, dan saringan
+      var jenis = function (x) {
+        if (/^Member hampir habis/.test(x.judul)) return 'member';
+        if (/^Stok habis/.test(x.judul)) return 'stok';
+        if (/^Kasir|tutup kasir/i.test(x.judul)) return 'kasir';
+        return 'tamu';
+      };
+      var JENIS = { tamu: ['Tamu', 'kasur', 'hs'], stok: ['Stok', 'kotak', 'tk'], member: ['Member', 'orang', 'gy'], kasir: ['Kasir', 'kasir', 'um'] };
+      var ada = Object.keys(JENIS).filter(function (j) { return daftar.some(function (x) { return jenis(x) === j; }); });
+      var baruN = daftar.filter(function (x) { return x.waktu > dilihat; }).length;
+      var tab = A.pilihTombol('notif-jenis', [['', 'Semua (' + daftar.length + ')']].concat(ada.map(function (j) { return [j, JENIS[j][0] + ' (' + daftar.filter(function (x) { return jenis(x) === j; }).length + ')']; })), '', function () { w.segarkan(); });
+      tab.classList.add('pil');
+      var w = A.daftarCari({ data: daftar, per: 15, kelas: 'ul.daftar.daftar-notif', kosong: 'Belum ada pemberitahuan.', alat: ada.length > 1 && tab, cariMin: 1,
+        cari: function (x) { return x.judul + ' ' + x.isi; }, saring: function (x) { return !tab.nilai() || jenis(x) === tab.nilai(); },
+        placeholder: 'Cari nama tamu, kamar, barang, atau member', baris: function (x) {
+          var ke = tujuan(x), buka = x.grup && A.detailTamu ? function () { A.detailTamu(x.grup); } : ke ? function () { A.buka(ke); } : null, j = JENIS[jenis(x)];
+          if (jenis(x) === 'stok') j = ['Stok', 'kotak', x.lokasi === 'unit:gym' ? 'gy' : 'tk'];
+          return h('li.tamu-baris' + (buka ? '.klik' : '') + (x.waktu > dilihat ? '.notif-baru' : ''), buka ? { tabindex: 0, role: 'button', onclick: buka, onkeydown: function (e) { if (e.key === 'Enter') buka(); } } : {},
+            h('span.avatar.' + j[2], { 'aria-hidden': 'true' }, A.ikon(j[1])),
+            h('div.tamu-info', h('b', x.judul), h('span', x.isi), h('span.redup', A.waktu(x.waktu) + ' · dari ' + x.olehNama)),
+            buka && h('span.panah-buka', { 'aria-hidden': 'true' }, '›'));
+        } });
+      return h('div.sempit.halaman-notif',
+        h('p.redup', (baruN ? baruN + ' pemberitahuan baru. ' : '') + 'Pemberitahuan 14 hari terakhir: tamu homestay, stok habis, member hampir habis, dan tutup kasir.'),
+        w);
     });
   } };
 
