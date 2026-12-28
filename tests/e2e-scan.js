@@ -16,18 +16,19 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const anne = ok(api('gymSimpan', { nama: 'Anne Marie', kategori: 'foreigner', paket: '1m', mulai: hari, metode: 'tunai', hp: '+44 7700 900123' }, tg)).kartu;
   const budi = ok(api('gymSimpan', { nama: 'Budi', kategori: 'local', paket: '1m', mulai: hari, metode: 'tunai' }, tg)).kartu;
 
-  // 1) Gambar QR kartu Anne (isi sama seperti di kartu: alamat aplikasi + #member-0001) -> video Y4M untuk kamera palsu
+  // 1) Gambar QR -> video Y4M untuk kamera palsu. Kartu baru berisi "TCGYM:0001" (bukan alamat aplikasi).
   const br0 = await chromium.launch(), p0 = await br0.newPage(); await p0.goto(URL_);
-  const png = await p0.evaluate((isi) => {
-    const mat = QR.matriks(isi), n = mat.length, s = 10, tepi = 40, W = 640, H = 480, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d'); g.fillStyle = '#6b6b6b'; g.fillRect(0, 0, W, H); const ukuran = n * s + tepi * 2, x0 = (W - ukuran) / 2, y0 = (H - ukuran) / 2;
-    g.fillStyle = '#fff'; g.fillRect(x0, y0, ukuran, ukuran); g.fillStyle = '#000';
-    mat.forEach((row, y) => row.forEach((v, x) => { if (v) g.fillRect(x0 + tepi + x * s, y0 + tepi + y * s, s, s); }));
-    return c.toDataURL('image/png').split(',')[1];
-  }, URL_ + '#member-' + anne.nomor);
-  await br0.close();
-  const pngFile = path.join(OUT, 'qr-kamera.png'), y4m = path.join(OUT, 'qr-kamera.y4m'); fs.writeFileSync(pngFile, Buffer.from(png, 'base64'));
-  execFileSync('python3', ['-c', `
+  assert.strictEqual(await p0.evaluate((n) => A.isiQrKartu(n), anne.nomor), 'TCGYM:' + anne.nomor, 'isi QR kartu');
+  const video = async (isi, nama) => {
+    const png = await p0.evaluate((isi) => {
+      const mat = QR.matriks(isi), n = mat.length, s = 10, tepi = 40, W = 640, H = 480, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d'); g.fillStyle = '#6b6b6b'; g.fillRect(0, 0, W, H); const ukuran = n * s + tepi * 2, x0 = (W - ukuran) / 2, y0 = (H - ukuran) / 2;
+      g.fillStyle = '#fff'; g.fillRect(x0, y0, ukuran, ukuran); g.fillStyle = '#000';
+      mat.forEach((row, y) => row.forEach((v, x) => { if (v) g.fillRect(x0 + tepi + x * s, y0 + tepi + y * s, s, s); }));
+      return c.toDataURL('image/png').split(',')[1];
+    }, isi);
+    const pngFile = path.join(OUT, nama + '.png'), y4m = path.join(OUT, nama + '.y4m'); fs.writeFileSync(pngFile, Buffer.from(png, 'base64'));
+    execFileSync('python3', ['-c', `
 from PIL import Image
 im = Image.open(${JSON.stringify(pngFile)}).convert('YCbCr'); W, H = im.size
 y, cb, cr = im.split(); cb = cb.resize((W//2, H//2)); cr = cr.resize((W//2, H//2))
@@ -35,6 +36,10 @@ with open(${JSON.stringify(y4m)}, 'wb') as f:
     f.write(b'YUV4MPEG2 W%d H%d F10:1 Ip A1:1 C420jpeg\\n' % (W, H))
     for _ in range(20): f.write(b'FRAME\\n' + y.tobytes() + cb.tobytes() + cr.tobytes())
 `]);
+    return y4m;
+  };
+  const y4m = await video('TCGYM:' + anne.nomor, 'qr-kamera'), y4mLama = await video(URL_ + '#member-' + anne.nomor, 'qr-kamera-lama');
+  await br0.close();
 
   // 2) Staff gym membuka Scan kartu member: kamera membaca QR, status member tampil
   const br = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + y4m] });
@@ -74,5 +79,12 @@ with open(${JSON.stringify(y4m)}, 'wb') as f:
   assert.match(pesan[1], /^Halo Budi, ini kartu member The Central Gym Anda\. No\. 0002, berlaku sampai/);
   console.log(pesan.join('\n'));
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
-  await br.close(); tutup(); console.log('e2e scan lulus');
+  await br.close();
+  // 3) Kartu lama (berisi alamat aplikasi + #member-0001) tetap terbaca di halaman Scan kartu
+  const br2 = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + y4mLama] });
+  const c2 = await br2.newContext({ viewport: { width: 390, height: 844 }, permissions: ['camera'] }), p2 = await c2.newPage(); p2.setDefaultTimeout(15000);
+  await p2.goto(URL_); await p2.fill('[name=username]', 'dewi.gym'); await p2.locator('.sandi input').fill('Kerang8Pantai'); await p2.click('button:text-is("Masuk")');
+  await p2.waitForSelector('h1:text-is("Kasir Gym")'); await bukaHalaman(p2, 'Member Gym'); await p2.click('button.scan-kartu');
+  await p2.waitForSelector('.kartu-scan', { timeout: 20000 }); assert.match(await p2.locator('.kartu-scan').innerText(), /Anne Marie/);
+  await br2.close(); tutup(); console.log('e2e scan lulus');
 })().catch((e) => { console.error(e); process.exit(1); });

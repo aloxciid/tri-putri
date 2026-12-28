@@ -225,7 +225,8 @@
     return !A.adminKah() && ke[u[0]] && boleh(A.halaman[ke[u[0]]]) ? ke[u[0]] : 'beranda';
   }
 
-  // Dibuka dari kode QR kartu member (…#member-0042): langsung ke data member itu
+  // Kartu member lama berisi alamat aplikasi + #member-0042 (kartu baru berisi kode TCGYM:0042 yang hanya dibaca
+  // dari halaman Scan kartu). Tautan lama tetap dilayani: langsung ke data member itu
   function bukaDariKartu() {
     var m = /^#member-(\w{1,10})$/.exec(location.hash);
     if (!m) return false;

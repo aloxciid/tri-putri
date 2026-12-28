@@ -150,7 +150,8 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 ## Gym: satuan, kemasan, dan kartu member
 
-- **Scan kartu member** (menu Gym, dan tombol Scan kartu di Daftar Member): kamera HP membaca QR di kartu dan langsung menampilkan status member (aktif/sisa hari atau sudah habis). Android memakai pembaca QR bawaan browser; iPhone memakai jsQR (Apache-2.0, `docs/js/jsqr.js`) yang dimuat dari aplikasi sendiri hanya saat halaman ini dibuka. Kalau kamera tidak diizinkan, nomor member bisa diketik.
+- **Scan kartu member** (tombol Scan kartu di Daftar Member): kamera HP membaca QR di kartu dan langsung menampilkan status member (aktif/sisa hari atau sudah habis). Android memakai pembaca QR bawaan browser; iPhone memakai jsQR (Apache-2.0, `docs/js/jsqr.js`) yang dimuat dari aplikasi sendiri hanya saat halaman ini dibuka. Kalau kamera tidak diizinkan, nomor member bisa diketik.
+- Isi QR kartu adalah kode `TCGYM:0001`, bukan alamat aplikasi. Google Lens atau pemindai lain hanya menampilkan teks itu, jadi alamat aplikasi tidak tersebar lewat kartu. Kode ini hanya dibaca halaman Scan kartu. Kartu lama yang masih berisi alamat aplikasi tetap terbaca; kirim ulang kartunya supaya alamatnya tidak ikut tersebar.
 - Kartu digital dan pesan kirim kartu berbahasa Inggris untuk Foreigner dan KITAS/KITAB, bahasa Indonesia untuk Local.
 
 - **Satuan dan kemasan** (Pengaturan Gym → Minuman & barang): setiap barang punya satuan dasar (botol, kaleng, sachet, gelas, ...) dan boleh punya satu kemasan besar dengan isi dan harga sendiri (misalnya box isi 12 sachet Rp250.000). Stok selalu dalam satuan dasar; menjual 1 box mengurangi 12 sachet, menghapus penjualannya mengembalikan 12. Barang datang bisa diisi per kemasan. Modal kemasan kosong = modal satuan × isi. Protein ready to drink dicatat sebagai barang tanpa stok dengan satuan gelas.

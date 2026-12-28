@@ -141,7 +141,10 @@
   var tglKartu = function (t, en) { return t ? new Date(t + 'T00:00:00Z').toLocaleDateString(en ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '-'; };
   // Member Foreigner dan KITAS/KITAB menerima kartu dan pesan berbahasa Inggris; Local berbahasa Indonesia
   var kartuInggris = function (m) { return !!m.kategori && m.kategori !== 'local'; };
-  var tautanKartu = function (nomor) { return location.origin + location.pathname + '#member-' + nomor; };
+  // Isi QR kartu: kode yang hanya dimengerti aplikasi ini, BUKAN alamat aplikasi. Google Lens dan pemindai lain
+  // hanya menampilkan teks "TCGYM:0001", jadi alamat aplikasi tidak tersebar lewat kartu member.
+  var KODE_QR = 'TCGYM:';
+  var isiQrKartu = A.isiQrKartu = function (nomor) { return KODE_QR + nomor; };
   // Logo The Central Gym (lingkaran, latar transparan), dimuat sekali saat kartu pertama digambar
   var logoGym = null, logoGymSiap = null;
   function siapLogoGym() {
@@ -194,7 +197,7 @@
       else teks(b[1], 66, y, 24, '#a79f8b');
     });
     // Kode QR: dipindai dengan kamera HP staff, membuka data member di aplikasi
-    var mat = QR.matriks(tautanKartu(m.nomor)), n = mat.length, kotak = 270, x0 = W - 60 - kotak, y0 = 210, s = Math.floor((kotak - 24) / n), tepi = (kotak - s * n) / 2;
+    var mat = QR.matriks(isiQrKartu(m.nomor)), n = mat.length, kotak = 270, x0 = W - 60 - kotak, y0 = 210, s = Math.floor((kotak - 24) / n), tepi = (kotak - s * n) / 2;
     c.fillStyle = '#ffffff'; c.beginPath(); if (c.roundRect) c.roundRect(x0, y0, kotak, kotak, 18); else c.rect(x0, y0, kotak, kotak); c.fill();
     c.fillStyle = '#000000';
     mat.forEach(function (r, y) { r.forEach(function (v, x) { if (v) c.fillRect(x0 + tepi + x * s, y0 + tepi + y * s, s, s); }); });
@@ -488,9 +491,9 @@
       if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
       video.srcObject = null;
     }
-    // Isi QR kartu: alamat aplikasi + "#member-0001". Nomor yang diketik langsung juga diterima.
+    // Isi QR kartu: "TCGYM:0001". Kartu lama (alamat aplikasi + "#member-0001") dan nomor yang diketik juga diterima.
     function nomorDari(teks) {
-      var m = /#member-(\w{1,10})\s*$/.exec(teks || '') || /^\s*(?:no\.?\s*)?(\d{1,10})\s*$/i.exec(teks || '');
+      var m = /^\s*TCGYM:(\w{1,10})\s*$/i.exec(teks || '') || /#member-(\w{1,10})\s*$/.exec(teks || '') || /^\s*(?:no\.?\s*)?(\d{1,10})\s*$/i.exec(teks || '');
       return m ? m[1] : '';
     }
     function tampilkan(nomor) {

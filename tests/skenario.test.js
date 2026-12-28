@@ -181,7 +181,7 @@ cek('G-07', () => { tolak(api('gymSimpan', { nama: 'Lama', kategori: 'local', pa
 cek('G-08', () => { const k = rMember.kartu; for (const f of ['nama', 'nomor', 'paket', 'mulai', 'sampai']) assert.ok(k[f], 'kartu tanpa ' + f); },
   'Data kartu lengkap dari server. Gambar kartu dan kirim ke WhatsApp perlu dicek di HP.');
 manual('G-09', 'Perlu printer: cetak kartu permanen 85,6 x 54 mm.');
-manual('G-10', 'Perlu kamera HP untuk memindai QR. Tautan #member-NNNN dicek di uji tampilan.');
+manual('G-10', 'Perlu kamera HP untuk memindai QR (isi TCGYM:NNNN). Pemindaian dicek di uji tampilan e2e-scan dengan kamera palsu.');
 cek('G-11', () => { const d = ok(api('gymMember', {}, SG())).member; assert.ok(d.find((x) => x.nomor === '0001' && x.hp === '081234567')); }, 'Data nomor dan HP tersedia untuk pencarian; kotak cari dicek di uji tampilan.');
 manual('G-12', 'Perlu WhatsApp di HP (pesan pengingat).');
 manual('G-13', 'Perlu WhatsApp di HP (kwitansi member).');

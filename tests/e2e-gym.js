@@ -131,6 +131,14 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const [unduhKartu] = await Promise.all([hp.waitForEvent('download'), kmd.locator('button:has-text("Kirim kartu")').click()]);
   assert.strictEqual(unduhKartu.suggestedFilename(), 'Kartu-member-' + nomorAnna + '.png');
   const png = fs.readFileSync(await unduhKartu.path()); assert.strictEqual(png.slice(1, 4).toString(), 'PNG'); fs.writeFileSync(path.join(OUT, 'g7c-kartu.png'), png);
+  // Isi QR di kartu: kode aplikasi, tanpa alamat aplikasi (Google Lens tidak menampilkan link)
+  const isiQr = (() => {
+    const raw = require('child_process').execFileSync('python3', ['-c', 'import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert("RGBA");sys.stdout.buffer.write(im.size[0].to_bytes(4,"big")+im.size[1].to_bytes(4,"big")+im.tobytes())', path.join(OUT, 'g7c-kartu.png')], { maxBuffer: 1 << 26 });
+    const W = raw.readUInt32BE(0), H = raw.readUInt32BE(4);
+    const hasil = require('../docs/js/jsqr.js')(new Uint8ClampedArray(raw.buffer, raw.byteOffset + 8, W * H * 4), W, H);
+    return hasil && hasil.data;
+  })();
+  assert.strictEqual(isiQr, 'TCGYM:' + nomorAnna, 'isi QR kartu'); assert.ok(!/http|github|\/\//i.test(isiQr));
   await hp.evaluate(() => { window._cetak = false; window.print = () => { window._cetak = true; }; });
   await kmd.locator('button:text-is("Cetak kartu permanen")').click(); await hp.waitForFunction(() => window._cetak);
   await hp.emulateMedia({ media: 'print' }); assert.ok(await hp.locator('#cetak-formulir.lembar-kartu img').isVisible()); await hp.screenshot({ path: path.join(OUT, 'g7d-kartu-cetak.png') });
