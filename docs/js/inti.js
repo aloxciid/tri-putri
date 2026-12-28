@@ -355,6 +355,23 @@
     });
   };
 
+  /**
+   * Tombol yang harus menunggu server (atau gambar) sebelum popup muncul: garis memuat tipis di atas layar dan
+   * lapisan transparan yang menahan ketukan lain, jadi popup tidak terbuka dua kali. Ketukan selama menunggu diabaikan.
+   */
+  var sibukBuka = false, lapisBuka = null;
+  A.tunggu = function (kerja) {
+    if (sibukBuka) return Promise.resolve();
+    sibukBuka = true;
+    if (!lapisBuka) lapisBuka = h('div.muat-buka', { role: 'progressbar', 'aria-label': 'Memuat' }, h('span'));
+    // Popup terbuka tampil di lapisan teratas browser, jadi garisnya ikut masuk ke popup itu
+    var atas = document.querySelectorAll('dialog[open]');
+    (atas.length ? atas[atas.length - 1] : document.body).append(lapisBuka);
+    lapisBuka.hidden = false;
+    var selesai = function () { sibukBuka = false; lapisBuka.hidden = true; };
+    return Promise.resolve().then(kerja).then(selesai, function (e) { selesai(); if (e && e.message) A.pesan(e.message, true); });
+  };
+
   A.mintaSandi = function () {
     return new Promise(function (ok, batal) {
       var s = A.sandi({ autocomplete: 'current-password', autofocus: true }), beres = false;

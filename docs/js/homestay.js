@@ -308,7 +308,7 @@
           if (r.status === 'pesan' || r.status === 'menginap') {
             tombol.push(h('button', { type: 'button', onclick: function () { formExtend(r, muatUlang); } }, 'Extend'));
             tombol.push(h('button', { type: 'button', onclick: function () { formPindah(r, muatUlang); } }, 'Pindah kamar'));
-            tombol.push(h('button', { type: 'button', onclick: function () { dlg.close(); A.api('hsPapan').then(function (p) { formPesan(p, { ubah: r, selesai: function () { detail(grup); } }); }); } }, 'Ubah'));
+            tombol.push(h('button', { type: 'button', onclick: function () { dlg.close(); A.tunggu(function () { return A.api('hsPapan').then(function (p) { formPesan(p, { ubah: r, selesai: function () { detail(grup); } }); }); }); } }, 'Ubah'));
             if (r.status === 'pesan' || d.admin) tombol.push(h('button', { type: 'button', onclick: function () {
               var alasan = h('input', { required: true, maxlength: 200 });
               var x = A.dialog('Batalkan reservasi?', A.form([h('p', r.kamarNama + ' · ' + tgl(r.checkin) + ' – ' + tgl(r.checkout)), A.kolom('Alasan', alasan)], 'Batalkan', function () {

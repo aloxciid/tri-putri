@@ -124,6 +124,15 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 
   // Member & stok
   await nav(hp, 'Member'); await foto(hp, 'g6-member');
+  // Server lambat: "+ Daftar member baru" diketuk 3 kali -> garis memuat tipis tampil, popup hanya terbuka sekali
+  await hp.route('**/api', async (rute) => { await new Promise((r) => setTimeout(r, 900)); await rute.continue(); });
+  const baru = hp.locator('button:text-is("+ Daftar member baru")');
+  await baru.click(); await baru.click({ force: true }).catch(() => {}); await baru.click({ force: true }).catch(() => {});
+  await hp.locator('.muat-buka:not([hidden]) span').waitFor(); await hp.waitForTimeout(250); await foto(hp, 'g6a-memuat-popup');
+  await hp.locator('dialog[open]').waitFor(); await hp.waitForTimeout(1200);
+  assert.strictEqual(await hp.locator('dialog[open]').count(), 1, 'popup hanya terbuka sekali');
+  assert.ok(await hp.locator('.muat-buka').isHidden(), 'garis memuat hilang setelah popup muncul');
+  await hp.unroute('**/api'); await hp.locator('dialog[open] .dialog-kepala button').click();
   await hp.click('li.klik:has-text("Anna Schmidt")'); await hp.locator('dialog .hasil-kas').waitFor(); await foto(hp, 'g7-detail-member');
   // Kartu member: digital (gambar untuk WhatsApp) dan permanen (dicetak sekali)
   const nomorAnna = (await hp.locator('dialog .baris-hasil:has-text("Nomor member") b').innerText()).trim(); assert.match(nomorAnna, /^\d{4}$/);

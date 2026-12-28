@@ -206,18 +206,18 @@
     return k;
   }
   function cetakKartu(m) {
-    siapLogoGym().then(function () { cetakKartuSiap(m); });
+    A.tunggu(function () { return siapLogoGym().then(function () { return cetakKartuSiap(m); }); });
   }
   function cetakKartuSiap(m) {
-    gambarKartu(m, false).toBlob(function (b) {
+    return new Promise(function (siap) { gambarKartu(m, false).toBlob(function (b) {
       var url = URL.createObjectURL(b), lama = document.getElementById('cetak-formulir');
       if (lama) lama.remove();
       var lembar = h('div.lembar-kartu', { id: 'cetak-formulir' }, h('img', { src: url, alt: 'Kartu member ' + m.nama }), h('p', 'Potong mengikuti garis, lalu laminasi. Kartu ini dipakai terus; perpanjangan cukup dicatat di aplikasi.'));
       document.body.append(lembar); document.body.classList.add('mencetak');
       var selesai = function () { document.body.classList.remove('mencetak'); lembar.remove(); URL.revokeObjectURL(url); window.removeEventListener('afterprint', selesai); };
       window.addEventListener('afterprint', selesai);
-      setTimeout(function () { window.print(); }, 200);
-    });
+      setTimeout(function () { window.print(); siap(); }, 200);
+    }); });
   }
   function kartuMember(m) {
     if (!m.nomor) { A.pesan('Member ini belum punya nomor. Minta admin menjalankan setup sekali.', true); return; }
@@ -227,7 +227,9 @@
       : 'Halo ' + m.nama + ', ini kartu member The Central Gym Anda. No. ' + m.nomor + ', berlaku sampai ' + tglKartu(m.sampai) + '. Tunjukkan kartu ini saat datang. Terima kasih!';
     var dlg = A.dialog('Kartu member ' + m.nama, h('div.kartu-dialog', h('div.kartu-pratinjau', kanvas),
       h('p.redup', 'Kartu digital berisi masa berlaku terbaru. Kirim ke member setiap daftar atau perpanjang, jadi tidak perlu mencetak kartu baru.'),
-      h('button.utama.lebar', { type: 'button', onclick: function () { siapLogoGym().then(function () { kanvas.toBlob(function (b) { A.bagikanBerkas(b, 'Kartu-member-' + m.nomor + '.png', pesanWa); }); }); } }, 'Kirim kartu (WhatsApp, dll.)'),
+      h('button.utama.lebar', { type: 'button', onclick: function () {
+        A.tunggu(function () { return siapLogoGym().then(function () { return new Promise(function (ok) { kanvas.toBlob(function (b) { A.bagikanBerkas(b, 'Kartu-member-' + m.nomor + '.png', pesanWa); ok(); }); }); }); });
+      } }, 'Kirim kartu (WhatsApp, dll.)'),
       h('div.tombol-dua', h('button', { type: 'button', onclick: function () { cetakKartu(m); } }, 'Cetak kartu permanen'),
         m.hp ? A.tombolWa('Kirim teks saja', m.hp, function () { return pesanWa; }) : h('span'))));
     dlg.classList.add('lebar');
@@ -304,7 +306,9 @@
         h('div.baris-hasil', h('span', 'Paket terakhir'), h('b', akhir.paketNama || '-')),
         h('div.baris-hasil', h('span', 'Nomor HP'), h('b', m.hp || '-'))),
       h('div.aksi-member',
-        h('button.utama', { type: 'button', onclick: function () { dlg.close(); A.api('gymHariIni').then(function (x) { formMember(x, { member: x.member.filter(function (y) { return y.id === m.id; })[0] }); }); } }, 'Perpanjang'),
+        h('button.utama', { type: 'button', onclick: function () {
+          dlg.close(); A.tunggu(function () { return A.api('gymHariIni').then(function (x) { formMember(x, { member: x.member.filter(function (y) { return y.id === m.id; })[0] }); }); });
+        } }, 'Perpanjang'),
         h('button', { type: 'button', onclick: function () {
           kartuMember({ nama: m.nama, nomor: m.nomor, kategori: m.kategori, kategoriNama: m.kategoriNama, paket: akhir.paketNama, mulai: akhir.mulai, sampai: m.sampai, hp: m.hp });
         } }, 'Kartu member'),
@@ -343,7 +347,7 @@
       return h('div.sempit.halaman-member',
         h('div.member-atas', h('div.member-ringkas', h('b', String(aktif.length)), h('span', 'member aktif'), segera.length > 0 && h('span.tanda.awas', segera.length + ' hampir habis')),
           h('div.member-tombol', h('button.scan-kartu', { type: 'button', onclick: function () { A.buka('gymScan'); } }, A.ikon('pindai'), 'Scan kartu'),
-            h('button.utama', { type: 'button', onclick: function () { A.api('gymHariIni').then(function (x) { formMember(x); }); } }, '+ Daftar member baru'))),
+            h('button.utama', { type: 'button', onclick: function () { A.tunggu(function () { return A.api('gymHariIni').then(function (x) { formMember(x); }); }); } }, '+ Daftar member baru'))),
         daftar);
     });
   } };

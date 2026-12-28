@@ -463,7 +463,7 @@
       var ada = d.pelanggan.filter(function (p) { return p.saldo > 0; }), lunas = d.pelanggan.filter(function (p) { return p.saldo <= 0; });
       var total = ada.reduce(function (a, p) { return a + p.saldo; }, 0);
       // Catat bon / bayar bon langsung dari sini (form yang sama dengan Catatan Toko; nama boleh terisi)
-      var catat = function (jenis, nama) { A.api('tokoHariIni').then(function (x) { formulir(jenis, x, nama ? { nama: nama } : null); }, function (e) { A.pesan(e.message, true); }); };
+      var catat = function (jenis, nama) { A.tunggu(function () { return A.api('tokoHariIni').then(function (x) { formulir(jenis, x, nama ? { nama: nama } : null); }); }); };
       var akhir = function (p) { return p.riwayat[0]; };
       var keterangan = function (r) { return r ? (r.jenis === 'bon' ? 'bon ' : 'bayar ' + (r.metode === 'tf' ? '(TF) ' : '')) + A.rp(r.nominal) + ' · ' + A.tglPanjang(r.tanggal) : 'riwayat lama sudah diarsip'; };
       var detailBon = function (p) {
