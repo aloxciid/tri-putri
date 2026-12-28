@@ -189,6 +189,14 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(await pc.locator('.baris-ringkas:has-text("Laba minuman")').innerText(), /Rp36\.000/); // 50.000 − 14.000 (yang lain belum punya modal)
   assert.match(await pc.locator('p.galat').innerText(), /belum punya harga modal/); await foto(pc, 'g17-laba-minuman');
 
+  { // Lonceng staff gym: stok habis muncul, diketuk membuka Stok Minuman
+    const g = await buat({ viewport: { width: 390, height: 844 } }); await masuk(g, 'dewi.gym', 'Kerang8Pantai'); await g.waitForSelector('h1:text-is("Kasir Gym")');
+    const tg = ok(api('masuk', { username: 'dewi.gym', kunci: kunci('Kerang8Pantai', 'dewi.gym') })).token, st = ok(api('gymStok', {}, tg)).barang.find((x) => x.id === 'sprite').stok;
+    ok(api('gymOpname', { hitung: [{ id: 'sprite', sistem: st, fisik: 0 }], catatan: 'habis diminum tamu' }, tg));
+    await g.evaluate(() => A.cekNotif()); await g.waitForSelector('#lencana:not([hidden])');
+    await g.click('button.lonceng'); await g.waitForSelector('li.klik:has-text("Stok habis: Sprite")'); await foto(g, 'g18-lonceng-stok');
+    await g.click('li.klik:has-text("Stok habis: Sprite")'); await g.waitForSelector('h1:text-is("Stok Minuman")'); await g.close();
+  }
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e gym lulus');
 })().catch(async (e) => { console.error(e.message.split('\n').slice(0, 6).join('\n')); console.error((e.stack || '').split('\n').find((x) => x.includes('e2e-gym.js')) || ''); process.exit(1); });

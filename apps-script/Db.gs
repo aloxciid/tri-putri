@@ -224,8 +224,10 @@ function ambilAtur_(kunci, bawaan) {
 function setAtur_(kunci, nilai) {
   _aturCache = null;
   var r = bacaTabel_('Pengaturan').filter(function (x) { return x.kunci === kunci; })[0];
-  var isi = JSON.stringify(nilai);
+  var isi = JSON.stringify(nilai), lama = null;
+  if (r && PANTAU_STOK[kunci]) { try { lama = JSON.parse(r.nilai); } catch (e) { lama = null; } }
   if (r) { r.nilai = isi; ubahBaris_('Pengaturan', r); } else tambahBaris_('Pengaturan', [{ kunci: kunci, nilai: isi }]);
+  if (lama) pantauStok_(kunci, lama, nilai); // stok yang baru habis -> lonceng
 }
 
 /** Tulis ulang angka rekap satu bulan untuk satu unit. */

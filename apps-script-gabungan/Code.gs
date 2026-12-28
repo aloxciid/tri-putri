@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.12.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.13.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -345,8 +345,10 @@ function ambilAtur_(kunci, bawaan) {
 function setAtur_(kunci, nilai) {
   _aturCache = null;
   var r = bacaTabel_('Pengaturan').filter(function (x) { return x.kunci === kunci; })[0];
-  var isi = JSON.stringify(nilai);
+  var isi = JSON.stringify(nilai), lama = null;
+  if (r && PANTAU_STOK[kunci]) { try { lama = JSON.parse(r.nilai); } catch (e) { lama = null; } }
   if (r) { r.nilai = isi; ubahBaris_('Pengaturan', r); } else tambahBaris_('Pengaturan', [{ kunci: kunci, nilai: isi }]);
+  if (lama) pantauStok_(kunci, lama, nilai); // stok yang baru habis -> lonceng
 }
 
 /** Tulis ulang angka rekap satu bulan untuk satu unit. */
@@ -3385,7 +3387,51 @@ function aksiGymBukaUlang_(d, sesi) {
 /**
  * PEMBERITAHUAN DI APLIKASI
  * Untuk staff satu lokasi (toko/gym) dan semua admin. Dibaca aplikasi setiap beberapa menit selama terbuka.
+ * Kolom lokasi: 'toko' / 'gym' = homestay lokasi itu, 'admin' = khusus admin,
+ * 'unit:toko' / 'unit:gym' = semua yang memegang usaha itu (stok habis, member hampir habis).
  */
+
+var SISTEM_NOTIF = { u: 'SISTEM', n: 'Pengingat otomatis' };
+
+// Stok yang dipantau: begitu stok sebuah barang turun dari lebih dari 0 menjadi 0, staff usaha itu dan admin diberi tahu.
+var PANTAU_STOK = {
+  'toko.galon': { unit: 'toko', atur: 'Pengaturan Toko' },
+  'gym.barang': { unit: 'gym', atur: 'Pengaturan Gym' }
+};
+
+/** Dipanggil setAtur_ setelah daftar barang disimpan. lama/baru = daftar barang sebelum/sesudah. */
+function pantauStok_(kunci, lama, baru) {
+  var p = PANTAU_STOK[kunci];
+  if (!p || !Array.isArray(lama) || !Array.isArray(baru)) return;
+  var habis = baru.filter(function (b) {
+    var a = lama.filter(function (x) { return x.id === b.id; })[0];
+    return b.pakaiStok !== false && a && Number(a.stok) > 0 && Number(b.stok) <= 0;
+  });
+  if (!habis.length) return;
+  var nama = habis.map(function (b) { return b.nama; });
+  kirimNotif_('unit:' + p.unit, 'Stok habis: ' + (nama.length === 1 ? nama[0] : nama.length + ' barang'),
+    nama.join(', ') + ' habis (stok 0). Kabari admin kalau perlu belanja. Saat barang datang, admin mengisinya di ' + p.atur + ' (Barang datang).', '', SISTEM_NOTIF);
+}
+
+/**
+ * Member gym yang masa aktifnya berakhir dalam 3 hari (sama dengan tombol Ingatkan di Daftar Member).
+ * Setiap member diberitahukan sekali per masa aktif; kalau diperpanjang lalu hampir habis lagi, diberitahukan lagi.
+ */
+function pengingatMember_() {
+  var hari = hariIni_(), akhir = geserHari_(hari, 2), sudah = {};
+  try { sudah = JSON.parse(props_().getProperty('NOTIF_MEMBER') || '{}'); } catch (e) { sudah = {}; }
+  var dekat = bacaTabel_('Gym_Member').filter(function (m) { return m.sampai && m.sampai >= hari && m.sampai <= akhir; });
+  var baru = dekat.filter(function (m) { return sudah[m.id] !== m.sampai; });
+  var simpan = {};
+  dekat.forEach(function (m) { simpan[m.id] = m.sampai; });
+  props_().setProperty('NOTIF_MEMBER', JSON.stringify(simpan));
+  if (!baru.length) return;
+  baru.sort(function (a, b) { return a.sampai < b.sampai ? -1 : a.sampai > b.sampai ? 1 : a.nama < b.nama ? -1 : 1; });
+  var kapan = function (t) { return t === hari ? 'hari ini terakhir' : t === geserHari_(hari, 1) ? 'berakhir besok' : 'berakhir ' + tglPendek_(t); };
+  kirimNotif_('unit:gym', 'Member hampir habis: ' + (baru.length === 1 ? baru[0].nama : baru.length + ' member'),
+    baru.map(function (m) { return m.nama + (m.nomor ? ' (#' + m.nomor + ')' : '') + ' ' + kapan(m.sampai); }).join(', ') +
+    '. Tekan Ingatkan di Daftar Member untuk mengirim pesan WhatsApp.', '', SISTEM_NOTIF);
+}
 
 /** 2027-01-05 -> 5 Jan 2027 */
 function tglPendek_(t) {
@@ -3405,6 +3451,8 @@ function kirimNotif_(lokasi, judul, isi, grup, sesi) {
 function pengingatCheckout() {
   denganKunci_(function () {
     var kini = sekarangIso_(), hari = kini.slice(0, 10), jam = kini.slice(11, 16), batas = aturHs_('jamCheckout') || '11:00';
+    // Pemicu yang sama juga mengirim pengingat member hampir habis, sekali sehari mulai jam 08.00
+    if (jam >= '08:00') pengingatMember_();
     var m = Number(batas.slice(0, 2)) * 60 + Number(batas.slice(3)) + 30, mulai = ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2);
     if (jam < mulai) return;
     var kamar = {};
@@ -3415,7 +3463,7 @@ function pengingatCheckout() {
       var t = telat.filter(function (r) { return kamar[r.kamar].lokasi === l; });
       if (!t.length || sudah.indexOf(l) !== -1) return;
       kirimNotif_(l, 'Belum check-out lewat jam ' + batas, t.map(function (r) { return r.tamu + ' (kamar ' + kamar[r.kamar].nama + ')'; }).join(', ') +
-        '. Tanyakan apakah sudah keluar, mau extend, atau late check-out, lalu tekan Check-out di detail tamu.', t.length === 1 ? t[0].grup : '', { u: 'SISTEM', n: 'Pengingat otomatis' });
+        '. Tanyakan apakah sudah keluar, mau extend, atau late check-out, lalu tekan Check-out di detail tamu.', t.length === 1 ? t[0].grup : '', SISTEM_NOTIF);
     });
   });
 }
@@ -3426,6 +3474,7 @@ function aksiNotif_(d, sesi) {
   if (adminRole_(sesi) || peranSesi_(sesi).some(function (p) { return PERAN_STAFF.indexOf(p) !== -1; })) {
     var rows = bacaEkor_('Notif', function (x) { return x.waktu < batas; }, null, 200);
     if (adminRole_(sesi)) lokasi = lokasi.concat(['admin']); // pemberitahuan khusus admin (misalnya pengingat tutup kasir)
+    lokasi = lokasi.concat(unitSesi_(sesi).map(function (u) { return 'unit:' + u; })); // stok habis, member hampir habis
     return { notif: rows.filter(function (x) { return lokasi.indexOf(x.lokasi) !== -1 && x.oleh !== sesi.u; }).reverse().slice(0, 50).map(function (x) {
       return { id: x.id, waktu: x.waktu, lokasi: x.lokasi, judul: x.judul, isi: x.isi, grup: x.grup, olehNama: x.olehNama };
     }) };

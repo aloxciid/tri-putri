@@ -108,10 +108,16 @@
     return (A.cekNotif ? A.cekNotif() : Promise.resolve()).then(function () {
       var dilihat = A.notifDilihat(), daftar = A.notifTerakhir || [];
       A.tandaiNotif();
-      return h('div.sempit', h('p.redup', 'Pemberitahuan 14 hari terakhir untuk lokasi Anda.'),
-        A.daftarCari({ data: daftar, per: 15, kosong: 'Belum ada pemberitahuan.', cari: function (x) { return x.judul + ' ' + x.isi; }, placeholder: 'Cari nama tamu atau kamar', baris: function (x) {
-          var bisa = x.grup && A.detailTamu;
-          return h('li' + (bisa ? '.klik' : '') + (x.waktu > dilihat ? '.notif-baru' : ''), bisa ? { tabindex: 0, role: 'button', onclick: function () { A.detailTamu(x.grup); } } : {},
+      // Pemberitahuan usaha membuka halamannya: member hampir habis -> Daftar Member, stok habis -> halaman stok
+      var tujuan = function (x) {
+        var k = /^Member hampir habis/.test(x.judul) ? 'gymMember' : /^Stok habis/.test(x.judul) ? (x.lokasi === 'unit:gym' ? 'gymStok' : 'tokoStok') : '';
+        var p = k && A.halaman[k];
+        return p && (!p.role || A.punya(p.role)) ? k : '';
+      };
+      return h('div.sempit', h('p.redup', 'Pemberitahuan 14 hari terakhir: tamu homestay, stok habis, dan member hampir habis.'),
+        A.daftarCari({ data: daftar, per: 15, kosong: 'Belum ada pemberitahuan.', cari: function (x) { return x.judul + ' ' + x.isi; }, placeholder: 'Cari nama tamu, kamar, barang, atau member', baris: function (x) {
+          var ke = tujuan(x), buka = x.grup && A.detailTamu ? function () { A.detailTamu(x.grup); } : ke ? function () { A.buka(ke); } : null;
+          return h('li' + (buka ? '.klik' : '') + (x.waktu > dilihat ? '.notif-baru' : ''), buka ? { tabindex: 0, role: 'button', onclick: buka, onkeydown: function (e) { if (e.key === 'Enter') buka(); } } : {},
             h('div', h('b', x.judul), h('span', x.isi), h('span.redup', A.waktu(x.waktu) + ' · dari ' + x.olehNama)));
         } }));
     });
