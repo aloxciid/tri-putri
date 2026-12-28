@@ -1188,3 +1188,23 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .cek-baris .redup { font-size: 13.5px; }
 .cek-pesan { color: var(--merah); font-size: 14px; font-weight: 600; }
 .cek-saran { margin-top: 4px; padding: 8px 10px; border-radius: 8px; background: #fdf3f1; font-size: 13.5px; }
+
+/* ---------- Akun saya ---------- */
+.profil-atas { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; padding: 18px; border-radius: 16px; background: var(--hitam); color: #ddd6c4; }
+.profil-atas > div { display: grid; gap: 2px; min-width: 0; }
+.profil-atas b { color: #fff; font-size: 22px; }
+.profil-atas .redup { color: #a79f8b; }
+.avatar.besar { width: 64px; height: 64px; font-size: 22px; }
+.kartu-ringkas.saya { margin-bottom: 12px; border-top-color: var(--emas2); gap: 10px; }
+.kartu-ringkas.saya h3 { display: flex; gap: 8px; align-items: center; color: var(--tinta); }
+.kartu-ringkas.saya h3 .ikon, .perangkat-daftar .ikon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.kartu-ringkas.saya p { margin: 0; }
+.status-2fa { align-items: center; }
+.ganti-sandi { border-top: 1px solid var(--garis); padding-top: 4px; }
+.ganti-sandi > summary { font-size: 15px; }
+.perangkat-daftar li.tamu-baris { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.perangkat-daftar li:first-child { border-top: 0; }
+.perangkat-daftar .avatar { width: 38px; height: 38px; }
+.profil-atas .avatar { background: #2b2618; color: var(--emas); box-shadow: 0 0 0 2px var(--emas); }
+.profil-atas .peran { background: #2b2618; color: var(--emas); }
+.profil-atas .peran.lokasi { border-color: #6d5f35; background: none; color: #ddd6c4; }

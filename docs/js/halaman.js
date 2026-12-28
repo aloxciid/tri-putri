@@ -366,24 +366,37 @@
     return A.api('akunSaya').then(function (r) {
       var lama = A.sandi({ autocomplete: 'current-password' }), baru = A.isianSandiBaru();
       var nama = h('input', { required: true, maxlength: 40, value: r.user.nama, autocomplete: 'name' });
-      return h('div.unit',
-        h('section.kartu', h('h2', 'Profil'), h('p.redup', 'Username: ' + r.user.username + ' · ' + r.user.roleNama + '. Username tidak bisa diubah.'),
+      var u = r.user, peran = (u.peran && u.peran.length ? u.peran : [u.role]);
+      var inisial = u.nama.split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase();
+      var judul = function (ikon, teks) { return h('h3', A.ikon(ikon), teks); };
+      return h('div.sempit.halaman-saya',
+        h('section.profil-atas', h('span.avatar.besar.peran-' + u.role, { 'aria-hidden': 'true' }, inisial),
+          h('div', h('b', u.nama), h('span.redup', u.username),
+            h('span.peran-daftar', peran.map(function (p) { return h('span.peran.peran-' + p, NAMA_PERAN[p] || p); }),
+              !A.adminKah() && (u.lokasi || []).length > 0 && h('span.peran.lokasi', 'Homestay lokasi ' + [].concat(u.lokasi).join(' & '))))),
+        h('section.kartu-ringkas.saya', judul('user', 'Profil'), h('p.redup', 'Username tidak bisa diubah.'),
           A.form([A.kolom('Nama tampilan', nama, 'Nama ini muncul di menu, catatan, dan tutup kasir.')], 'Simpan nama', function () {
             return A.api('ubahNama', { nama: nama.value }).then(function (x) {
               A.user = x.user; document.getElementById('nama-saya').textContent = x.user.nama; A.pesan('Nama disimpan.');
             });
           })),
-        h('section.kartu', h('h2', 'Verifikasi 2 langkah'), h('p', r.totpAktif ? 'Aktif. Setiap masuk perlu kode dari HP Anda.' : 'Belum aktif. Sangat disarankan untuk admin.'),
+        h('section.kartu-ringkas.saya', judul('perisai', 'Keamanan'),
+          h('div.baris-ringkas.status-2fa', h('span', 'Verifikasi 2 langkah'), h('span.tanda.' + (r.totpAktif ? 'baik' : 'awas'), r.totpAktif ? 'Aktif' : 'Belum aktif')),
+          h('p.redup', r.totpAktif ? 'Setiap masuk perlu kode dari aplikasi autentikator di HP Anda.' : 'Sangat disarankan, terutama untuk admin: password saja tidak cukup untuk masuk.'),
           !r.totpAktif && A.pasang2fa(segarkan),
-          r.totpAktif && A.user.role !== 'superadmin' && A.form([], 'Matikan', function () { return A.api('matikan2fa').then(segarkan); }, 'bahaya')),
-        h('section.kartu', h('h2', 'Perangkat yang masuk'), h('ul.daftar', r.sesi.map(function (s) {
-          return h('li', h('div', h('b', s.perangkat), h('span.redup', 'Terakhir dipakai ' + A.waktuMs(s.terakhir))), s.ini && h('span.tanda.baik', 'Perangkat ini'));
-        })), r.sesi.length > 1 && A.form([], 'Keluarkan perangkat lain', function () { return A.api('keluarkanLain').then(segarkan); })),
-        h('section.kartu', h('h2', 'Ganti password'), A.form([A.kolom('Password sekarang', lama), baru.el], 'Ganti password', function () {
-          return Promise.all([A.kunciSandi(lama.input.value, A.user.username), Promise.resolve().then(function () { return baru.ambil(A.user.username); })])
-            .then(function (k) { return A.api('gantiPassword', { kunci: k[0], kunciBaru: k[1] }); })
-            .then(function () { A.pesan('Password diganti. Perangkat lain sudah dikeluarkan.'); segarkan(); });
-        })));
+          r.totpAktif && A.user.role !== 'superadmin' && A.form([], 'Matikan verifikasi 2 langkah', function () { return A.api('matikan2fa').then(segarkan); }, 'bahaya'),
+          h('details.ganti-sandi', h('summary', 'Ganti password'), A.form([A.kolom('Password sekarang', lama), baru.el], 'Ganti password', function () {
+            return Promise.all([A.kunciSandi(lama.input.value, A.user.username), Promise.resolve().then(function () { return baru.ambil(A.user.username); })])
+              .then(function (k) { return A.api('gantiPassword', { kunci: k[0], kunciBaru: k[1] }); })
+              .then(function () { A.pesan('Password diganti. Perangkat lain sudah dikeluarkan.'); segarkan(); });
+          }))),
+        h('section.kartu-ringkas.saya', judul('kasir', 'Perangkat yang masuk (' + r.sesi.length + ')'),
+          h('ul.daftar.perangkat-daftar', r.sesi.map(function (s) {
+            return h('li.tamu-baris', h('span.avatar.log-sistem', { 'aria-hidden': 'true' }, A.ikon(/android|iphone|ipad|mobile/i.test(s.perangkat) ? 'kasir' : 'beranda')),
+              h('div.tamu-info', h('b', s.perangkat), h('span.redup', 'Terakhir dipakai ' + A.waktuMs(s.terakhir))), s.ini && h('span.tanda.baik', 'Perangkat ini'));
+          })),
+          r.sesi.length > 1 ? A.form([], 'Keluarkan perangkat lain', function () { return A.api('keluarkanLain').then(segarkan); })
+            : h('p.redup', 'Hanya perangkat ini yang sedang masuk.')));
     });
   } };
 })();
