@@ -112,7 +112,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 | | Lokasi toko | Lokasi gym |
 |---|---|---|
 | Usaha | Toko + homestay dekat toko | Gym + homestay dekat gym |
-| Dikelola | Staff toko | Staff gym |
+| Dikelola | Staff toko (toko) + Staff Homestay lokasi toko | Staff gym (gym) + Staff Homestay lokasi gym |
 | Tutup kasir (admin/superadmin) | Tutup Kasir (toko) ikut menghitung bayar tunai tamu homestay lokasi ini dan pengeluaran kas | Tutup Kasir Gym: tamu dan member tunai, minuman tunai, bayar tunai tamu homestay lokasi ini, dikurangi pengeluaran kas |
 
 - Setiap kamar punya lokasi (Pengaturan Homestay). Staff hanya melihat kamar dan tamu di lokasinya; admin yang memegang Homestay melihat semua.
@@ -123,6 +123,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Stok minuman** (Pengeluaran kas gym): gym membeli minuman sendiri; stok bertambah, uang laci berkurang, tapi tidak dihitung sebagai biaya (modalnya dihitung saat terjual). Kalau minuman dibayar langsung oleh bos, admin cukup menambah stok di Pengaturan Gym; jangan dicatat lagi di Biaya Operasional.
 - Penjualan minuman sebelum modalnya diisi memakai modal yang diisi belakangan.
 - **Bon toko ditagihkan ke kamar**: di tombol Bon pelanggan, pilih "Tamu homestay". Di detail tamu, bon toko tampil dan bisa dilunasi sekaligus saat Terima pembayaran; uangnya masuk ke toko.
+- **Staff Toko hanya mengurus toko** (sejak v2.18). Kalau dia juga melayani homestay dekat toko, centang Akses tambahan → Staff Homestay dengan lokasi toko di Kelola Akun. Tutup kasir toko tetap menghitung bayar tunai tamu homestay yang masuk laci toko.
 - **Staff Gym hanya mengurus gym.** Homestay gym diurus Staff Homestay (lokasi gym). Saat setup v2.6, akun Staff Gym yang sudah ada otomatis diberi akses tambahan Staff Homestay lokasi gym supaya kerja hari itu tidak berubah; superadmin bisa mencabutnya kalau divisinya sudah dipisah.
 - **Akses tambahan**: satu akun bisa memegang beberapa peran staff (Kelola Akun → Akses tambahan), misalnya Staff Homestay yang juga Staff Gym. Menu, data, dan lokasi mengikuti gabungan perannya. Hanya peran staff yang bisa ditambahkan; hak admin tidak.
 - **Staff Homestay** juga memegang satu lokasi (diatur superadmin di Kelola Akun). Akun Staff Homestay tanpa lokasi tidak melihat tamu mana pun.

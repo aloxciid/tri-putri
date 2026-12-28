@@ -342,7 +342,7 @@ cek('ubah usaha admin: sesi lamanya berakhir, masuk lagi dengan usaha baru; tanp
 cek('ganti peran: admin terbatas jadi staff (usaha dihapus), staff jadi admin (bawaan ketiganya atau sesuai pilihan)', () => {
   ok(api('ubahAkun', { id: ID['adm.g'], nama: 'Uji adm.g', role: 'stafftoko', aktif: true }, sa));
   assert.strictEqual(tabel('Users').find((x) => x.id === ID['adm.g']).unit, '');
-  masuk('adm.g'); assert.deepStrictEqual(ok(api('profil', {}, T['adm.g'])).user.unit, ['toko', 'homestay']); // aturan staff toko seperti biasa
+  masuk('adm.g'); assert.deepStrictEqual(ok(api('profil', {}, T['adm.g'])).user.unit, ['toko']); // staff toko hanya toko (homestay lewat akses tambahan)
   ok(api('ubahAkun', { id: ID['adm.g'], nama: 'Uji adm.g', role: 'admin', aktif: true }, sa));
   masuk('adm.g'); assert.deepStrictEqual(ok(api('profil', {}, T['adm.g'])).user.unit, SEMUA);
   ok(api('ubahAkun', { id: ID['st.gym'], nama: 'Uji st.gym', role: 'admin', aktif: true, unit: ['gym', 'homestay'] }, sa));

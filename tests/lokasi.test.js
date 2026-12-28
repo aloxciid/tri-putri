@@ -17,7 +17,8 @@ const T = {};
 ['admin', 'stafftoko', 'staffgym'].forEach((role) => {
   // Staff gym di tes ini juga memegang homestay gym (akses tambahan), seperti hasil migrasi akun lama
   const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u);
-  const r = ok(api('buatAkun', Object.assign({ lokasi: 'toko', username: u, nama: 'Uji ' + role, role }, role === 'staffgym' ? { lokasi: 'gym', akses: ['staffhomestay'] } : {}), sa));
+  // Staff toko di tes ini juga memegang homestay toko (akses tambahan Staff Homestay lokasi toko)
+  const r = ok(api('buatAkun', Object.assign({ lokasi: 'toko', username: u, nama: 'Uji ' + role, role }, role === 'staffgym' ? { lokasi: 'gym', akses: ['staffhomestay'] } : role === 'stafftoko' ? { lokasi: 'toko', akses: ['staffhomestay'] } : {}), sa));
   ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); T[role] = ok(api('masuk', { username: u, kunci: k })).token;
 });
 const toko = () => T.stafftoko, gym = () => T.staffgym, adm = () => T.admin;
@@ -30,6 +31,14 @@ cek('kamar per lokasi: staff toko hanya melihat homestay lokasi toko, staff gym 
   assert.strictEqual(JSON.stringify(ok(api('hsPapan', {}, gym())).kamar.map((k) => k.nama)), '["G1"]');
   tolak(api('hsSimpan', { kamar: K.G1, tamu: 'X', checkin: '2027-06-10', checkout: '2027-06-11' }, toko()), '', /Pilih kamar/);
   tolak(api('hsSimpanAtur', { kamar: [{ nama: '101', harga: 1, lokasi: 'bulan' }] }, adm()), '', /Lokasi/);
+  // Staff toko TANPA centang Staff Homestay: tidak memegang homestay sama sekali (sejak v2.18), laci toko tetap
+  const u = 'uji.tokosaja', k = kunci('sandiUjiTokoSaja9', u), rb = ok(api('buatAkun', { username: u, nama: 'Toko Saja', role: 'stafftoko' }, sa));
+  ok(api('aktivasi', { username: u, kode: rb.kode, kunci: k })); const ts = ok(api('masuk', { username: u, kunci: k })).token;
+  const p = ok(api('profil', {}, ts)).user;
+  assert.deepStrictEqual(p.unit, ['toko']); assert.deepStrictEqual(p.lokasi, []); assert.deepStrictEqual(p.laci, ['toko']);
+  ['hsPapan', 'hsDetail', 'hsSimpan', 'hsBayar', 'hsCheckout', 'rentalPapan', 'rentalSimpan'].forEach((a) => tolak(api(a, {}, ts), 'AKSES'));
+  ok(api('tokoHariIni', {}, ts));
+  tolak(api('kasSimpan', { lokasi: 'toko', unit: 'homestay', kategori: 'Kebersihan', jumlah: 10000 }, ts), 'AKSES', /tidak memegang laci/);
 });
 let grupAnna, grupJohn;
 cek('tutup kasir toko ikut menghitung uang tunai tamu homestay lokasi toko dan pengeluaran kas', () => {

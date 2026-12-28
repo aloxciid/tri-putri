@@ -18,7 +18,9 @@ ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
 const T = {};
 const masuk = () => [['admin', ''], ['stafftoko', ''], ['staffhomestay', 'gym']].forEach(([role, lokasi]) => {
   const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u);
-  if (!T[role]) { const r = ok(api('buatAkun', { username: u, nama: 'Uji ' + role, role, lokasi }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); }
+  // Staff toko juga memegang homestay toko lewat akses tambahan Staff Homestay (lokasi toko)
+  const x = role === 'stafftoko' ? { lokasi: 'toko', akses: ['staffhomestay'] } : { lokasi };
+  if (!T[role]) { const r = ok(api('buatAkun', Object.assign({ username: u, nama: 'Uji ' + role, role }, x), sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); }
   T[role] = ok(api('masuk', { username: u, kunci: k })).token;
 });
 masuk();

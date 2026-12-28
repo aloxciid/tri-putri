@@ -67,8 +67,9 @@ const cek = async (kode, fn) => {
   });
   await cek('S-03', async () => {
     const t = HASIL['_menu_uji.toko'], g = HASIL['_menu_uji.gym'], h = HASIL['_menu_uji.hstoko'], a = HASIL['_menu_uji.admin'], s = HASIL['_menu_' + b.user];
-    // Staff toko dan staff gym juga melayani homestay di lokasinya masing-masing
-    assert.ok(t && !t.some((x) => /Kasir Gym|Kelola Akun|Laporan/.test(x)) && t.includes('Papan Kamar'), 'menu staff toko: ' + t);
+    // Staff toko dan staff gym hanya usahanya sendiri; homestay hanya lewat akses tambahan Staff Homestay (sejak v2.18)
+    assert.ok(t && !t.some((x) => /Kasir Gym|Kelola Akun|Laporan|Papan Kamar|Rental/.test(x)) && t.includes('Catatan Toko'), 'menu staff toko: ' + t);
+    assert.ok(g && !g.some((x) => /Papan Kamar|Rental/.test(x)), 'staff gym tanpa akses homestay: ' + g);
     assert.ok(g && !g.some((x) => /Catatan Toko|Kelola Akun|Laporan/.test(x)), 'menu staff gym: ' + g);
     assert.ok(h && !h.some((x) => /Catatan Toko|Kasir Gym|Kelola Akun/.test(x)), 'menu staff homestay: ' + h);
     assert.ok(a && !a.some((x) => /Kelola Akun|Cek Keamanan|Arsip/.test(x)) && a.some((x) => /Laporan/.test(x)), 'menu admin: ' + a);

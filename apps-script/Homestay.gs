@@ -43,7 +43,8 @@ function lokasiPegang_(sesi, laci) {
   }
   var l = [];
   var tambah = function (x) { if (x && l.indexOf(x) === -1) l.push(x); };
-  if (punyaPeran_(sesi, 'stafftoko')) tambah('toko');
+  // Staff toko dan staff gym hanya memegang laci lokasinya; homestay hanya lewat peran (akses tambahan) Staff Homestay
+  if (laci && punyaPeran_(sesi, 'stafftoko')) tambah('toko');
   if (laci && punyaPeran_(sesi, 'staffgym')) tambah('gym');
   if (punyaPeran_(sesi, 'staffhomestay')) {
     // Lokasi Staff Homestay dibaca dari akunnya; yang belum diatur superadmin tidak menambah lokasi

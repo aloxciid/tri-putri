@@ -11,7 +11,8 @@
  */
 function rute_() {
   var S = ['superadmin'], A = ['superadmin', 'admin'], T = ['superadmin', 'admin', 'stafftoko'], G = ['superadmin', 'admin', 'staffgym'];
-  var H = ['superadmin', 'admin', 'staffhomestay', 'stafftoko', 'staffgym']; // homestay: staff toko dan gym di lokasinya masing-masing
+  var H = ['superadmin', 'admin', 'staffhomestay', 'stafftoko', 'staffgym']; // pengeluaran kas dan lonceng: semua staff (laci lokasinya)
+  var HS = ['superadmin', 'admin', 'staffhomestay']; // homestay dan rental: staff lain hanya lewat akses tambahan Staff Homestay
   return {
     masuk:         { f: aksiMasuk_, tulis: true, saring: saringMasuk_ },
     aktivasi:      { f: aksiAktivasi_, tulis: true, saring: saringMasuk_ },
@@ -77,28 +78,28 @@ function rute_() {
     notif:         { f: aksiNotif_, role: H },
     kasHapus:      { f: aksiKasHapus_, role: H, tulis: true },
 
-    hsPapan:       { f: aksiHsPapan_, role: H, unit: 'homestay' },
-    hsSimpan:      { f: aksiHsSimpan_, role: H, tulis: true, unit: 'homestay' },
-    hsCheckin:     { f: aksiHsCheckin_, role: H, tulis: true, unit: 'homestay' },
-    hsCheckout:    { f: aksiHsCheckout_, role: H, tulis: true, unit: 'homestay' },
-    hsBatal:       { f: aksiHsBatal_, role: H, tulis: true, unit: 'homestay' },
-    hsExtend:      { f: aksiHsExtend_, role: H, tulis: true, unit: 'homestay' },
-    hsPindah:      { f: aksiHsPindah_, role: H, tulis: true, unit: 'homestay' },
-    hsTambahan:    { f: aksiHsTambahan_, role: H, tulis: true, unit: 'homestay' },
-    hsKembali:     { f: aksiHsKembali_, role: H, tulis: true, unit: 'homestay' },
-    hsBayar:       { f: aksiHsBayar_, role: H, tulis: true, unit: 'homestay' },
-    hsHapusItem:   { f: aksiHsHapusItem_, role: H, tulis: true, unit: 'homestay' },
-    hsDetail:      { f: aksiHsDetail_, role: H, unit: 'homestay' },
+    hsPapan:       { f: aksiHsPapan_, role: HS, unit: 'homestay' },
+    hsSimpan:      { f: aksiHsSimpan_, role: HS, tulis: true, unit: 'homestay' },
+    hsCheckin:     { f: aksiHsCheckin_, role: HS, tulis: true, unit: 'homestay' },
+    hsCheckout:    { f: aksiHsCheckout_, role: HS, tulis: true, unit: 'homestay' },
+    hsBatal:       { f: aksiHsBatal_, role: HS, tulis: true, unit: 'homestay' },
+    hsExtend:      { f: aksiHsExtend_, role: HS, tulis: true, unit: 'homestay' },
+    hsPindah:      { f: aksiHsPindah_, role: HS, tulis: true, unit: 'homestay' },
+    hsTambahan:    { f: aksiHsTambahan_, role: HS, tulis: true, unit: 'homestay' },
+    hsKembali:     { f: aksiHsKembali_, role: HS, tulis: true, unit: 'homestay' },
+    hsBayar:       { f: aksiHsBayar_, role: HS, tulis: true, unit: 'homestay' },
+    hsHapusItem:   { f: aksiHsHapusItem_, role: HS, tulis: true, unit: 'homestay' },
+    hsDetail:      { f: aksiHsDetail_, role: HS, unit: 'homestay' },
     hsRiwayat:     { f: aksiHsRiwayat_, role: A, unit: 'homestay' },
     hsAtur:        { f: aksiHsAtur_, role: A, unit: 'homestay' },
-    rentalPapan:   { f: aksiRentalPapan_, role: H, unit: 'homestay' },
-    rentalDetail:  { f: aksiRentalDetail_, role: H, unit: 'homestay' },
-    rentalSimpan:  { f: aksiRentalSimpan_, role: H, tulis: true, unit: 'homestay' },
-    rentalPerpanjang: { f: aksiRentalPerpanjang_, role: H, tulis: true, unit: 'homestay' },
-    rentalKembali: { f: aksiRentalKembali_, role: H, tulis: true, unit: 'homestay' },
-    rentalBatal:   { f: aksiRentalBatal_, role: H, tulis: true, unit: 'homestay' },
-    rentalBayar:   { f: aksiRentalBayar_, role: H, tulis: true, unit: 'homestay' },
-    rentalGanti:   { f: aksiRentalGanti_, role: H, tulis: true, unit: 'homestay' },
+    rentalPapan:   { f: aksiRentalPapan_, role: HS, unit: 'homestay' },
+    rentalDetail:  { f: aksiRentalDetail_, role: HS, unit: 'homestay' },
+    rentalSimpan:  { f: aksiRentalSimpan_, role: HS, tulis: true, unit: 'homestay' },
+    rentalPerpanjang: { f: aksiRentalPerpanjang_, role: HS, tulis: true, unit: 'homestay' },
+    rentalKembali: { f: aksiRentalKembali_, role: HS, tulis: true, unit: 'homestay' },
+    rentalBatal:   { f: aksiRentalBatal_, role: HS, tulis: true, unit: 'homestay' },
+    rentalBayar:   { f: aksiRentalBayar_, role: HS, tulis: true, unit: 'homestay' },
+    rentalGanti:   { f: aksiRentalGanti_, role: HS, tulis: true, unit: 'homestay' },
     hsSimpanAtur:  { f: aksiHsSimpanAtur_, role: A, tulis: true, unit: 'homestay' },
     hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true, unit: 'homestay' },
 

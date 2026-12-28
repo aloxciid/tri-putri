@@ -1,7 +1,7 @@
 /* Rental motor: menu sendiri di kelompok Homestay, dipegang staff homestay sesuai lokasinya. */
 (function () {
   'use strict';
-  var h = A.h, P = A.halaman, HS = ['superadmin', 'admin', 'staffhomestay', 'stafftoko', 'staffgym'];
+  var h = A.h, P = A.halaman, HS = ['superadmin', 'admin', 'staffhomestay'];
   var segarkan = function () { A.buka(A.kini); };
   var geser = function (t, n) { return new Date(Date.parse(t + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); };
   var selisih = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); };

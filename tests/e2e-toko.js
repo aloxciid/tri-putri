@@ -13,6 +13,10 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   ok(api('aktivasi', { username: b.user, kode: b.kode, kunci: KB }));
   const sa = ok(api('masuk', { username: b.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa));
   ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa)).rahasia) }, sa));
+  { // Staff toko yang juga memegang homestay toko (akses tambahan), dipakai di akhir tes
+    const r = ok(api('buatAkun', { username: 'rina.toko', nama: 'Rina', role: 'stafftoko', akses: ['staffhomestay'], lokasi: 'toko' }, sa));
+    ok(api('aktivasi', { username: 'rina.toko', kode: r.kode, kunci: kunci('Kerang8Pantai', 'rina.toko') }));
+  }
   for (const [u, nama, role, sandi] of [['ani.toko', 'Ani', 'stafftoko', 'Kerang8Pantai'], ['budi.admin', 'Budi', 'admin', 'Pohon9Kelapa']]) {
     const r = ok(api('buatAkun', { lokasi: 'toko', username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
   }
@@ -152,10 +156,13 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   // Tombol kembali HP: dialog tertutup dulu, lalu halaman sebelumnya, lalu peringatan sebelum keluar
   const judul = () => hp.locator('h1#judul').innerText();
   await hp.reload(); await hp.waitForSelector('h1:text-is("Catatan Toko")'); await siap(hp); await nav(hp, 'Bon Pelanggan'); await siap(hp);
-  await hp.locator('nav.bawah button:has-text("Kamar")').click(); await siap(hp); assert.strictEqual(await judul(), 'Papan Kamar');
+  // Staff toko tanpa akses homestay: pintasan bawah Catatan, Bon, Galon (tanpa Kamar)
+  assert.deepStrictEqual(await hp.locator('nav.bawah button').allInnerTexts(), ['Catatan', 'Bon', 'Galon', 'Menu']);
+  await hp.locator('nav.bawah button:has-text("Galon")').click(); await siap(hp); assert.strictEqual(await judul(), 'Stok Galon');
   await hp.locator('nav.bawah button:has-text("Menu")').click(); await hp.waitForTimeout(250);
   await hp.goBack(); await hp.waitForTimeout(300);
-  assert.ok(!(await hp.evaluate(() => document.body.classList.contains('menu'))), 'kembali menutup menu samping'); assert.strictEqual(await judul(), 'Papan Kamar');
+  assert.ok(!(await hp.evaluate(() => document.body.classList.contains('menu'))), 'kembali menutup menu samping'); assert.strictEqual(await judul(), 'Stok Galon');
+  assert.strictEqual(await hp.locator('nav.samping button[data-ke="homestay"]').count(), 0, 'menu homestay tidak ada untuk staff toko');
   await hp.goBack(); await siap(hp); assert.strictEqual(await judul(), 'Bon Pelanggan', 'kembali ke halaman sebelumnya');
   await hp.locator('nav.bawah button:has-text("Catatan")').click(); await siap(hp);
   await hp.locator('.tombol-catat button:has-text("Transfer")').click(); await hp.locator('dialog').waitFor();
@@ -254,6 +261,13 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     lepas(); await pc.waitForSelector('.tanda-muat', { state: 'detached' });
     assert.ok(await pc.locator('form button[type=submit]').isEnabled()); assert.ok(!(await pc.locator('.langkah').first().evaluate((e) => e.inert)));
     await pc.unroute('**/api');
+  }
+  // Staff toko yang dicentang Staff Homestay (lokasi toko): menu Homestay dan pintasan Kamar ada
+  {
+    const rp = await buat({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await masuk(rp, 'rina.toko', 'Kerang8Pantai'); await rp.waitForSelector('nav.bawah button');
+    assert.deepStrictEqual(await rp.locator('nav.bawah button').allInnerTexts(), ['Catatan', 'Bon', 'Kamar', 'Menu']);
+    assert.ok(await rp.locator('nav.samping button[data-ke="homestay"]').count() === 1, 'menu homestay ada');
   }
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e toko lulus');

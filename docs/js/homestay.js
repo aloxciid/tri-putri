@@ -1,7 +1,7 @@
 /* TRI PUTRI HOMESTAY: papan kamar, kalender, tamu, riwayat, dan pengaturan. */
 (function () {
   'use strict';
-  var h = A.h, P = A.halaman, HS = ['superadmin', 'admin', 'staffhomestay', 'stafftoko', 'staffgym'], ADMIN = ['superadmin', 'admin'], GRUP = 'Homestay';
+  var h = A.h, P = A.halaman, HS = ['superadmin', 'admin', 'staffhomestay'], ADMIN = ['superadmin', 'admin'], GRUP = 'Homestay';
   var segarkan = function () { A.buka(A.kini); };
   var geser = function (t, n) { return new Date(Date.parse(t + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); };
   var malam = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000); };

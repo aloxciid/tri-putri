@@ -48,7 +48,7 @@ cek('stok gym yang sudah terjual tidak bisa ditarik lagi lewat catatan toko', ()
 });
 cek('gym membeli minuman sendiri lewat pengeluaran kas: stok bertambah, bukan biaya', () => {
   tolak(api('kasSimpan', { kategori: 'Stok minuman', lokasi: 'gym', unit: 'homestay', item: 'aqua', qty: 10, jumlah: 35000 }, adm()), '', /hanya untuk gym/);
-  tolak(api('kasSimpan', { kategori: 'Stok minuman', item: 'aqua', qty: 10, jumlah: 35000 }, toko()), '', /hanya untuk gym/);
+  tolak(api('kasSimpan', { kategori: 'Stok minuman', item: 'aqua', qty: 10, jumlah: 35000 }, toko()), 'AKSES', /tidak memegang laci/); // staff toko tanpa homestay
   const id = ok(api('kasSimpan', { kategori: 'Stok minuman', unit: 'gym', item: 'aqua', qty: 10, jumlah: 35000 }, gym())).id;
   assert.strictEqual(aqua().stok, 14); assert.strictEqual(tabel('Kas').find((k) => k.id === id).keterangan, '10 ' + aqua().nama);
   assert.strictEqual(ok(api('gymKasir', {}, adm())).keluar, 35000); // uang laci gym tetap berkurang

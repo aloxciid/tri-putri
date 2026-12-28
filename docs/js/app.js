@@ -24,7 +24,8 @@
   };
   var boleh = function (p) {
     if (!p || (p.role && !A.punya(p.role))) return false;
-    if (A.user && A.user.role === 'admin') { var u = unitHalaman(p); if (u && !A.pegangUnit(u)) return false; }
+    // Halaman satu usaha hanya untuk akun yang memegang usaha itu (admin terbatas; staff lewat peran dan akses tambahan)
+    var u = unitHalaman(p); if (u && A.user && A.user.role !== 'superadmin' && !A.pegangUnit(u)) return false;
     return true;
   };
 
@@ -202,7 +203,7 @@
 
   // Pintasan di bawah layar HP: halaman yang paling sering dipakai tiap role
   var PINTAS = {
-    stafftoko: [['toko', 'Catatan', 'catatan'], ['tokoBon', 'Bon', 'orang'], ['homestay', 'Kamar', 'kasur']],
+    stafftoko: [['toko', 'Catatan', 'catatan'], ['tokoBon', 'Bon', 'orang'], ['tokoStok', 'Galon', 'tetes']],
     staffgym: [['gym', 'Kasir', 'kasir'], ['gymMinuman', 'Minuman', 'gelas'], ['gymMember', 'Member', 'orang']],
     staffhomestay: [['homestay', 'Kamar', 'kasur'], ['rental', 'Motor', 'motor'], ['hsTamu', 'Tamu', 'orang']],
     admin: [['beranda', 'Beranda', 'beranda'], ['laporan', 'Laporan', 'grafik'], ['homestay', 'Kamar', 'kasur']]

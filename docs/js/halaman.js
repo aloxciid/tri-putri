@@ -35,7 +35,7 @@
     var admin = ['superadmin', 'admin'].indexOf(A.user.role) !== -1;
     var sapa = function (tgl) { return h('div.sapa-baris', h('p.sapaan', 'Halo, ' + A.user.nama), tgl && h('p.redup.sapa-tgl', A.tglPanjang(tgl))); };
     var unitK = function (k) { return /^toko/.test(k) ? 'toko' : /^gym/.test(k) ? 'gym' : /^(hs|homestay|rental)/.test(k) ? 'homestay' : ''; };
-    var boleh = function (k) { var p = A.halaman[k]; return p && (!p.role || A.punya(p.role)) && !(A.user.role === 'admin' && unitK(k) && !A.pegangUnit(unitK(k))); };
+    var boleh = function (k) { var p = A.halaman[k]; return p && (!p.role || A.punya(p.role)) && !(A.user.role !== 'superadmin' && unitK(k) && !A.pegangUnit(unitK(k))); };
     var buka = function (k) { return boleh(k) ? { type: 'button', onclick: function () { A.buka(k); } } : { type: 'button', disabled: true }; };
     if (!admin) {
       // Staff: pintasan ke halaman kerjanya, dikelompokkan per usaha
@@ -168,7 +168,7 @@
       return h('label.centang', { 'data-peran': x[0] }, cek[x[0]], x[1]);
     }));
     var kolomAkses = h('div.kolom', h('span', 'Akses tambahan (boleh kosong)'), daftarAkses,
-      h('small', 'Centang kalau orang ini juga bertugas di bagian lain. Menu bagian itu ikut terbuka di akunnya.'));
+      h('small', 'Centang kalau orang ini juga bertugas di bagian lain. Menu bagian itu ikut terbuka di akunnya. Staff Toko atau Staff Gym yang juga melayani tamu homestay: centang Staff Homestay, lalu pilih lokasinya.'));
     // Admin: usaha yang dipegang (bawaan ketiganya). Menu dan fiturnya tetap sama, hanya untuk usaha yang dicentang.
     var USAHA = [['toko', 'Toko Tri Putri'], ['gym', 'The Central Gym'], ['homestay', 'Tri Putri Homestay']], cekUnit = {};
     var daftarUnit = h('div.akses-tambahan.unit-admin', USAHA.map(function (x) {
