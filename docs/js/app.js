@@ -140,7 +140,7 @@
   var SUSUNAN = {
     toko: ['Toko', 10, 'Catatan harian', 'catatan'], tokoBon: ['Toko', 11, 'Bon pelanggan', 'struk'], tokoStok: ['Toko', 12, 'Stok galon', 'tetes'],
     tokoTutup: ['Toko', 13, 'Tutup kasir', 'kunci', 1], tokoRiwayat: ['Toko', 14, 'Riwayat', 'jam', 1], tokoAtur: ['Toko', 15, 'Pengaturan', 'atur', 1],
-    gym: ['Gym', 20, 'Kasir gym', 'kasir'], gymMinuman: ['Gym', 21, 'Kasir minuman', 'gelas'], gymMember: ['Gym', 22, 'Daftar member', 'orang'],
+    gym: ['Gym', 20, 'Kasir gym', 'kasir'], gymMinuman: ['Gym', 21, 'Kasir minuman', 'gelas'], gymMember: ['Gym', 22, 'Daftar member', 'orang'], gymScan: ['Gym', 22.5, 'Scan kartu member', 'pindai'],
     gymStok: ['Gym', 23, 'Stok minuman', 'kotak'], gymTutup: ['Gym', 24, 'Tutup kasir', 'kunci', 1], gymRiwayat: ['Gym', 25, 'Riwayat', 'jam', 1], gymAtur: ['Gym', 26, 'Pengaturan', 'atur', 1],
     homestay: ['Homestay', 30, 'Papan kamar', 'kasur'], hsLangsung: ['Homestay', 31, 'Reservasi langsung', 'tambahKal'], hsKalender: ['Homestay', 32, 'Kalender', 'kalender'],
     hsTamu: ['Homestay', 33, 'Daftar tamu', 'orang'], rental: ['Homestay', 34, 'Rental motor', 'motor'], hsRiwayat: ['Homestay', 35, 'Riwayat', 'jam', 1], hsAtur: ['Homestay', 36, 'Pengaturan', 'atur', 1],

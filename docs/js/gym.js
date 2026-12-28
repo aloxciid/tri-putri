@@ -138,7 +138,9 @@
 
   // ---------- Kartu member ----------
   // Digital (dikirim lewat WhatsApp setiap daftar/perpanjang, berisi masa berlaku) dan permanen (dicetak sekali, tanpa tanggal).
-  var tglKartu = function (t) { return t ? new Date(t + 'T00:00:00Z').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '-'; };
+  var tglKartu = function (t, en) { return t ? new Date(t + 'T00:00:00Z').toLocaleDateString(en ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '-'; };
+  // Member Foreigner dan KITAS/KITAB menerima kartu dan pesan berbahasa Inggris; Local berbahasa Indonesia
+  var kartuInggris = function (m) { return !!m.kategori && m.kategori !== 'local'; };
   var tautanKartu = function (nomor) { return location.origin + location.pathname + '#member-' + nomor; };
   function gambarKartu(m, digital) {
     var W = 1012, H = 638, k = document.createElement('canvas'); k.width = W; k.height = H;
@@ -155,8 +157,9 @@
     teks(digital ? 'MEMBER' : 'MEMBER CARD', W - 60, 100, 26, '#e3bd45', true, 'right');
     teks(pas(m.nama.toUpperCase(), 58, 560, true), 64, 292, 58, '#ffffff', true);
     teks('No. ' + (m.nomor || '-'), 66, 352, 40, '#e3bd45', true);
-    var baris = digital ? [['Paket', (m.paket || '-') + ' · ' + (m.kategoriNama || '')], ['Mulai', tglKartu(m.mulai)], ['Berlaku s.d.', tglKartu(m.sampai)]]
-      : [['Kategori', m.kategoriNama || '-'], ['', 'Kartu pribadi, tidak dapat dipinjamkan.'], ['', 'Masa berlaku dicek di resepsionis.']];
+    var en = kartuInggris(m);
+    var baris = digital ? [[en ? 'Package' : 'Paket', (m.paket || '-') + ' · ' + (m.kategoriNama || '')], [en ? 'Start' : 'Mulai', tglKartu(m.mulai, en)], [en ? 'Valid until' : 'Berlaku s.d.', tglKartu(m.sampai, en)]]
+      : [[en ? 'Category' : 'Kategori', m.kategoriNama || '-'], ['', en ? 'Personal card, not transferable.' : 'Kartu pribadi, tidak dapat dipinjamkan.'], ['', en ? 'Validity is checked at reception.' : 'Masa berlaku dicek di resepsionis.']];
     baris.forEach(function (b, j) {
       var y = 440 + j * 48;
       if (b[0]) { teks(b[0], 66, y, 26, '#a79f8b'); teks(pas(b[1], 28, 360, j === 2 && digital), 250, y, 28, j === 2 && digital ? '#e3bd45' : '#ece6d6', j === 2 && digital); }
@@ -167,7 +170,7 @@
     c.fillStyle = '#ffffff'; c.beginPath(); if (c.roundRect) c.roundRect(x0, y0, kotak, kotak, 18); else c.rect(x0, y0, kotak, kotak); c.fill();
     c.fillStyle = '#000000';
     mat.forEach(function (r, y) { r.forEach(function (v, x) { if (v) c.fillRect(x0 + tepi + x * s, y0 + tepi + y * s, s, s); }); });
-    teks('Pindai untuk cek member', x0 + kotak / 2, y0 + kotak + 38, 20, '#a79f8b', false, 'center');
+    teks(en ? 'Scan to check membership' : 'Pindai untuk cek member', x0 + kotak / 2, y0 + kotak + 38, 20, '#a79f8b', false, 'center');
     k.setAttribute('role', 'img'); k.setAttribute('aria-label', 'Kartu member ' + m.nama + ', nomor ' + m.nomor);
     return k;
   }
@@ -185,7 +188,9 @@
   function kartuMember(m) {
     if (!m.nomor) { A.pesan('Member ini belum punya nomor. Minta admin menjalankan setup sekali.', true); return; }
     var kanvas = gambarKartu(m, true);
-    var pesanWa = 'Halo ' + m.nama + ', ini kartu member The Central Gym Anda. No. ' + m.nomor + ', berlaku sampai ' + tglKartu(m.sampai) + '. Tunjukkan kartu ini saat datang. Terima kasih!';
+    var pesanWa = kartuInggris(m)
+      ? 'Hi ' + m.nama + ', here is your The Central Gym membership card. No. ' + m.nomor + ', valid until ' + tglKartu(m.sampai, true) + '. Please show this card when you visit. Thank you!'
+      : 'Halo ' + m.nama + ', ini kartu member The Central Gym Anda. No. ' + m.nomor + ', berlaku sampai ' + tglKartu(m.sampai) + '. Tunjukkan kartu ini saat datang. Terima kasih!';
     var dlg = A.dialog('Kartu member ' + m.nama, h('div.kartu-dialog', h('div.kartu-pratinjau', kanvas),
       h('p.redup', 'Kartu digital berisi masa berlaku terbaru. Kirim ke member setiap daftar atau perpanjang, jadi tidak perlu mencetak kartu baru.'),
       h('button.utama.lebar', { type: 'button', onclick: function () { kanvas.toBlob(function (b) { A.bagikanBerkas(b, 'Kartu-member-' + m.nomor + '.png', pesanWa); }); } }, 'Kirim kartu (WhatsApp, dll.)'),
@@ -196,7 +201,7 @@
   A.kartuMember = kartuMember;
   var dataKartu = function (t, d) {
     var m = ((d && d.member) || []).filter(function (x) { return x.id === t.memberId; })[0] || {};
-    return { nama: t.nama, nomor: m.nomor || '', kategoriNama: t.kategoriNama, paket: t.paketNama, mulai: t.mulai, sampai: m.sampai || t.sampai, hp: m.hp || '' };
+    return { nama: t.nama, nomor: m.nomor || '', kategori: m.kategori || t.kategori, kategoriNama: t.kategoriNama, paket: t.paketNama, mulai: t.mulai, sampai: m.sampai || t.sampai, hp: m.hp || '' };
   };
 
   function barisKunjungan(t, d, opsi) {
@@ -267,7 +272,7 @@
       h('div.aksi-member',
         h('button.utama', { type: 'button', onclick: function () { dlg.close(); A.api('gymHariIni').then(function (x) { formMember(x, { member: x.member.filter(function (y) { return y.id === m.id; })[0] }); }); } }, 'Perpanjang'),
         h('button', { type: 'button', onclick: function () {
-          kartuMember({ nama: m.nama, nomor: m.nomor, kategoriNama: m.kategoriNama, paket: akhir.paketNama, mulai: akhir.mulai, sampai: m.sampai, hp: m.hp });
+          kartuMember({ nama: m.nama, nomor: m.nomor, kategori: m.kategori, kategoriNama: m.kategoriNama, paket: akhir.paketNama, mulai: akhir.mulai, sampai: m.sampai, hp: m.hp });
         } }, 'Kartu member'),
         m.hp && A.tombolWa(m.aktif && m.sisa > 3 ? 'WhatsApp' : 'Ingatkan', m.hp, function () { return m.aktif && m.sisa > 3 ? 'Halo ' + m.nama + ', ' : pengingatGym(m); })),
       h('h3', 'Riwayat paket (' + (m.riwayat || []).length + ')'),
@@ -303,7 +308,8 @@
         baris: item, kosong: 'Tidak ada member di sini.' });
       return h('div.sempit.halaman-member',
         h('div.member-atas', h('div.member-ringkas', h('b', String(aktif.length)), h('span', 'member aktif'), segera.length > 0 && h('span.tanda.awas', segera.length + ' hampir habis')),
-          h('button.utama', { type: 'button', onclick: function () { A.api('gymHariIni').then(function (x) { formMember(x); }); } }, '+ Daftar member baru')),
+          h('div.member-tombol', h('button.scan-kartu', { type: 'button', onclick: function () { A.buka('gymScan'); } }, A.ikon('pindai'), 'Scan kartu'),
+            h('button.utama', { type: 'button', onclick: function () { A.api('gymHariIni').then(function (x) { formMember(x); }); } }, '+ Daftar member baru'))),
         daftar);
     });
   } };
@@ -392,6 +398,103 @@
               } }, 'Hapus'))));
         } }));
     });
+  } };
+
+  // ---------- Scan kartu member (kamera) ----------
+  // Android: pembaca QR bawaan browser (BarcodeDetector). iPhone dan lainnya: jsQR yang dimuat dari aplikasi sendiri.
+  P.gymScan = { nama: 'Scan Kartu Member', label: 'Scan kartu member', grup: GRUP, urut: 22.5, role: GYM, isi: function () {
+    var video = h('video.kamera-video', { autoplay: true, 'aria-label': 'Gambar kamera' });
+    video.muted = true; video.setAttribute('playsinline', ''); video.setAttribute('muted', '');
+    var bingkai = h('div.kamera-bingkai', { hidden: true }, video, h('span.kamera-bidik', { 'aria-hidden': 'true' }));
+    var status = h('div.kamera-status', { role: 'status' }), hasil = h('div.hasil-scan', { 'aria-live': 'polite' });
+    var kanvas = document.createElement('canvas'), gbr = kanvas.getContext('2d', { willReadFrequently: true });
+    var stream = null, aktif = false, detektor = null, daftar = null, terakhirSalah = '';
+    var nomorKetik = h('input', { inputmode: 'numeric', maxlength: 10, placeholder: 'Misalnya 0001', autocomplete: 'off' });
+    var tulis = function (isi) { A.ganti(status, isi); };
+    var tombolLagi = function () { return h('button', { type: 'button', onclick: mulai }, A.ikon('pindai'), 'Scan lagi'); };
+    function berhenti() {
+      aktif = false;
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+      video.srcObject = null;
+    }
+    // Isi QR kartu: alamat aplikasi + "#member-0001". Nomor yang diketik langsung juga diterima.
+    function nomorDari(teks) {
+      var m = /#member-(\w{1,10})\s*$/.exec(teks || '') || /^\s*(?:no\.?\s*)?(\d{1,10})\s*$/i.exec(teks || '');
+      return m ? m[1] : '';
+    }
+    function tampilkan(nomor) {
+      berhenti(); bingkai.hidden = true; tulis(null);
+      A.ganti(hasil, A.tandaMuat('Mencari member No. ' + nomor + '…'));
+      (daftar ? Promise.resolve(daftar) : A.api('gymMember').then(function (d) { daftar = d; return d; })).then(function (d) {
+        var bersih = function (x) { return String(x || '').replace(/^0+/, ''); };
+        var m = d.member.filter(function (x) { return x.nomor && bersih(x.nomor) === bersih(nomor); })[0];
+        if (!m) {
+          A.ganti(hasil, h('div.kartu-scan.kurang', h('p.hasil-kas.kurang', 'TIDAK DITEMUKAN'), h('p', 'Tidak ada member dengan No. ' + nomor + '.')), h('div.aksi-member', tombolLagi()));
+          return;
+        }
+        var kelas = m.aktif ? (m.sisa <= 3 ? 'lebih' : 'pas') : 'kurang';
+        A.ganti(hasil,
+          h('div.kartu-scan.' + kelas,
+            h('p.hasil-kas.' + kelas, m.aktif ? 'AKTIF · sisa ' + m.sisa + ' hari' : 'SUDAH HABIS'),
+            h('b.nama-scan', m.nama),
+            h('span', 'No. ' + m.nomor + ' · ' + m.kategoriNama),
+            m.sampai && h('span', (m.aktif ? 'Berlaku sampai ' : 'Habis sejak ') + A.tglPanjang(m.sampai)),
+            m.aktif && m.sisa <= 3 && h('span.redup', 'Masa aktif hampir habis. Tawarkan perpanjangan.')),
+          h('div.aksi-member.dua',
+            h('button.utama', { type: 'button', onclick: function () { A.cariMemberAwal = m.nomor; A.buka('gymMember'); } }, m.aktif ? 'Buka detail member' : 'Perpanjang / buka detail'),
+            tombolLagi()));
+      }, function (e) { A.ganti(hasil, h('p.galat', e.message), h('div.aksi-member', tombolLagi())); });
+    }
+    function lanjut() { if (aktif) setTimeout(pindai, 180); }
+    function pindai() {
+      if (!aktif) return;
+      if (!video.isConnected) { berhenti(); return; } // halaman sudah ditinggalkan: matikan kamera
+      if (video.readyState < 2 || !video.videoWidth) { lanjut(); return; }
+      var baca = detektor ? detektor.detect(video).then(function (r) { return r.length ? r[0].rawValue : ''; }) : new Promise(function (ok) {
+        var w = video.videoWidth, t = video.videoHeight, sk = Math.min(1, 720 / Math.max(w, t));
+        kanvas.width = Math.round(w * sk); kanvas.height = Math.round(t * sk);
+        gbr.drawImage(video, 0, 0, kanvas.width, kanvas.height);
+        var img = gbr.getImageData(0, 0, kanvas.width, kanvas.height), k = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+        ok(k ? k.data : '');
+      });
+      baca.then(function (teks) {
+        if (!aktif) return;
+        var n = nomorDari(teks);
+        if (n) { if (navigator.vibrate) navigator.vibrate(60); tampilkan(n); return; }
+        if (teks && teks !== terakhirSalah) { terakhirSalah = teks; tulis(h('p.galat', 'Kode QR ini bukan kartu member The Central Gym.')); }
+        lanjut();
+      }, lanjut);
+    }
+    function mulai() {
+      berhenti(); A.ganti(hasil); terakhirSalah = '';
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { tulis(h('p.galat', 'Kamera tidak tersedia di browser ini. Ketik nomor member di bawah.')); return; }
+      bingkai.hidden = false; tulis(A.tandaMuat('Membuka kamera…'));
+      var siapPembaca = (window.BarcodeDetector && BarcodeDetector.getSupportedFormats ? BarcodeDetector.getSupportedFormats().catch(function () { return []; }) : Promise.resolve([]))
+        .then(function (f) { detektor = f.indexOf('qr_code') !== -1 ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null; return detektor ? null : A.muatSkrip('js/jsqr.js'); });
+      var kamera = navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      Promise.all([siapPembaca, kamera]).then(function (x) {
+        stream = x[1];
+        if (!video.isConnected) { berhenti(); return; }
+        video.srcObject = stream;
+        return video.play();
+      }).then(function () {
+        if (!stream) return;
+        aktif = true; tulis(h('p.redup', 'Arahkan kamera ke kode QR di kartu member. Hasilnya muncul otomatis.')); pindai();
+      }).catch(function (e) {
+        berhenti(); bingkai.hidden = true;
+        tulis(h('div.galat-muat', h('p.galat', e && e.name === 'NotAllowedError' ? 'Izin kamera ditolak. Izinkan kamera untuk aplikasi ini di pengaturan browser, atau ketik nomor member di bawah.'
+          : e && e.name === 'NotFoundError' ? 'Kamera tidak ditemukan di perangkat ini. Ketik nomor member di bawah.' : 'Kamera tidak bisa dibuka. ' + ((e && e.message) || '')), h('button', { type: 'button', onclick: mulai }, 'Coba lagi')));
+      });
+    }
+    setTimeout(mulai, 60); // tunggu halaman tampil dulu
+    return h('div.sempit.halaman-scan',
+      bingkai, status, hasil,
+      h('details.ketik-nomor', h('summary', 'Kartu tidak terbaca? Ketik nomor member'),
+        A.form([A.kolom('Nomor member', nomorKetik)], 'Cari member', function () {
+          var n = nomorDari(nomorKetik.value);
+          if (!n) throw new Error('Isi nomor member, misalnya 0001.');
+          tampilkan(n);
+        })));
   } };
 
   P.gymStok = { nama: 'Stok Minuman', label: 'Stok minuman', grup: GRUP, urut: 24, role: GYM, isi: function () { return A.layarStok('gymStok', 'gymOpname'); } };

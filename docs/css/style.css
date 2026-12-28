@@ -1388,3 +1388,19 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .sedang-muat { opacity: .4; filter: grayscale(.4); transition: opacity .15s; pointer-events: none; }
 .galat-muat { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0 12px; }
 .galat-muat .galat { margin: 0; }
+
+/* Scan kartu member */
+.halaman-scan { display: grid; gap: 12px; }
+.kamera-bingkai { position: relative; width: 100%; max-width: 440px; aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 18px; background: #000; }
+.kamera-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.kamera-bidik { position: absolute; inset: 16%; border: 3px solid rgba(255, 255, 255, .9); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .35); }
+.kamera-status { text-align: center; }
+.kamera-status .tanda-muat { justify-content: center; }
+.kartu-scan { display: grid; gap: 4px; justify-items: center; padding: 20px 16px; border: 1px solid var(--garis); border-radius: 16px; background: var(--kertas); text-align: center; }
+.kartu-scan .hasil-kas { width: 100%; margin: 0 0 8px; }
+.nama-scan { font-size: 24px; line-height: 1.2; }
+.hasil-scan .aksi-member { margin-top: 10px; }
+.hasil-scan button .ikon, .scan-kartu .ikon { width: 20px; height: 20px; margin-right: 6px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ketik-nomor { padding: 2px 14px 6px; border: 1px solid var(--garis); border-radius: 12px; background: var(--kertas); }
+.ketik-nomor > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.member-tombol { display: flex; flex-wrap: wrap; gap: 8px; }

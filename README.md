@@ -139,6 +139,9 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 ## Gym: satuan, kemasan, dan kartu member
 
+- **Scan kartu member** (menu Gym, dan tombol Scan kartu di Daftar Member): kamera HP membaca QR di kartu dan langsung menampilkan status member (aktif/sisa hari atau sudah habis). Android memakai pembaca QR bawaan browser; iPhone memakai jsQR (Apache-2.0, `docs/js/jsqr.js`) yang dimuat dari aplikasi sendiri hanya saat halaman ini dibuka. Kalau kamera tidak diizinkan, nomor member bisa diketik.
+- Kartu digital dan pesan kirim kartu berbahasa Inggris untuk Foreigner dan KITAS/KITAB, bahasa Indonesia untuk Local.
+
 - **Satuan dan kemasan** (Pengaturan Gym → Minuman & barang): setiap barang punya satuan dasar (botol, kaleng, sachet, gelas, ...) dan boleh punya satu kemasan besar dengan isi dan harga sendiri (misalnya box isi 12 sachet Rp250.000). Stok selalu dalam satuan dasar; menjual 1 box mengurangi 12 sachet, menghapus penjualannya mengembalikan 12. Barang datang bisa diisi per kemasan. Modal kemasan kosong = modal satuan × isi. Protein ready to drink dicatat sebagai barang tanpa stok dengan satuan gelas.
 - **Nomor member** urut (0001, 0002, ...) untuk kartu; member lama diberi nomor saat setup dijalankan.
 - **Kartu member**: dari detail member atau tombol "Kartu" di catatan paket. Kartu digital (gambar berisi paket, tanggal mulai, masa berlaku, dan kode QR) dikirim lewat menu bagikan HP, jadi tidak perlu mencetak kartu baru setiap perpanjang. Kartu permanen (tanpa tanggal) dicetak sekali, ukuran kartu 85,6 × 54 mm. Kode QR membuka data member itu di aplikasi (#member-0001) bagi staff yang sudah masuk.
@@ -206,6 +209,7 @@ node tests/backend.test.js   # server, di atas tiruan layanan Google
 node tests/e2e.js            # browser (perlu Playwright)
 node tests/skenario.test.js         # skenario tes per kode (S-, A-, T-, G-, H-, L-, AR-) di server tiruan
 node tests/skenario-tampilan.js     # skenario tampilan (V-) di browser; hasil di tests/out/skenario-*.json
+node tests/e2e-scan.js              # scan kartu member dengan kamera palsu (QR) dan pesan kartu dua bahasa
 node tests/server.js         # coba di http://localhost:8080
 ```
 

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.13.2', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.14.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -66,6 +66,7 @@
   var IKON = {
     user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10',
     gembok: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+    pindai: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10',
     cari: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
     mata: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
     lonceng: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
@@ -96,6 +97,26 @@
     uang: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6.5 12h.01M17.5 12h.01',
     tambahKal: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 12.5v5M9.5 15h5',
     akun: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5'
+  };
+  /** Muat skrip tambahan hanya saat dibutuhkan (misalnya pembaca QR). Hanya berkas di daftar ini yang boleh (Trusted Types). */
+  var SKRIP_BOLEH = ['js/jsqr.js'], kebijakanSkrip = null, skripDimuat = {};
+  A.muatSkrip = function (src) {
+    if (skripDimuat[src]) return skripDimuat[src];
+    skripDimuat[src] = new Promise(function (ok, gagal) {
+      if (SKRIP_BOLEH.indexOf(src) === -1) { gagal(new Error('Skrip tidak diizinkan.')); return; }
+      if (!kebijakanSkrip && window.trustedTypes && trustedTypes.createPolicy) {
+        kebijakanSkrip = trustedTypes.createPolicy('triputri-skrip', { createScriptURL: function (u) {
+          if (SKRIP_BOLEH.indexOf(String(u).split('?')[0]) === -1) throw new Error('Skrip tidak diizinkan.');
+          return u;
+        } });
+      }
+      var s = document.createElement('script'), url = src + '?v=' + A.VERSI;
+      s.src = kebijakanSkrip ? kebijakanSkrip.createScriptURL(url) : url;
+      s.onload = function () { ok(); };
+      s.onerror = function () { delete skripDimuat[src]; s.remove(); gagal(new Error('Gagal memuat. Periksa internet lalu coba lagi.')); };
+      document.head.appendChild(s);
+    });
+    return skripDimuat[src];
   };
   A.ikon = function (nama) {
     var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
