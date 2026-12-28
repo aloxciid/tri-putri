@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.11.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.12.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -106,7 +106,10 @@ var TABEL_BULANAN = {
   Hs_Tambahan: { kolom: 'arsip' },
   Hs_Rental: { kolom: 'arsip' },
   Hs_Bayar: { kolom: 'arsip', syarat: function (r) { return r.metode !== 'tunai' || r.tutup !== ''; } },
-  Biaya: { kolom: 'tanggal' }
+  Biaya: { kolom: 'tanggal' },
+  // Daftar foto nota/bukti ikut diarsip menurut bulan dibuat. Foto kamar tetap di database utama (selalu ditampilkan);
+  // foto dengan nomor lama (tanpa bulan) juga tetap, karena hanya bisa dicari di database utama.
+  Foto: { kolom: 'dibuat', syarat: function (r) { return r.jenis !== 'kamar' && /^F\d{6}-/.test(r.id); } }
 };
 
 // Dijalankan setelah satu bulan selesai diarsip: fn(bulan, ssArsip). Dipakai untuk menyimpan rekap.

@@ -141,6 +141,12 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Nomor member** urut (0001, 0002, ...) untuk kartu; member lama diberi nomor saat setup dijalankan.
 - **Kartu member**: dari detail member atau tombol "Kartu" di catatan paket. Kartu digital (gambar berisi paket, tanggal mulai, masa berlaku, dan kode QR) dikirim lewat menu bagikan HP, jadi tidak perlu mencetak kartu baru setiap perpanjang. Kartu permanen (tanpa tanggal) dicetak sekali, ukuran kartu 85,6 × 54 mm. Kode QR membuka data member itu di aplikasi (#member-0001) bagi staff yang sudah masuk.
 
+## Arsip bulanan dan umur database
+
+- Tanggal 5 setiap bulan, bulan yang sudah lewat dipindah ke file `Arsip_YYYY-MM` (tanggal 1–5 bulan berjalan tetap di database utama). Database utama hanya berisi data yang masih berjalan, jadi tidak membesar dari tahun ke tahun.
+- Sejak v2.12, daftar foto nota/bukti ikut diarsip. Nomor foto memuat bulannya (`F202701-…`), jadi foto yang sudah diarsip tetap dibuka langsung dari arsip bulan itu. Foto kamar dan foto bernomor lama tetap di database utama.
+- Tabel yang sengaja tidak diarsip karena harus selalu ada: akun, pengaturan, pelanggan bon, supplier, member gym, rekap bulanan, indeks arsip.
+
 ## Rental motor
 
 Menu sendiri (Homestay → Rental motor). Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym, dan diurus staff homestay mana pun.

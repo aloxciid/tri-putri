@@ -16,16 +16,31 @@ function simpanFoto_(b64, unit, jenis, sesi) {
   if (!tipe) throw tolak_('File ini bukan foto JPG atau WebP.');
   if (bytes.length > APP.MAKS_FOTO) throw tolak_('Foto terlalu besar. Pilih ulang fotonya.');
 
-  var bulan = bulanIni_(), id = 'F' + acakHex_().slice(0, 16);
+  // Nomor foto memuat bulannya (F202701-…), supaya foto yang sudah diarsip bisa dicari langsung di arsip bulan itu
+  var bulan = bulanIni_(), id = 'F' + bulan.replace('-', '') + '-' + acakHex_().slice(0, 12);
   var folder = subfolder_(subfolder_(folderUtama_(), 'Foto'), bulan);
   var file = folder.createFile(Utilities.newBlob(bytes, tipe, bulan + '_' + jenis + '_' + id + (tipe === 'image/webp' ? '.webp' : '.jpg')));
   tambahBaris_('Foto', [{ id: id, unit: unit, jenis: jenis, fileId: file.getId(), tipe: tipe, ukuran: String(bytes.length), oleh: sesi.u, dibuat: sekarangIso_() }]);
   return id;
 }
 
+var FOTO_LAMA = /^F[0-9a-f]{16}$/, FOTO_BULAN = /^F(\d{4})(\d{2})-[0-9a-f]{12}$/;
+
+/** Cari data foto: di database utama, lalu (foto nota/bukti yang sudah diarsip) di arsip bulan pembuatannya. */
+function cariFoto_(id) {
+  if (!FOTO_LAMA.test(id) && !FOTO_BULAN.test(id)) return null;
+  var f = bacaTabel_('Foto').filter(function (x) { return x.id === id; })[0];
+  var m = !f && FOTO_BULAN.exec(id);
+  if (m) {
+    var idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === m[1] + '-' + m[2]; })[0];
+    var ss = idx && bukaSS_(idx.fileId);
+    if (ss && ss.getSheetByName('Foto')) f = bacaTabel_('Foto', ss).filter(function (x) { return x.id === id; })[0];
+  }
+  return f || null;
+}
+
 function aksiLihatFoto_(d, sesi) {
-  var id = String(d.id || '');
-  var f = /^F[0-9a-f]{16}$/.test(id) && bacaTabel_('Foto').filter(function (x) { return x.id === id; })[0];
+  var id = String(d.id || ''), f = cariFoto_(id);
   if (!f) throw tolak_('Foto tidak ditemukan.');
   if (unitSesi_(sesi).indexOf(f.unit) === -1 && !(f.unit === 'umum' && ROLE[sesi.r].umum)) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
   return { tipe: f.tipe, isi: Utilities.base64Encode(DriveApp.getFileById(f.fileId).getBlob().getBytes()) };

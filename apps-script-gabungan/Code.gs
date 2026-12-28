@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.11.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.12.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -109,7 +109,10 @@ var TABEL_BULANAN = {
   Hs_Tambahan: { kolom: 'arsip' },
   Hs_Rental: { kolom: 'arsip' },
   Hs_Bayar: { kolom: 'arsip', syarat: function (r) { return r.metode !== 'tunai' || r.tutup !== ''; } },
-  Biaya: { kolom: 'tanggal' }
+  Biaya: { kolom: 'tanggal' },
+  // Daftar foto nota/bukti ikut diarsip menurut bulan dibuat. Foto kamar tetap di database utama (selalu ditampilkan);
+  // foto dengan nomor lama (tanpa bulan) juga tetap, karena hanya bisa dicari di database utama.
+  Foto: { kolom: 'dibuat', syarat: function (r) { return r.jenis !== 'kamar' && /^F\d{6}-/.test(r.id); } }
 };
 
 // Dijalankan setelah satu bulan selesai diarsip: fn(bulan, ssArsip). Dipakai untuk menyimpan rekap.
@@ -1048,7 +1051,8 @@ var SISTEM = { id: 'SISTEM', username: 'sistem' };
 function isiBaris_(nama, r) { return JSON.stringify(SKEMA[nama].map(function (k) { return r[k]; })); }
 
 function sidikArsip_(ss) {
-  return hmac_('arsip', Object.keys(TABEL_BULANAN).map(function (t) {
+  // Foto baru ikut diarsip sejak v2.12: arsip lama tanpa sheet Foto tetap punya sidik yang sama
+  return hmac_('arsip', Object.keys(TABEL_BULANAN).filter(function (t) { return t !== 'Foto' || ss.getSheetByName(t); }).map(function (t) {
     return ss.getSheetByName(t) ? t + bacaTabel_(t, ss).map(function (r) { return isiBaris_(t, r); }).join('\n') : t;
   }).join('\n\n'));
 }
@@ -1265,16 +1269,31 @@ function simpanFoto_(b64, unit, jenis, sesi) {
   if (!tipe) throw tolak_('File ini bukan foto JPG atau WebP.');
   if (bytes.length > APP.MAKS_FOTO) throw tolak_('Foto terlalu besar. Pilih ulang fotonya.');
 
-  var bulan = bulanIni_(), id = 'F' + acakHex_().slice(0, 16);
+  // Nomor foto memuat bulannya (F202701-…), supaya foto yang sudah diarsip bisa dicari langsung di arsip bulan itu
+  var bulan = bulanIni_(), id = 'F' + bulan.replace('-', '') + '-' + acakHex_().slice(0, 12);
   var folder = subfolder_(subfolder_(folderUtama_(), 'Foto'), bulan);
   var file = folder.createFile(Utilities.newBlob(bytes, tipe, bulan + '_' + jenis + '_' + id + (tipe === 'image/webp' ? '.webp' : '.jpg')));
   tambahBaris_('Foto', [{ id: id, unit: unit, jenis: jenis, fileId: file.getId(), tipe: tipe, ukuran: String(bytes.length), oleh: sesi.u, dibuat: sekarangIso_() }]);
   return id;
 }
 
+var FOTO_LAMA = /^F[0-9a-f]{16}$/, FOTO_BULAN = /^F(\d{4})(\d{2})-[0-9a-f]{12}$/;
+
+/** Cari data foto: di database utama, lalu (foto nota/bukti yang sudah diarsip) di arsip bulan pembuatannya. */
+function cariFoto_(id) {
+  if (!FOTO_LAMA.test(id) && !FOTO_BULAN.test(id)) return null;
+  var f = bacaTabel_('Foto').filter(function (x) { return x.id === id; })[0];
+  var m = !f && FOTO_BULAN.exec(id);
+  if (m) {
+    var idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === m[1] + '-' + m[2]; })[0];
+    var ss = idx && bukaSS_(idx.fileId);
+    if (ss && ss.getSheetByName('Foto')) f = bacaTabel_('Foto', ss).filter(function (x) { return x.id === id; })[0];
+  }
+  return f || null;
+}
+
 function aksiLihatFoto_(d, sesi) {
-  var id = String(d.id || '');
-  var f = /^F[0-9a-f]{16}$/.test(id) && bacaTabel_('Foto').filter(function (x) { return x.id === id; })[0];
+  var id = String(d.id || ''), f = cariFoto_(id);
   if (!f) throw tolak_('Foto tidak ditemukan.');
   if (unitSesi_(sesi).indexOf(f.unit) === -1 && !(f.unit === 'umum' && ROLE[sesi.r].umum)) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
   return { tipe: f.tipe, isi: Utilities.base64Encode(DriveApp.getFileById(f.fileId).getBlob().getBytes()) };

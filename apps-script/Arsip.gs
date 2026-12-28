@@ -28,7 +28,8 @@ var SISTEM = { id: 'SISTEM', username: 'sistem' };
 function isiBaris_(nama, r) { return JSON.stringify(SKEMA[nama].map(function (k) { return r[k]; })); }
 
 function sidikArsip_(ss) {
-  return hmac_('arsip', Object.keys(TABEL_BULANAN).map(function (t) {
+  // Foto baru ikut diarsip sejak v2.12: arsip lama tanpa sheet Foto tetap punya sidik yang sama
+  return hmac_('arsip', Object.keys(TABEL_BULANAN).filter(function (t) { return t !== 'Foto' || ss.getSheetByName(t); }).map(function (t) {
     return ss.getSheetByName(t) ? t + bacaTabel_(t, ss).map(function (r) { return isiBaris_(t, r); }).join('\n') : t;
   }).join('\n\n'));
 }
