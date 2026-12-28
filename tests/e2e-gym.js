@@ -189,6 +189,19 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(await pc.locator('.baris-ringkas:has-text("Laba minuman")').innerText(), /Rp36\.000/); // 50.000 − 14.000 (yang lain belum punya modal)
   assert.match(await pc.locator('p.galat').innerText(), /belum punya harga modal/); await foto(pc, 'g17-laba-minuman');
 
+  { // Ubah penjualan minuman: 1 botol tidak jadi dibeli, stok kembali
+    const tg = ok(api('masuk', { username: 'dewi.gym', kunci: kunci('Kerang8Pantai', 'dewi.gym') })).token;
+    const st = () => ok(api('gymStok', {}, tg)).barang.find((x) => x.id === 'coca').stok, s0 = st();
+    const nota = ok(api('gymJual', { isi: [{ id: 'coca', jumlah: 2 }], metode: 'tunai' }, tg)).nota;
+    const g = await buat({ viewport: { width: 360, height: 780 } }); await masuk(g, 'dewi.gym', 'Kerang8Pantai'); await g.waitForSelector('h1:text-is("Kasir Gym")');
+    await nav(g, 'Kasir Minuman'); await siap(g);
+    await g.locator('li.catatan', { hasText: '2 Coca Cola' }).first().locator('button:text-is("Ubah")').click();
+    const dl = g.locator('dialog[open]'); await dl.locator('button[aria-label="Kurangi Coca Cola"]').click();
+    assert.match(await dl.locator('.total-ubah').innerText(), /Total baru\s*Rp10\.000[\s\S]*Sebelumnya Rp20\.000, berkurang Rp10\.000/); await foto(g, 'g19-ubah-penjualan');
+    await dl.locator('button:text-is("Simpan perubahan")').click(); await g.waitForSelector('text=Penjualan diubah');
+    assert.strictEqual(m.ctx.bacaTabel_('Gym_Penjualan').find((x) => x.nota === nota).jumlah, '1'); assert.strictEqual(st(), s0 - 1);
+    await g.close();
+  }
   { // Lonceng staff gym: stok habis muncul, diketuk membuka Stok Minuman
     const g = await buat({ viewport: { width: 390, height: 844 } }); await masuk(g, 'dewi.gym', 'Kerang8Pantai'); await g.waitForSelector('h1:text-is("Kasir Gym")');
     const tg = ok(api('masuk', { username: 'dewi.gym', kunci: kunci('Kerang8Pantai', 'dewi.gym') })).token, st = ok(api('gymStok', {}, tg)).barang.find((x) => x.id === 'sprite').stok;

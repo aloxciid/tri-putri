@@ -67,4 +67,35 @@ cek('nomor kartu member: urut untuk member baru, member lama diberi nomor oleh s
   ctx.setup(); assert.strictEqual(tabel('Gym_Member').find((x) => x.nama === 'Budi').nomor, '0002');
   ctx.setup(); assert.strictEqual(tabel('Gym_Member').filter((x) => x.nomor).length, 2); // tidak berubah kalau dijalankan lagi
 });
+cek('ubah penjualan minuman: kurangi jumlah (stok kembali, juga per kemasan), ganti cara bayar, semua 0 = batal', () => {
+  simpanBarang((b) => b.id === 'whey1' ? { kemasan: { nama: 'box', isi: 12, harga: 250000, modal: 0 }, tambahKemasan: 2 } : b.id === 'aqua' ? { tambah: 10 } : null);
+  const s0 = { whey: whey().stok, aqua: barang().find((b) => b.id === 'aqua').stok };
+  const nota = ok(api('gymJual', { isi: [{ id: 'whey1', jumlah: 2, kemasan: true }, { id: 'aqua', jumlah: 3 }], metode: 'tunai' }, gym())).nota;
+  const baris = () => tabel('Gym_Penjualan').filter((x) => x.nota === nota), idOf = (pola) => baris().find((x) => pola.test(x.nama)).id;
+  const hari = ok(api('gymHariIni', {}, gym())).penjualan.find((x) => x.nota === nota); assert.strictEqual(hari.baris.length, 2); assert.strictEqual(hari.total, 500000 + 15000);
+  // Satu box tidak jadi dibeli dan 1 Aqua dikembalikan
+  let r = ok(api('gymUbahJual', { nota, jumlah: { [idOf(/box/)]: 1, [idOf(/^Aqua/)]: 2 } }, gym()));
+  assert.strictEqual(r.total, 250000 + 10000); assert.strictEqual(whey().stok, s0.whey - 12); assert.strictEqual(barang().find((b) => b.id === 'aqua').stok, s0.aqua - 2);
+  assert.strictEqual(baris().find((x) => /box/.test(x.nama)).total, '250000');
+  // Menambah jumlah ditolak; tanpa perubahan ditolak
+  tolak(api('gymUbahJual', { nota, jumlah: { [idOf(/^Aqua/)]: 5 } }, gym()), '', /hanya bisa dikurangi/);
+  tolak(api('gymUbahJual', { nota, jumlah: {} }, gym()), '', /Tidak ada yang diubah/);
+  // Ganti cara bayar ke transfer: tidak lagi menunggu tutup kasir gym (laci)
+  ok(api('gymUbahJual', { nota, metode: 'tf' }, gym())); assert.ok(baris().every((x) => x.metode === 'tf' && x.tutup === '-'));
+  ok(api('gymUbahJual', { nota, metode: 'tunai' }, gym())); assert.ok(baris().every((x) => x.metode === 'tunai' && x.tutup === ''));
+  // Staff lain tidak boleh; admin boleh (milik orang lain: wajib alasan)
+  tolak(api('gymUbahJual', { nota, jumlah: { [idOf(/^Aqua/)]: 1 } }, toko()), 'AKSES');
+  tolak(api('gymUbahJual', { nota, jumlah: { [idOf(/^Aqua/)]: 1 } }, adm()), 'ALASAN');
+  ok(api('gymUbahJual', { nota, jumlah: { [idOf(/^Aqua/)]: 1 }, alasan: 'pembeli kembalikan 1 botol' }, adm()));
+  assert.ok(tabel('Log').some((l) => l.aksi === 'GYM_UBAH_JUAL' && /alasan: pembeli kembalikan/.test(l.rincian)));
+  // Semua jadi 0: penjualan batal, stok kembali penuh
+  r = ok(api('gymUbahJual', { nota, jumlah: { [idOf(/box/)]: 0, [idOf(/^Aqua/)]: 0 } }, gym())); assert.strictEqual(r.batal, true);
+  assert.strictEqual(baris().length, 0); assert.strictEqual(whey().stok, s0.whey); assert.strictEqual(barang().find((b) => b.id === 'aqua').stok, s0.aqua);
+  // Sudah ikut tutup kasir gym: terkunci
+  const nota2 = ok(api('gymJual', { isi: [{ id: 'aqua', jumlah: 1 }], metode: 'tunai' }, gym())).nota;
+  const k = ok(api('gymKasir', {}, adm())), sh = k.uangKemarin + k.masuk - k.keluar; ok(api('gymTutup', { tanggal: k.hariIni, fisik: sh, setor: 0, seharusnya: sh }, adm()));
+  const id2 = tabel('Gym_Penjualan').find((x) => x.nota === nota2).id;
+  tolak(api('gymUbahJual', { nota: nota2, jumlah: { [id2]: 0 } }, gym()), '', /sudah ikut tutup kasir/);
+  assert.strictEqual(ctx.periksaLog_(), '');
+});
 console.log('\n' + n + ' pengujian satuan & kartu lulus');

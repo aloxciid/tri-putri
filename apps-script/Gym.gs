@@ -91,8 +91,9 @@ function aksiGymHariIni_(d, sesi) {
   var nota = {};
   jual.forEach(function (j) {
     var n = nota[j.nota] = nota[j.nota] || { nota: j.nota, metode: j.metode, total: 0, isi: [], olehNama: j.olehNama, dibuat: j.dibuat,
-      bolehUbah: (!j.tutup || j.tutup === '-') && (adminRole_(sesi) || j.oleh === sesi.u) };
+      bolehUbah: (!j.tutup || j.tutup === '-') && (adminRole_(sesi) || j.oleh === sesi.u), baris: [] };
     n.total += Number(j.total); n.isi.push(j.jumlah + ' ' + j.nama);
+    n.baris.push({ id: j.id, nama: j.nama, jumlah: Number(j.jumlah), harga: Number(j.harga), satuan: '' });
   });
   return {
     hariIni: hari, admin: adminRole_(sesi), kategori: GYM_KATEGORI, paket: aturGym_('paket'), barang: aturGym_('barang'),
@@ -276,6 +277,44 @@ function aksiGymJual_(d, sesi) {
   var total = baris.reduce(function (a, b) { return a + Number(b.total); }, 0);
   catat_(sesi, 'GYM_JUAL', baris.map(function (b) { return b.jumlah + ' ' + b.nama; }).join(', ').slice(0, 200) + ' = ' + rp_(total) + (metode === 'tf' ? ' (transfer)' : ''));
   return { nota: nota, total: total };
+}
+
+/**
+ * Ubah penjualan minuman: kurangi jumlah (sampai 0 = barang itu batal dibeli) dan/atau ganti cara bayar.
+ * Stok dikembalikan sebanyak yang dikurangi (per kemasan: dikali isinya). Harga dan modal tetap seperti saat dijual;
+ * menambah barang dicatat sebagai penjualan baru. Aturan sama dengan hapus: belum ikut tutup kasir, staff hanya
+ * penjualannya sendiri hari ini, admin menulis alasan untuk penjualan orang lain atau hari sebelumnya.
+ */
+function aksiGymUbahJual_(d, sesi) {
+  sesiGym_(sesi);
+  var rows = barisCocok_('Gym_Penjualan', 'nota', function (v) { return v === String(d.nota); });
+  if (!rows.length) throw tolak_('Penjualan tidak ditemukan. Muat ulang halaman.');
+  if (rows.some(function (j) { return j.tutup && j.tutup !== '-'; })) throw tolak_('Penjualan ini sudah ikut tutup kasir gym. Admin bisa membuka ulang tutup kasir terakhir.');
+  var sendiri = rows[0].oleh === sesi.u && rows[0].tanggal === hariIni_();
+  if (!adminRole_(sesi) && !sendiri) throw tolak_('Penjualan ini hanya bisa diubah admin.', 'AKSES');
+  var metode = cekPilihan_(d.metode || rows[0].metode, ['tunai', 'tf'], 'Cara bayar');
+  var baru = d.jumlah && typeof d.jumlah === 'object' ? d.jumlah : {}, daftar = aturGym_('barang');
+  var tetap = [], batal = [], ket = [], kembali = {};
+  rows.forEach(function (j) {
+    var lama = Number(j.jumlah), n = baru[j.id] === undefined ? lama : cekUang_(baru[j.id], 'Jumlah ' + j.nama, true);
+    if (n > lama) throw tolak_('Jumlah ' + j.nama + ' hanya bisa dikurangi. Kalau pembeli menambah, catat sebagai penjualan baru.');
+    if (n < lama) { kembali[j.item] = (kembali[j.item] || 0) + (lama - n) * (Number(j.isi) || 1); ket.push(j.nama + ' ' + lama + ' > ' + n); }
+    if (n === 0) { batal.push(j); return; }
+    j.jumlah = String(n); j.total = String(Number(j.harga) * n);
+    tetap.push(j);
+  });
+  var gantiBayar = metode !== rows[0].metode;
+  if (!ket.length && !gantiBayar) throw tolak_('Tidak ada yang diubah.');
+  var alasan = alasanAdmin_(d, sesi, sendiri);
+  tetap.forEach(function (j) { j.metode = metode; j.tutup = metode === 'tunai' ? '' : '-'; }); // tunai menunggu tutup kasir gym
+  daftar.forEach(function (b) { if (kembali[b.id] && b.pakaiStok !== false) b.stok = Number(b.stok) + kembali[b.id]; });
+  if (Object.keys(kembali).length) setAtur_('gym.barang', daftar);
+  if (tetap.length) ubahBanyak_('Gym_Penjualan', tetap);
+  if (batal.length) hapusBaris_('Gym_Penjualan', batal);
+  var total = tetap.reduce(function (a, j) { return a + Number(j.total); }, 0);
+  catat_(sesi, 'GYM_UBAH_JUAL', (ket.join(', ') + (gantiBayar ? (ket.length ? '; ' : '') + 'cara bayar ' + (metode === 'tf' ? 'transfer' : 'tunai') : '')).slice(0, 200) +
+    ', total jadi ' + rp_(total) + ', dicatat ' + rows[0].olehNama + ' ' + rows[0].tanggal + alasan);
+  return { nota: d.nota, total: total, batal: !tetap.length };
 }
 
 function aksiGymHapusJual_(d, sesi) {

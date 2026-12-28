@@ -1404,3 +1404,17 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .ketik-nomor { padding: 2px 14px 6px; border: 1px solid var(--garis); border-radius: 12px; background: var(--kertas); }
 .ketik-nomor > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .member-tombol { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Ubah penjualan minuman */
+.ubah-jual { display: grid; gap: 0; margin: 4px 0 8px; border: 1px solid var(--garis); border-radius: 12px; overflow: hidden; }
+.ubah-jual-baris { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px; }
+.ubah-jual-baris + .ubah-jual-baris { border-top: 1px solid var(--garis); }
+.ubah-jual-baris > div:first-child { display: grid; min-width: 0; }
+.ubah-jual-baris.batal > div:first-child b { text-decoration: line-through; color: var(--redup); }
+.ubah-jual-baris .nominal { min-width: 84px; text-align: right; white-space: nowrap; }
+.ubah-jual-baris .nominal.nol { color: var(--redup); font-weight: 600; }
+.atur-jml { display: flex; align-items: center; gap: 4px; }
+.atur-jml input { width: 56px; text-align: center; padding-left: 4px; padding-right: 4px; }
+.langkah-jml { width: 38px; min-height: 40px; padding: 0; font-size: 20px; font-weight: 700; }
+@media (max-width: 420px) { .ubah-jual-baris { grid-template-columns: minmax(0, 1fr) auto; } .ubah-jual-baris .nominal { grid-column: 1 / -1; text-align: left; } }
+.total-ubah .redup { margin: 2px 0 0; text-align: right; }

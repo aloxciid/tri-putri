@@ -63,6 +63,7 @@ function rute_() {
     gymUbahMember: { f: aksiGymUbahMember_, role: G, tulis: true },
     gymJual:       { f: aksiGymJual_, role: G, tulis: true },
     gymHapusJual:  { f: aksiGymHapusJual_, role: G, tulis: true },
+    gymUbahJual:   { f: aksiGymUbahJual_, role: G, tulis: true },
     gymStok:       { f: aksiGymStok_, role: G },
     gymOpname:     { f: aksiGymOpname_, role: G, tulis: true },
     gymRiwayat:    { f: aksiGymRiwayat_, role: A },

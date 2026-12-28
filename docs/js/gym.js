@@ -142,9 +142,26 @@
   // Member Foreigner dan KITAS/KITAB menerima kartu dan pesan berbahasa Inggris; Local berbahasa Indonesia
   var kartuInggris = function (m) { return !!m.kategori && m.kategori !== 'local'; };
   var tautanKartu = function (nomor) { return location.origin + location.pathname + '#member-' + nomor; };
+  // Logo The Central Gym (lingkaran, latar transparan), dimuat sekali saat kartu pertama digambar
+  var logoGym = null, logoGymSiap = null;
+  function siapLogoGym() {
+    if (!logoGymSiap) {
+      logoGym = new Image(); logoGym.src = 'img/logo-gym.png?v=1';
+      logoGymSiap = (logoGym.decode ? logoGym.decode() : new Promise(function (ok, gagal) { logoGym.onload = ok; logoGym.onerror = gagal; })).then(function () { return logoGym; }, function () { return null; });
+    }
+    return logoGymSiap;
+  }
   function gambarKartu(m, digital) {
     var W = 1012, H = 638, k = document.createElement('canvas'); k.width = W; k.height = H;
+    lukisKartu(k, m, digital);
+    // Logo belum termuat: gambar ulang begitu siap (kartu yang tampil ikut diperbarui)
+    if (!(logoGym && logoGym.complete && logoGym.naturalWidth)) siapLogoGym().then(function (img) { if (img) lukisKartu(k, m, digital); });
+    return k;
+  }
+  function lukisKartu(k, m, digital) {
+    var W = k.width, H = k.height;
     var c = k.getContext('2d'), F = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+    c.clearRect(0, 0, W, H);
     var g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0d0c0a'); g.addColorStop(1, '#2b2516');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
     c.strokeStyle = 'rgba(227,189,69,.08)'; c.lineWidth = 2;
@@ -152,10 +169,21 @@
     c.fillStyle = '#e3bd45'; c.fillRect(0, 0, 16, H);
     var teks = function (t, x, y, ukuran, warna, tebal, rata) { c.font = (tebal ? '700 ' : '400 ') + ukuran + 'px ' + F; c.fillStyle = warna; c.textAlign = rata || 'left'; c.fillText(t, x, y); };
     var pas = function (t, ukuran, lebar, tebal) { c.font = (tebal ? '700 ' : '400 ') + ukuran + 'px ' + F; while (t.length > 3 && c.measureText(t).width > lebar) t = t.slice(0, -2).trim() + '…'; return t; };
-    teks('THE CENTRAL GYM', 64, 104, 54, '#ffffff', true);
-    teks('K U T A  ·  L O M B O K', 66, 146, 22, '#e3bd45', true);
-    teks(digital ? 'MEMBER' : 'MEMBER CARD', W - 60, 100, 26, '#e3bd45', true, 'right');
-    teks(pas(m.nama.toUpperCase(), 58, 560, true), 64, 292, 58, '#ffffff', true);
+    // Kepala kartu: logo bulat dengan cincin emas tipis, garis pemisah, lalu MEMBER dan lokasi
+    var LX = 60, LY = 34, LD = 184, LR = LD / 2;
+    c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 18; c.fillStyle = '#000'; c.beginPath(); c.arc(LX + LR, LY + LR, LR, 0, Math.PI * 2); c.fill(); c.restore();
+    if (logoGym && logoGym.complete && logoGym.naturalWidth) {
+      c.save(); c.beginPath(); c.arc(LX + LR, LY + LR, LR - 1, 0, Math.PI * 2); c.clip(); c.drawImage(logoGym, LX, LY, LD, LD); c.restore();
+    } else teks('THE CENTRAL GYM', LX + LR, LY + LR + 8, 22, '#d9d4c7', true, 'center');
+    var cincin = c.createLinearGradient(LX, LY, LX + LD, LY + LD); cincin.addColorStop(0, '#f3d77a'); cincin.addColorStop(.5, '#b8902f'); cincin.addColorStop(1, '#f3d77a');
+    c.strokeStyle = cincin; c.lineWidth = 3; c.beginPath(); c.arc(LX + LR, LY + LR, LR + 6, 0, Math.PI * 2); c.stroke();
+    var TX = LX + LD + 44;
+    c.fillStyle = 'rgba(227,189,69,.55)'; c.fillRect(TX - 22, LY + 46, 2, LD - 92);
+    teks(digital ? 'M E M B E R' : 'M E M B E R   C A R D', TX, LY + LR - 6, 30, '#e3bd45', true);
+    teks('K U T A  ·  L O M B O K', TX, LY + LR + 34, 20, '#cfc6ae', false);
+    var nm = m.nama.toUpperCase(), un = 58;
+    c.font = '700 ' + un + 'px ' + F; while (un > 40 && c.measureText(nm).width > 560) { un -= 2; c.font = '700 ' + un + 'px ' + F; }
+    teks(pas(nm, un, 560, true), 64, 292, un, '#ffffff', true);
     teks('No. ' + (m.nomor || '-'), 66, 352, 40, '#e3bd45', true);
     var en = kartuInggris(m);
     var baris = digital ? [[en ? 'Package' : 'Paket', (m.paket || '-') + ' · ' + (m.kategoriNama || '')], [en ? 'Start' : 'Mulai', tglKartu(m.mulai, en)], [en ? 'Valid until' : 'Berlaku s.d.', tglKartu(m.sampai, en)]]
@@ -175,6 +203,9 @@
     return k;
   }
   function cetakKartu(m) {
+    siapLogoGym().then(function () { cetakKartuSiap(m); });
+  }
+  function cetakKartuSiap(m) {
     gambarKartu(m, false).toBlob(function (b) {
       var url = URL.createObjectURL(b), lama = document.getElementById('cetak-formulir');
       if (lama) lama.remove();
@@ -193,7 +224,7 @@
       : 'Halo ' + m.nama + ', ini kartu member The Central Gym Anda. No. ' + m.nomor + ', berlaku sampai ' + tglKartu(m.sampai) + '. Tunjukkan kartu ini saat datang. Terima kasih!';
     var dlg = A.dialog('Kartu member ' + m.nama, h('div.kartu-dialog', h('div.kartu-pratinjau', kanvas),
       h('p.redup', 'Kartu digital berisi masa berlaku terbaru. Kirim ke member setiap daftar atau perpanjang, jadi tidak perlu mencetak kartu baru.'),
-      h('button.utama.lebar', { type: 'button', onclick: function () { kanvas.toBlob(function (b) { A.bagikanBerkas(b, 'Kartu-member-' + m.nomor + '.png', pesanWa); }); } }, 'Kirim kartu (WhatsApp, dll.)'),
+      h('button.utama.lebar', { type: 'button', onclick: function () { siapLogoGym().then(function () { kanvas.toBlob(function (b) { A.bagikanBerkas(b, 'Kartu-member-' + m.nomor + '.png', pesanWa); }); }); } }, 'Kirim kartu (WhatsApp, dll.)'),
       h('div.tombol-dua', h('button', { type: 'button', onclick: function () { cetakKartu(m); } }, 'Cetak kartu permanen'),
         m.hp ? A.tombolWa('Kirim teks saja', m.hp, function () { return pesanWa; }) : h('span'))));
     dlg.classList.add('lebar');
@@ -391,7 +422,7 @@
           kosong: 'Belum ada penjualan hari ini.', baris: function (n) {
           return h('li.catatan', h('div', h('b', n.isi.join(', ')), h('span.redup', A.jam(n.dibuat) + ' · ' + n.olehNama)),
             h('div.kanan', h('b.nominal.plus', A.rp(n.total)), h('span.redup', n.metode === 'tf' ? 'Transfer / QRIS' : 'Tunai'),
-              n.bolehUbah && h('div.aksi', h('button', { type: 'button', onclick: function () {
+              n.bolehUbah && h('div.aksi', h('button', { type: 'button', onclick: function () { formUbahJual(n); } }, 'Ubah'), h('button', { type: 'button', onclick: function () {
                 A.yakin('Hapus penjualan?', n.isi.join(', ') + ' · ' + A.rp(n.total) + ' akan dihapus dan stoknya dikembalikan.', 'Hapus', true).then(function (ya) {
                   if (ya) A.api('gymHapusJual', { nota: n.nota }).then(function () { A.pesan('Dihapus.'); segarkan(); }, function (e) { A.pesan(e.message, true); });
                 });
@@ -399,6 +430,45 @@
         } }));
     });
   } };
+
+  /** Ubah penjualan minuman: kurangi jumlah (0 = tidak jadi dibeli) atau ganti cara bayar. Stok kembali otomatis. */
+  function formUbahJual(n) {
+    var isian = n.baris.map(function (b) {
+      var inp = h('input', { type: 'number', min: 0, max: b.jumlah, step: 1, inputmode: 'numeric', value: b.jumlah, 'aria-label': 'Jumlah ' + b.nama });
+      var kurang = h('button.langkah-jml', { type: 'button', 'aria-label': 'Kurangi ' + b.nama, onclick: function () { inp.value = Math.max(0, (Number(inp.value) || 0) - 1); hitung(); } }, '−');
+      var tambah = h('button.langkah-jml', { type: 'button', 'aria-label': 'Tambah ' + b.nama, onclick: function () { inp.value = Math.min(b.jumlah, (Number(inp.value) || 0) + 1); hitung(); } }, '+');
+      var sub = h('b.nominal');
+      inp.addEventListener('input', hitung);
+      return { b: b, inp: inp, sub: sub, el: h('div.ubah-jual-baris', h('div', h('b', b.nama), h('span.redup', A.rp(b.harga) + ' · dijual ' + b.jumlah)), h('div.atur-jml', kurang, inp, tambah), sub) };
+    });
+    var bayar = A.pilihTombol('ubah-bayar-minuman', [['tunai', 'Tunai'], ['tf', 'Transfer / QRIS']], n.metode), total = h('div.total-ubah');
+    function hitung() {
+      var t = 0;
+      isian.forEach(function (x) {
+        var v = Math.min(x.b.jumlah, Math.max(0, Math.floor(Number(x.inp.value) || 0)));
+        x.sub.textContent = v ? A.rp(v * x.b.harga) : 'batal'; x.sub.classList.toggle('nol', !v); x.el.classList.toggle('batal', !v); t += v * x.b.harga;
+      });
+      A.ganti(total, h('div.baris-hasil', h('span', 'Total baru'), h('b', A.rp(t))), t !== n.total && h('p.redup.kecil', 'Sebelumnya ' + A.rp(n.total) + ', berkurang ' + A.rp(n.total - t) + '.'));
+    }
+    hitung();
+    var dlg = A.dialog('Ubah penjualan', A.form([
+      h('p.redup', A.jam(n.dibuat) + ' · ' + n.olehNama + '. Kurangi jumlah barang yang tidak jadi dibeli (segel belum dibuka); stoknya kembali otomatis. Untuk menambah barang, catat penjualan baru.'),
+      h('div.ubah-jual', isian.map(function (x) { return x.el; })), total, A.kolom('Dibayar dengan', bayar)
+    ], 'Simpan perubahan', function () {
+      var jumlah = {}, berubah = false;
+      isian.forEach(function (x) { var v = Math.min(x.b.jumlah, Math.max(0, Math.floor(Number(x.inp.value) || 0))); jumlah[x.b.id] = v; if (v !== x.b.jumlah) berubah = true; });
+      if (!berubah && bayar.nilai() === n.metode) throw new Error('Belum ada yang diubah.');
+      var semuaBatal = isian.every(function (x) { return !jumlah[x.b.id]; });
+      var kirim = function () {
+        return A.api('gymUbahJual', { nota: n.nota, jumlah: jumlah, metode: bayar.nilai() }).then(function (r) {
+          dlg.close(); A.pesan(r.batal ? 'Penjualan dibatalkan; stok dikembalikan.' : 'Penjualan diubah. Total sekarang ' + A.rp(r.total) + '.'); segarkan();
+        });
+      };
+      if (!semuaBatal) return kirim();
+      return A.yakin('Batalkan seluruh penjualan?', 'Semua barang di penjualan ini dijadikan 0, jadi penjualannya dihapus dan stoknya dikembalikan.', 'Ya, batalkan', true).then(function (ya) { if (ya) return kirim(); });
+    }));
+    dlg.classList.add('lebar');
+  }
 
   // ---------- Scan kartu member (kamera) ----------
   // Android: pembaca QR bawaan browser (BarcodeDetector). iPhone dan lainnya: jsQR yang dimuat dari aplikasi sendiri.
