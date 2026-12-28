@@ -202,6 +202,8 @@ Dirancang untuk sampai sekitar 45.000 baris per bulan. Database utama hanya meny
 ./gabung.sh                  # setelah mengubah apps-script/*.gs
 node tests/backend.test.js   # server, di atas tiruan layanan Google
 node tests/e2e.js            # browser (perlu Playwright)
+node tests/skenario.test.js         # skenario tes per kode (S-, A-, T-, G-, H-, L-, AR-) di server tiruan
+node tests/skenario-tampilan.js     # skenario tampilan (V-) di browser; hasil di tests/out/skenario-*.json
 node tests/server.js         # coba di http://localhost:8080
 ```
 
