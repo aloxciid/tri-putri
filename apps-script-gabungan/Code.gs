@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.13.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.13.1',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -2718,6 +2718,12 @@ function aksiHsBayar_(d, sesi) {
     if (lokasi !== 'toko') throw tolak_('Bon toko tamu lokasi gym dilunasi langsung di toko.');
   }
   if (!jumlah && !bon) throw tolak_('Jumlah dibayar harus diisi dengan angka lebih dari 0.');
+  if (jumlah) {
+    // Pembayaran tidak boleh melebihi sisa tagihan (tidak ada lebih bayar)
+    var info = infoGrup_(seg[0].grup, bacaTabel_('Hs_Reservasi'), bacaTabel_('Hs_Tambahan'), bacaTabel_('Hs_Bayar'));
+    if (info.sisa <= 0) throw tolak_('Tagihan ' + seg[0].tamu + ' sudah lunas. Tidak perlu menerima pembayaran lagi.');
+    if (jumlah > info.sisa) throw tolak_('Pembayaran ' + rp_(jumlah) + ' melebihi sisa tagihan ' + rp_(info.sisa) + '.');
+  }
   if (bon && metode === 'ota') throw tolak_('Bon toko tidak bisa dilunasi lewat aplikasi pemesanan.');
   if (bon) catatBayarBon_(bon, Number(bon.saldo), metode, sesi, 'Dilunasi bersama tagihan homestay');
   if (jumlah) {
@@ -3135,7 +3141,11 @@ function aksiRentalBayar_(d, sesi) {
   var r = cariRental_(d.id);
   if (tamuRental_(r)) throw tolak_('Rental ini ditagihkan ke kamar tamu. Terima pembayarannya dari detail tamu homestay.');
   if (r.status === 'batal') throw tolak_('Rental ini sudah batal.');
-  var b = buatBayarHs_(r.grup, cekUang_(d.jumlah, 'Jumlah dibayar'), cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), cekTeks_(d.catatan, 'Catatan', 120), laciTerima_(sesi, r), sesi);
+  // Pembayaran tidak boleh melebihi sisa sewa grup ini (tidak ada lebih bayar)
+  var semua = bacaTabel_('Hs_Rental'), p = publikRental_(Object.assign({}, r), bacaTabel_('Hs_Bayar'), hariIni_(), semua), jml = cekUang_(d.jumlah, 'Jumlah dibayar');
+  if (p.sisa <= 0) throw tolak_('Sewa ' + r.penyewa + ' sudah lunas. Tidak perlu menerima pembayaran lagi.');
+  if (jml > p.sisa) throw tolak_('Pembayaran ' + rp_(jml) + ' melebihi sisa sewa ' + rp_(p.sisa) + '.');
+  var b = buatBayarHs_(r.grup, jml, cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), cekTeks_(d.catatan, 'Catatan', 120), laciTerima_(sesi, r), sesi);
   tambahBaris_('Hs_Bayar', [b]);
   perbaruiArsip_(r.grup);
   catat_(sesi, 'RENTAL_BAYAR', r.penyewa + ' ' + rp_(Number(b.jumlah)) + ' (' + (b.metode === 'tf' ? 'transfer' : 'tunai') + ')');

@@ -209,7 +209,11 @@ function aksiRentalBayar_(d, sesi) {
   var r = cariRental_(d.id);
   if (tamuRental_(r)) throw tolak_('Rental ini ditagihkan ke kamar tamu. Terima pembayarannya dari detail tamu homestay.');
   if (r.status === 'batal') throw tolak_('Rental ini sudah batal.');
-  var b = buatBayarHs_(r.grup, cekUang_(d.jumlah, 'Jumlah dibayar'), cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), cekTeks_(d.catatan, 'Catatan', 120), laciTerima_(sesi, r), sesi);
+  // Pembayaran tidak boleh melebihi sisa sewa grup ini (tidak ada lebih bayar)
+  var semua = bacaTabel_('Hs_Rental'), p = publikRental_(Object.assign({}, r), bacaTabel_('Hs_Bayar'), hariIni_(), semua), jml = cekUang_(d.jumlah, 'Jumlah dibayar');
+  if (p.sisa <= 0) throw tolak_('Sewa ' + r.penyewa + ' sudah lunas. Tidak perlu menerima pembayaran lagi.');
+  if (jml > p.sisa) throw tolak_('Pembayaran ' + rp_(jml) + ' melebihi sisa sewa ' + rp_(p.sisa) + '.');
+  var b = buatBayarHs_(r.grup, jml, cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), cekTeks_(d.catatan, 'Catatan', 120), laciTerima_(sesi, r), sesi);
   tambahBaris_('Hs_Bayar', [b]);
   perbaruiArsip_(r.grup);
   catat_(sesi, 'RENTAL_BAYAR', r.penyewa + ' ' + rp_(Number(b.jumlah)) + ' (' + (b.metode === 'tf' ? 'transfer' : 'tunai') + ')');

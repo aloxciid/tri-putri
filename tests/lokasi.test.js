@@ -33,7 +33,7 @@ cek('kamar per lokasi: staff toko hanya melihat homestay lokasi toko, staff gym 
 });
 let grupAnna, grupJohn;
 cek('tutup kasir toko ikut menghitung uang tunai tamu homestay lokasi toko dan pengeluaran kas', () => {
-  grupAnna = ok(api('hsSimpan', { kamar: K['101'], tamu: 'Anna', checkin: '2027-06-10', checkout: '2027-06-12', langsungMasuk: true }, toko())).grup;
+  grupAnna = ok(api('hsSimpan', { kamar: K['101'], tamu: 'Anna', checkin: '2027-06-10', checkout: '2027-06-13', langsungMasuk: true }, toko())).grup; // 3 malam = Rp900.000
   ok(api('hsBayar', { grup: grupAnna, jumlah: 600000, metode: 'tunai' }, toko()));
   ok(api('hsBayar', { grup: grupAnna, jumlah: 100000, metode: 'tf' }, toko())); // transfer tidak masuk laci
   ok(api('kasSimpan', { kategori: 'Kebersihan', keterangan: 'sabun kamar', jumlah: 25000 }, toko()));

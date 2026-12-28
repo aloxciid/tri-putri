@@ -394,6 +394,12 @@ function aksiHsBayar_(d, sesi) {
     if (lokasi !== 'toko') throw tolak_('Bon toko tamu lokasi gym dilunasi langsung di toko.');
   }
   if (!jumlah && !bon) throw tolak_('Jumlah dibayar harus diisi dengan angka lebih dari 0.');
+  if (jumlah) {
+    // Pembayaran tidak boleh melebihi sisa tagihan (tidak ada lebih bayar)
+    var info = infoGrup_(seg[0].grup, bacaTabel_('Hs_Reservasi'), bacaTabel_('Hs_Tambahan'), bacaTabel_('Hs_Bayar'));
+    if (info.sisa <= 0) throw tolak_('Tagihan ' + seg[0].tamu + ' sudah lunas. Tidak perlu menerima pembayaran lagi.');
+    if (jumlah > info.sisa) throw tolak_('Pembayaran ' + rp_(jumlah) + ' melebihi sisa tagihan ' + rp_(info.sisa) + '.');
+  }
   if (bon && metode === 'ota') throw tolak_('Bon toko tidak bisa dilunasi lewat aplikasi pemesanan.');
   if (bon) catatBayarBon_(bon, Number(bon.saldo), metode, sesi, 'Dilunasi bersama tagihan homestay');
   if (jumlah) {

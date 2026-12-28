@@ -355,7 +355,13 @@
             h('p.hasil-kas.' + (d.sisa > 0 ? 'kurang' : 'pas'), d.sisa > 0 ? 'SISA ' + A.rp(d.sisa) : d.sisa < 0 ? 'LEBIH BAYAR ' + A.rp(-d.sisa) : 'LUNAS')),
           d.bonToko && h('section.bon-tamu', h('h3', 'Bon toko'), h('div.baris-hasil', h('span', d.bonToko.nama), h('b' + (d.bonToko.saldo > 0 ? '.minus' : ''), d.bonToko.saldo > 0 ? 'Sisa ' + A.rp(d.bonToko.saldo) : 'Lunas')),
             h('ul.riwayat', d.bonToko.riwayat.map(function (t) { return h('li', h('span', tgl(t.tanggal) + ' · ' + (t.jenis === 'bon' ? 'Belanja' : 'Bayar' + (t.metode === 'tf' ? ' (TF)' : ''))), h('b', A.rp(t.nominal))); }))),
-          h('button.utama.lebar', { type: 'button', onclick: function () { formBayar(grup, d.sisa, muatUlang, d.bonToko && d.bonToko.saldo > 0 && d.lokasi === 'toko' ? d.bonToko : null); } }, 'Terima pembayaran'),
+          // Sudah lunas: tidak ada tombol terima pembayaran (kecuali masih ada bon toko yang bisa dilunasi di sini)
+          (function () {
+            var bon = d.bonToko && d.bonToko.saldo > 0 && d.lokasi === 'toko' ? d.bonToko : null;
+            if (d.sisa > 0) return h('button.utama.lebar', { type: 'button', onclick: function () { formBayar(grup, d.sisa, muatUlang, bon); } }, 'Terima pembayaran');
+            if (bon) return h('button.utama.lebar', { type: 'button', onclick: function () { formBayar(grup, 0, muatUlang, bon); } }, 'Lunasi bon toko ' + A.rp(bon.saldo));
+            return null;
+          })(),
           A.tombolWa('Kirim kwitansi lewat WhatsApp', r0.hp, function () { return kwitansi(d); }),
           h('div.tombol-dua', h('button', { type: 'button', onclick: function () { pilihKertas('Cetak formulir tamu', d, cetakFormulir); } }, 'Cetak formulir tamu'),
             h('button', { type: 'button', onclick: function () { pilihKertas('Cetak kwitansi', d, cetakKwitansi); } }, 'Cetak kwitansi')),
@@ -469,7 +475,7 @@
   }
 
   function formBayar(grup, sisa, selesai, bon) {
-    var jumlah = A.uang({}, sisa > 0 ? sisa : ''), metode = A.pilihTombol('bayar-hs', bayarPilihan(), 'tunai'), catatan = h('input', { maxlength: 120, placeholder: 'Misalnya: DP, pelunasan' });
+    var jumlah = A.uang({ disabled: sisa <= 0 }, sisa > 0 ? sisa : ''), metode = A.pilihTombol('bayar-hs', bayarPilihan(), 'tunai'), catatan = h('input', { maxlength: 120, placeholder: 'Misalnya: DP, pelunasan' });
     var lunasi = h('input', { type: 'checkbox' }), total = h('p.total');
     var hitung = function () { total.textContent = 'Diterima dari tamu: ' + A.rp(jumlah.nilai() + (lunasi.checked ? bon.saldo : 0)); };
     if (bon) { lunasi.checked = true; lunasi.addEventListener('change', hitung); jumlah.addEventListener('input', hitung); hitung(); }
@@ -477,6 +483,7 @@
       bon && h('label.centang', lunasi, 'Sekalian lunasi bon toko ' + A.rp(bon.saldo) + ' (masuk ke toko)'), bon && total,
       A.kolom('Dibayar dengan', metode), A.kolom('Catatan (boleh kosong)', catatan)], 'Simpan', function () {
       if (!jumlah.nilai() && !(bon && lunasi.checked)) throw new Error('Isi jumlah yang diterima.');
+      if (jumlah.nilai() > Math.max(0, sisa)) throw new Error(sisa > 0 ? 'Jumlah melebihi sisa tagihan ' + A.rp(sisa) + '.' : 'Tagihan homestay sudah lunas.');
       return A.api('hsBayar', { grup: grup, jumlah: jumlah.nilai(), metode: metode.nilai(), catatan: catatan.value, lunasiBon: !!(bon && lunasi.checked) })
         .then(function () { dlg.close(); A.pesan('Pembayaran dicatat.'); selesai(); });
     }));
