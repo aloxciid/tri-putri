@@ -65,9 +65,12 @@
 
   A.halaman.laporan = { nama: 'Laporan Gabungan', label: 'Laporan gabungan', grup: 'Laporan', urut: 40, role: ADMIN, isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', 'aria-label': 'Bulan laporan', onchange: function () { muat(bulan.value); } }), data = null;
+    var urutan = 0;
     function muat(b) {
-      A.ganti(wadah, A.memuat());
+      var giliran = ++urutan; data = null;
+      A.ganti(wadah, A.tandaMuat('Memuat ' + (b ? A.namaBulan(b) : 'bulan ini') + '…'), A.memuat());
       A.api('laporan', b ? { bulan: b } : {}).then(function (L) {
+        if (giliran !== urutan) return; // bulan sudah diganti lagi
         data = L; bulan.value = L.bulan.bulan;
         var r = L.bulan.ringkas, t = L.bulan.toko, g = L.bulan.gym, hs = L.bulan.homestay, H = L.hariIni;
         var lain = function () { var isi = Array.prototype.slice.call(arguments).filter(Boolean); return h('details.rincian-lain', h('summary', 'Rincian lain'), isi); };
@@ -130,7 +133,7 @@
               return h('td.angka', h('b', A.rp(L.tahun.reduce(function (a, x) { return a + x.ringkas[k]; }, 0))));
             }))))));
         A.ganti(wadah, A.tab('laporan', [['Ringkasan', ringkasan], ['Per unit', perUnit], hariIni && ['Hari ini', hariIni], ['Tahun ' + L.bulan.bulan.slice(0, 4), tahun]]));
-      }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
+      }, function (e) { if (giliran === urutan) A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
     return h('div.laporan', h('div.alat-laporan', A.kolom('Bulan', bulan), h('div.alat-tombol',

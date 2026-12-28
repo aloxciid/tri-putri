@@ -1381,3 +1381,10 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
   .kolom-batang:nth-child(even):not(.aktif) .bln { visibility: hidden; }
   .kolom-batang:nth-child(odd):has(+ .kolom-batang.aktif) .bln { visibility: hidden; }
 }
+
+/* Data sedang dimuat (misalnya setelah tanggal atau bulan diganti): tanda memuat, bagian layar dikunci dan pudar */
+.tanda-muat { display: flex; align-items: center; gap: 2px; margin: 8px 0 12px; padding: 10px 14px; border-radius: 10px; background: #f3f0e8; color: var(--tinta); font-weight: 600; font-size: 14.5px; }
+.tanda-muat .putar { color: var(--emas, #b8902f); }
+.sedang-muat { opacity: .4; filter: grayscale(.4); transition: opacity .15s; pointer-events: none; }
+.galat-muat { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0 12px; }
+.galat-muat .galat { margin: 0; }

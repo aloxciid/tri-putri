@@ -269,9 +269,12 @@
         return [x.waktu, x.username, k[1], x.aksi, x.rincian];
       })));
     } }, 'Unduh CSV');
+    var urutan = 0;
     function muat(b) {
-      A.ganti(wadah, A.memuat(4));
+      var giliran = ++urutan; data = null;
+      A.ganti(wadah, A.tandaMuat('Memuat ' + (b ? A.namaBulan(b) : 'bulan ini') + '…'), A.memuat(4));
       return A.api('lihatLog', b ? { bulan: b } : {}).then(function (r) {
+        if (giliran !== urutan) return; // bulan sudah diganti lagi
         data = r; bulan.value = r.bulan;
         var hitung = {}; r.log.forEach(function (x) { var k = kategoriLog(x.aksi); hitung[k] = (hitung[k] || 0) + 1; });
         var penting = r.log.filter(function (x) { return PENTING.test(x.aksi); }).length;
@@ -294,7 +297,7 @@
             h('div.angka-tamu' + (penting ? '.merah' : ''), h('b', String(penting)), h('span', 'kejadian penting'))),
             (r.arsip || r.total > 300) && h('p.redup.kecil', (r.arsip ? 'Dibuka dari arsip. ' : '') + (r.total > 300 ? 'Yang tampil 300 catatan terbaru.' : ''))),
           daftar);
-      }).catch(function (e) { A.ganti(wadah, h('p.galat', e.message)); });
+      }).catch(function (e) { if (giliran === urutan) A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
     return h('div.sempit.halaman-log', h('div.alat-laporan', A.kolom('Bulan', bulan), h('div.alat-tombol', unduh)), wadah);

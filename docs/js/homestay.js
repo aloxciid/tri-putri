@@ -401,8 +401,10 @@
     var alasan = h('input', { required: true, maxlength: 100, placeholder: 'Misalnya: AC rusak, permintaan tamu' });
     var hargaBaru = h('input', { type: 'checkbox' }), pilih = h('div');
     function cek() {
-      A.ganti(pilih, A.memuat(0));
-      A.api('hsPindah', { id: r.id, mulai: mulai.value, cek: true }).then(function (c) {
+      var t = mulai.value;
+      A.ganti(pilih, A.tandaMuat('Mencari kamar kosong mulai ' + tgl(t) + '…'));
+      A.api('hsPindah', { id: r.id, mulai: t, cek: true }).then(function (c) {
+        if (mulai.value !== t) return; // tanggal sudah diganti lagi
         var tombol = function (k) {
           var lain = k.lokasi !== c.lokasi;
           return h('button' + (lain ? '.lokasi-lain' : ''), { type: 'button', onclick: function () {
@@ -430,7 +432,7 @@
           h('div.pilih-kamar', sini.length ? sini.map(tombol) : h('p.redup', 'Tidak ada kamar kosong di ' + c.namaLokasi[c.lokasi].toLowerCase() + '.')),
           sana.length > 0 && h('h3', 'Kamar kosong di homestay lokasi lain'), sana.length > 0 && h('div.pilih-kamar', sana.map(tombol))
         ] : h('p.galat', 'Tidak ada kamar kosong dari ' + tgl(c.mulai) + ' sampai ' + tgl(c.sampai) + '.'));
-      }, function (e) { A.ganti(pilih, h('p.galat', e.message)); });
+      }, function (e) { if (mulai.value === t) A.ganti(pilih, h('p.galat', e.message)); });
     }
     mulai.addEventListener('change', cek);
     A.ganti(isi, h('p', 'Kamar ' + r.kamarNama + ', ' + tgl(r.checkin) + ' – ' + tgl(r.checkout) + ' · ' + A.rp(r.harga) + '/malam.'),
@@ -705,9 +707,13 @@
       A.unduhCsv('Tamu-Homestay-' + data.bulan + '.csv', [['Tamu', 'Kamar', 'Check-in', 'Check-out', 'Sumber', 'Status', 'Tagihan', 'Dibayar', 'Sisa']]
         .concat(data.tamu.map(function (t) { return [t.tamu, t.kamar, t.checkin, t.checkout, t.sumber, t.status, t.tagihan, t.dibayar, t.sisa]; })));
     } }, 'Unduh CSV bulan ini');
+    var urutan = 0;
     function muat(b) {
-      A.ganti(wadah, A.memuat());
+      var giliran = ++urutan; A.kunciMuat([unduh], true);
+      A.ganti(wadah, A.tandaMuat('Memuat ' + (b ? A.namaBulan(b) : 'bulan ini') + '…'), A.memuat());
       A.api('hsRiwayat', b ? { bulan: b } : {}).then(function (r) {
+        if (giliran !== urutan) return; // bulan sudah diganti lagi
+        A.kunciMuat([unduh], false);
         data = r; bulan.value = r.bulan;
         var x = r.rekap, n = function (k) { return Number(x[k]) || 0; };
         var baris = function (k, v, kelas) { return h('div.baris-ringkas' + (kelas ? '.' + kelas : ''), h('span', k), h('b', v)); };
@@ -743,7 +749,7 @@
               }) : h('p.redup', 'Belum ada tamu.'))),
           h('h2.subjudul', r.tamu.length + ' tamu' + (r.arsip ? ' (sebagian dari arsip)' : '')),
           daftar);
-      }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
+      }, function (e) { if (giliran === urutan) A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
     return h('div.riwayat-hs', h('div.alat-laporan', A.kolom('Bulan', bulan), h('div.alat-tombol', unduh)), wadah);

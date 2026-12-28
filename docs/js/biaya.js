@@ -55,9 +55,13 @@
       A.unduhCsv('Biaya-' + data.bulan + '.csv', [['Tanggal', 'Unit', 'Kategori', 'Keterangan', 'Jumlah', 'Cara bayar', 'Dicatat']]
         .concat(data.biaya.map(function (b) { return [b.tanggal, b.unitNama, b.kategori, b.keterangan, b.jumlah, bayar(b.metode), b.olehNama]; })));
     } }, 'Unduh CSV');
+    var urutan = 0;
     function muat(bl) {
-      A.ganti(wadah, A.memuat(2));
+      var giliran = ++urutan; A.kunciMuat([tCatat, tUnduh], true);
+      A.ganti(wadah, A.tandaMuat('Memuat ' + (bl ? A.namaBulan(bl) : 'bulan ini') + '…'), A.memuat(2));
       A.api('biaya', bl ? { bulan: bl } : {}).then(function (d) {
+        if (giliran !== urutan) return; // bulan sudah diganti lagi
+        A.kunciMuat([tCatat, tUnduh], false);
         data = d; bulan.value = d.bulan; tCatat.hidden = !!d.arsip; tUnduh.hidden = !d.biaya.length;
         var x = d.rekap, total = Number(x.total) || 0, persen = function (v) { return total ? v * 100 / total : 0; };
         var units = Object.keys(d.unit);
@@ -104,7 +108,7 @@
             A.form([kategori.el], 'Simpan kategori', function () {
               return A.api('biayaKategori', { kategori: kategori.nilai() }).then(function () { A.pesan('Kategori disimpan.'); segarkan(); });
             })));
-      }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
+      }, function (e) { if (giliran === urutan) A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
     return h('div.riwayat-biaya', h('div.alat-laporan', A.kolom('Bulan', bulan), h('div.alat-tombol', tCatat, tUnduh)), wadah);

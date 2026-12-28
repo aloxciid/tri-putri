@@ -321,19 +321,30 @@
       var penjualan = A.uang({ required: true }), laba = A.uang({ required: true }), fisik = A.uang({ required: true }), setor = A.uang({}, '0');
       var catatan = h('textarea', { maxlength: 300, rows: 3 });
       var hasil = h('div.kotak-hasil', { 'aria-live': 'polite' }), rincian = h('div');
-      var seharusnya = 0;
-      // Pratinjau sesuai tanggal: tanggal yang sudah lewat hanya memuat catatan hari itu
-      var muatTanggal = function () {
+      var seharusnya = 0, memuat = false, terkunci = [];
+      // Pratinjau sesuai tanggal: tanggal yang sudah lewat hanya memuat catatan hari itu.
+      // Selama data tanggal itu dimuat, isian dan tombol dikunci supaya tidak tertutup dengan angka tanggal lain.
+      var muatTanggal = function (ganti) {
         var t = tanggal.value;
         if (!t) return;
+        if (ganti && (penjualan.value || laba.value || fisik.value || catatan.value)) {
+          // Angka yang sudah diketik milik tanggal sebelumnya
+          penjualan.value = ''; laba.value = ''; fisik.value = ''; setor.value = '0'; catatan.value = '';
+          A.pesan('Tanggal diganti: isi lagi angka iPos dan uang fisik untuk ' + A.tglPanjang(t) + '.'); hitung();
+        }
+        memuat = true; A.kunciMuat(terkunci, true);
+        A.ganti(infoSusulan, A.tandaMuat('Memuat catatan ' + A.tglPanjang(t) + '…'));
         return A.api('tokoHariIni', t < d.hariIni ? { sampai: t } : {}).then(function (x) {
           if (tanggal.value !== t) return;
-          d = x; hitung();
+          d = x; memuat = false; A.kunciMuat(terkunci, false); hitung();
           A.ganti(infoSusulan, t < d.hariIni && h('p.catatan-susulan', 'Tutup susulan ' + A.tglPanjang(t) + ': hanya catatan hari itu (termasuk yang dicatat sebelum jam 06.00 besoknya). ' +
             (d.sesudahnya ? d.sesudahnya + ' catatan sesudahnya tetap terbuka untuk tutup kasir berikutnya. ' : '') + 'Isi penjualan iPos dan uang fisik untuk tanggal itu.'));
-        }, function (e) { A.pesan(e.message, true); });
+        }, function (e) {
+          if (tanggal.value !== t) return;
+          A.ganti(infoSusulan, h('div.galat-muat', h('p.galat', 'Data ' + A.tglPanjang(t) + ' gagal dimuat: ' + e.message), h('button', { type: 'button', onclick: function () { muatTanggal(false); } }, 'Coba lagi')));
+        });
       };
-      tanggal.addEventListener('change', muatTanggal);
+      tanggal.addEventListener('change', function () { muatTanggal(true); });
       var hitung = function () {
         seharusnya = d.uangKemarin + penjualan.nilai() + d.ringkasan.kas;
         A.ganti(rincian, tabelRincian(d, d.uangKemarin, penjualan.nilai()));
@@ -350,14 +361,13 @@
       var ringkasRincian = h('summary'), totalKeluar = function () { var k = (d.ringkasan || {}).keluar || {}; return Object.keys(k).reduce(function (a, x) { return a + Number(k[x]); }, 0); };
       [penjualan, laba, fisik, setor].forEach(function (i) { i.addEventListener('input', hitung); });
       hitung();
-      if (bawaan < d.hariIni) muatTanggal();
       var langkah = function (no, judul, isi) { return h('div.langkah', h('h3', h('span.no-langkah', no), judul), isi); };
-      return h('div.tutup', h('section.kartu.kartu-tutup', h('h2', 'Hitung kasir'), A.form([
-          A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam (sampai jam 06.00) masuk ke tanggal sebelumnya.'), infoSusulan,
-          langkah('1', 'Angka dari iPos', h('div.dua', A.kolom('Total penjualan di iPos', penjualan), A.kolom('Laba di iPos', laba))),
-          langkah('2', 'Hitung uang di kasir', h('div.dua', A.kolom('Uang fisik di kasir (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor))),
-          hasil, catatanLabel
+      var l1 = langkah('1', 'Angka dari iPos', h('div.dua', A.kolom('Total penjualan di iPos', penjualan), A.kolom('Laba di iPos', laba)));
+      var l2 = langkah('2', 'Hitung uang di kasir', h('div.dua', A.kolom('Uang fisik di kasir (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor)));
+      var form = A.form([
+          A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam (sampai jam 06.00) masuk ke tanggal sebelumnya.'), infoSusulan, l1, l2, hasil, catatanLabel
         ], 'Tutup kasir', function () {
+          if (memuat) throw new Error('Tunggu sebentar, catatan ' + A.tglPanjang(tanggal.value) + ' masih dimuat.');
           if (setor.nilai() > fisik.nilai()) throw new Error('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
           var s = fisik.nilai() - seharusnya;
           return A.yakin('Tutup kasir ' + A.tglPanjang(tanggal.value) + '?', (s === 0 ? 'Hasilnya PAS. ' : 'Hasilnya ' + (s < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(s)) + '. ') +
@@ -375,7 +385,11 @@
               A.buka('toko');
             }, function (e) { if (e.kode === 'BERUBAH') { A.pesan(e.message, true); segarkan(); } throw e; });
           });
-        })), h('details.kartu.rincian-tutup', { open: window.matchMedia('(min-width: 1100px)').matches }, ringkasRincian, rincian));
+        });
+      var kartuRincian = h('details.kartu.rincian-tutup', { open: window.matchMedia('(min-width: 1100px)').matches }, ringkasRincian, rincian);
+      terkunci = [l1, l2, hasil, catatanLabel, form.querySelector('button[type=submit]'), kartuRincian];
+      if (bawaan < d.hariIni) muatTanggal(false);
+      return h('div.tutup', h('section.kartu.kartu-tutup', h('h2', 'Hitung kasir'), form), kartuRincian);
     });
   } };
 
@@ -513,9 +527,12 @@
 
   P.tokoRiwayat = { nama: 'Riwayat Toko', label: 'Riwayat toko', grup: 'Laporan', urut: 42, role: ADMIN, isi: function () {
     var wadah = h('div'), bulan = h('input', { type: 'month', onchange: function () { muat(bulan.value); } });
+    var urutan = 0;
     function muat(b) {
-      A.ganti(wadah, A.memuat());
+      var giliran = ++urutan;
+      A.ganti(wadah, A.tandaMuat('Memuat ' + (b ? A.namaBulan(b) : 'bulan ini') + '…'), A.memuat());
       A.api('tokoRiwayat', b ? { bulan: b } : {}).then(function (r) {
+        if (giliran !== urutan) return; // bulan sudah diganti lagi
         bulan.value = r.bulan;
         var x = r.rekap, n = function (k) { return Number(x[k]) || 0; };
         var baris = function (k, v, kelas) { return h('div.baris-ringkas' + (kelas ? '.' + kelas : ''), h('span', k), h('b', v)); };
@@ -538,7 +555,7 @@
               h('div.tamu-info', h('b', A.tglPanjang(k.tanggal)), h('span.redup', 'Penjualan ' + A.rp(k.penjualan) + ' · laba ' + A.rp(k.laba || 0) + ' · ditutup ' + k.olehNama)),
               h('div.kanan', h('span.tanda.' + (k.selisih === 0 ? 'baik' : 'awas'), k.selisih === 0 ? 'Pas' : (k.selisih < 0 ? 'Kurang ' : 'Lebih ') + A.rp(Math.abs(k.selisih)))));
           } }));
-      }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
+      }, function (e) { if (giliran === urutan) A.ganti(wadah, h('p.galat', e.message)); });
     }
     muat();
     // Cari catatan dan unduh CSV sebulan

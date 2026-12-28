@@ -427,23 +427,30 @@
         A.ganti(rincianWadah, h('table', h('caption', 'Masuk laci (tunai)'), h('tbody', baris('Uang kemarin', d.uangKemarin), Object.keys(d.rincian.masuk).map(function (k) { return baris(k, d.rincian.masuk[k]); }))),
           h('table', h('caption', 'Keluar dari laci'), h('tbody', Object.keys(d.rincian.keluar).length ? Object.keys(d.rincian.keluar).map(function (k) { return baris(k, d.rincian.keluar[k]); }) : h('tr', h('td.redup', 'Tidak ada')))));
       };
-      var muatTanggal = function () {
+      // Selama data tanggal yang dipilih dimuat, isian dan tombol dikunci supaya tidak tertutup dengan angka tanggal lain
+      var memuat = false, terkunci = [];
+      var muatTanggal = function (ganti) {
         var t = tanggal.value;
         if (!t) return;
+        if (ganti && (fisik.value || catatan.value)) { fisik.value = ''; setor.value = '0'; catatan.value = ''; A.pesan('Tanggal diganti: hitung lagi uang di laci untuk ' + A.tglPanjang(t) + '.'); hitung(); }
+        memuat = true; A.kunciMuat(terkunci, true);
+        A.ganti(infoSusulan, A.tandaMuat('Memuat catatan ' + A.tglPanjang(t) + '…'));
         A.api('gymKasir', t < d.hariIni ? { sampai: t } : {}).then(function (x) {
           if (tanggal.value !== t) return;
-          d = x; seharusnya = d.uangKemarin + d.masuk - d.keluar; hitung(); gambarRincian();
+          d = x; seharusnya = d.uangKemarin + d.masuk - d.keluar; memuat = false; A.kunciMuat(terkunci, false); hitung(); gambarRincian();
           A.ganti(infoSusulan, t < d.hariIni && h('p.catatan-susulan', 'Tutup susulan ' + A.tglPanjang(t) + ': hanya catatan hari itu (termasuk sebelum jam 06.00 besoknya). ' +
             (d.sesudahnya ? d.sesudahnya + ' catatan sesudahnya tetap terbuka. ' : '') + 'Isi uang fisik untuk tanggal itu.'));
-        }, function (e) { A.pesan(e.message, true); });
+        }, function (e) {
+          if (tanggal.value !== t) return;
+          A.ganti(infoSusulan, h('div.galat-muat', h('p.galat', 'Data ' + A.tglPanjang(t) + ' gagal dimuat: ' + e.message), h('button', { type: 'button', onclick: function () { muatTanggal(false); } }, 'Coba lagi')));
+        });
       };
-      tanggal.addEventListener('change', muatTanggal);
+      tanggal.addEventListener('change', function () { muatTanggal(true); });
       hitung(); gambarRincian();
-      if (bawaan < d.hariIni) muatTanggal();
-      return h('div.tutup',
-        h('section.kartu.kartu-tutup', h('h2', 'Hitung laci gym'), A.form([A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam (sampai jam 06.00) masuk ke tanggal sebelumnya.'), infoSusulan,
-          h('div.langkah', h('h3', h('span.no-langkah', '1'), 'Hitung uang di laci gym'), h('div.dua', A.kolom('Uang fisik di laci (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor))),
+      var l1 = h('div.langkah', h('h3', h('span.no-langkah', '1'), 'Hitung uang di laci gym'), h('div.dua', A.kolom('Uang fisik di laci (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor)));
+      var form = A.form([A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam (sampai jam 06.00) masuk ke tanggal sebelumnya.'), infoSusulan, l1,
           hasil, labelCatatan], 'Tutup kasir gym', function () {
+          if (memuat) throw new Error('Tunggu sebentar, catatan ' + A.tglPanjang(tanggal.value) + ' masih dimuat.');
           if (setor.nilai() > fisik.nilai()) throw new Error('Uang yang disetor tidak boleh lebih besar dari uang fisik.');
           var s = fisik.nilai() - seharusnya;
           return A.yakin('Tutup kasir gym ' + A.tglPanjang(tanggal.value) + '?', (s === 0 ? 'Hasilnya PAS. ' : 'Hasilnya ' + (s < 0 ? 'KURANG ' : 'LEBIH ') + A.rp(Math.abs(s)) + '. ') +
@@ -459,9 +466,12 @@
               A.buka('gym');
             }, function (e) { if (e.kode === 'BERUBAH') { A.pesan(e.message, true); A.buka(A.kini); } throw e; });
           });
-        })),
-        h('details.kartu.rincian-tutup', { open: window.matchMedia('(min-width: 1100px)').matches }, h('summary', 'Rincian untuk tanggal ini'), h('div.rincian', rincianWadah),
-          h('p.redup', 'Transfer dan QRIS tidak dihitung karena uangnya langsung masuk rekening. Tamu yang belum bayar baru dihitung saat dilunasi tunai.')));
+        });
+      var kartuRincian = h('details.kartu.rincian-tutup', { open: window.matchMedia('(min-width: 1100px)').matches }, h('summary', 'Rincian untuk tanggal ini'), h('div.rincian', rincianWadah),
+          h('p.redup', 'Transfer dan QRIS tidak dihitung karena uangnya langsung masuk rekening. Tamu yang belum bayar baru dihitung saat dilunasi tunai.'));
+      terkunci = [l1, hasil, labelCatatan, form.querySelector('button[type=submit]'), kartuRincian];
+      if (bawaan < d.hariIni) muatTanggal(false);
+      return h('div.tutup', h('section.kartu.kartu-tutup', h('h2', 'Hitung laci gym'), form), kartuRincian);
     });
   } };
 
@@ -480,9 +490,12 @@
         } })));
       dlg.classList.add('lebar');
     }
+    var urutan = 0;
     function muat(b) {
-      A.ganti(wadah, A.memuat());
+      var giliran = ++urutan;
+      A.ganti(wadah, A.tandaMuat('Memuat ' + (b ? A.namaBulan(b) : 'bulan ini') + '…'), A.memuat());
       A.api('gymRiwayat', b ? { bulan: b } : {}).then(function (r) {
+        if (giliran !== urutan) return; // bulan sudah diganti lagi
         bulan.value = r.bulan;
         var x = r.rekap, n = function (k) { return Number(x[k]) || 0; };
         var baris = function (k, v, kelas) { return h('div.baris-ringkas' + (kelas ? '.' + kelas : ''), h('span', k), h('b', v)); };
@@ -526,7 +539,7 @@
             perTamu.hidden = true; tutupWadah.hidden = true; tab.classList.add('pil');
             return [tab, perHari, perTamu, tutupWadah];
           })());
-      }, function (e) { A.ganti(wadah, h('p.galat', e.message)); });
+      }, function (e) { if (giliran === urutan) A.ganti(wadah, h('p.galat', e.message)); });
       // Tutup kasir lokasi gym bulan ini
       A.api('gymRiwayatTutup', { bulan: b || undefined }).then(function (t) {
         A.ganti(tutupWadah, A.daftarCari({ data: t.tutup, per: 10, kosong: 'Belum ada tutup kasir gym di bulan ini.', baris: function (k) {

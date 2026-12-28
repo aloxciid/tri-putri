@@ -242,6 +242,19 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(await pc.locator('section.pengingat-tutup').innerText(), /Kasir toko belum ditutup\s*belum pernah[^\n]*\s*\d+ hari/); await foto(pc, 't23-pengingat-tutup');
   await pc.locator('section.pengingat-tutup button.perhatian-baris').first().click(); await pc.waitForSelector('h1:text-is("Tutup Kasir Toko")');
   await pc.waitForSelector('.catatan-susulan'); assert.match(await pc.locator('.catatan-susulan').innerText(), /Tutup susulan/); await foto(pc, 't24-tutup-susulan');
+  { // Ganti tanggal: selama data tanggal itu dimuat, isian dan tombol dikunci dan angka lama dikosongkan
+    await pc.getByLabel('Total penjualan di iPos').fill('700000');
+    let lepas; const tahan = new Promise((k) => { lepas = k; });
+    await pc.route('**/api', async (rt) => { if (/"aksi":"tokoHariIni"/.test(rt.request().postData() || '')) await tahan; await rt.continue(); });
+    const tg = pc.getByLabel('Tanggal'); await tg.fill(await tg.getAttribute('max'));
+    await pc.waitForSelector('.tanda-muat:has-text("Memuat catatan")'); await foto(pc, 't25-ganti-tanggal-memuat');
+    assert.ok(await pc.locator('form button[type=submit]').isDisabled(), 'tombol tutup kasir terkunci saat memuat');
+    assert.strictEqual(await pc.getByLabel('Total penjualan di iPos').inputValue(), '', 'angka tanggal lama dikosongkan');
+    assert.ok(await pc.locator('.langkah').first().evaluate((e) => e.inert), 'isian terkunci saat memuat');
+    lepas(); await pc.waitForSelector('.tanda-muat', { state: 'detached' });
+    assert.ok(await pc.locator('form button[type=submit]').isEnabled()); assert.ok(!(await pc.locator('.langkah').first().evaluate((e) => e.inert)));
+    await pc.unroute('**/api');
+  }
   console.log('Kesalahan di konsol: ' + JSON.stringify(galat)); assert.strictEqual(galat.length, 0);
   await br.close(); tutup(); console.log('e2e toko lulus');
 })().catch((e) => { console.error(e); process.exit(1); });

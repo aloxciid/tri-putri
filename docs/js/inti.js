@@ -44,6 +44,17 @@
   };
 
   /** Tampilan memuat: logo berdenyut dan kerangka isi yang berkilau. */
+  /** Tanda kecil "sedang memuat" dengan teks, misalnya saat tanggal diganti. */
+  A.tandaMuat = function (teks) { return h('p.tanda-muat', { role: 'status' }, h('span.putar', { 'aria-hidden': 'true' }), teks || 'Memuat…'); };
+  /** Kunci (ya) atau buka bagian layar selama data dimuat: tidak bisa diketik atau ditekan, tampil pudar. */
+  A.kunciMuat = function (els, ya) {
+    els.forEach(function (e) {
+      if (!e) return;
+      e.inert = !!ya; e.classList.toggle('sedang-muat', !!ya);
+      if (ya) e.setAttribute('aria-busy', 'true'); else e.removeAttribute('aria-busy');
+      if (e.tagName === 'BUTTON') e.disabled = !!ya;
+    });
+  };
   A.memuat = function (baris) {
     var k = [];
     for (var i = 0; i < (baris === undefined ? 3 : baris); i++) k.push(h('div.kerangka-blok', h('span'), h('span'), h('span')));
