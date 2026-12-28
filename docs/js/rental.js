@@ -125,7 +125,9 @@
         }))),
         h('div.kotak-hasil', h('div.baris-hasil', h('span', 'Total sewa motor ini'), h('b', A.rp(v.total))),
           v.jumlahMotor > 1 && !v.ditagihkanKamar && h('div.baris-hasil', h('span', 'Total semua motor'), h('b', A.rp(v.totalGrup))),
-          v.ditagihkanKamar ? h('p.redup', 'Ditagihkan ke kamar tamu dan dibayar bersama tagihan menginap.')
+          v.ditagihkanKamar ? [h('p.redup', 'Ditagihkan ke kamar tamu dan dibayar bersama tagihan menginap.'),
+              h('p.hasil-kas.' + (v.sisaKamar > 0 ? 'kurang' : 'pas'), v.sisaKamar > 0 ? 'TAGIHAN KAMAR SISA ' + A.rp(v.sisaKamar) : 'TAGIHAN KAMAR LUNAS'),
+              A.detailTamu && h('button', { type: 'button', onclick: function () { A.detailTamu(v.grup); } }, 'Buka tagihan tamu')]
             : [h('div.baris-hasil', h('span', 'Sudah dibayar'), h('b', A.rp(v.dibayar))),
               h('p.hasil-kas.' + (v.sisa > 0 ? 'kurang' : 'pas'), v.sisa > 0 ? 'SISA ' + A.rp(v.sisa) : v.sisa < 0 ? 'LEBIH BAYAR ' + A.rp(-v.sisa) : 'LUNAS')]),
         !v.ditagihkanKamar && v.bayar.length > 0 && h('ul.daftar.catatan-daftar', v.bayar.map(function (b) {
@@ -241,7 +243,10 @@
             h('span.avatar.hs', { 'aria-hidden': 'true' }, A.ikon('motor')),
             h('div.tamu-info', h('b', v.penyewa, h('span.asal-tamu', v.motorNama + ' · ' + v.plat)),
               h('span.redup', tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ' · ' + v.hari + ' hari · ' + A.rp(v.total)), v.hp && h('span.redup', v.hp)),
-            h('div.kanan', h('span.tanda.' + st[1], st[0]), v.sisa > 0 ? h('span.tanda.awas', 'Sisa ' + A.rp(v.sisa)) : v.status !== 'batal' && h('span.tanda.baik', 'Lunas')));
+            h('div.kanan', h('span.tanda.' + st[1], st[0]), v.status === 'batal' ? null
+              // Tamu homestay: dibayar lewat tagihan kamar, jadi yang ditampilkan status tagihan kamarnya
+              : v.ditagihkanKamar ? (v.sisaKamar > 0 ? h('span.tanda.awas', 'Tagihan kamar sisa ' + A.rp(v.sisaKamar)) : h('span.tanda.baik', 'Tagihan kamar lunas'))
+              : v.sisa > 0 ? h('span.tanda.awas', 'Sisa ' + A.rp(v.sisa)) : h('span.tanda.baik', 'Lunas')));
         } });
       var STATUS = function (m, v) { return !m.aktif ? 'Tidak aktif' : !v ? 'Tersedia' : v.telat ? 'Terlambat' : v.jatuhTempo ? 'Kembali hari ini' : 'Disewa'; };
       return h('div.halaman-rental',

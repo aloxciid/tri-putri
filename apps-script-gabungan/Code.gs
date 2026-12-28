@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.13.1',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.13.2',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -2987,7 +2987,18 @@ function aksiRentalPapan_(d, sesi) {
   return {
     hariIni: hari, lokasi: _lokasiHs, namaLokasi: HS_LOKASI,
     motor: motorHs_().map(function (m) { return { id: m.id, nama: m.nama, plat: m.plat, harga: Number(m.harga), aktif: m.aktif !== false }; }),
-    rental: rows.map(function (r) { return publikRental_(r, bayar, hari, semua); }).reverse(),
+    rental: (function () {
+      // Rental tamu homestay ditagihkan ke kamar: sertakan sisa tagihan kamarnya (bukan "lunas" palsu)
+      var res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), sisa = {};
+      return rows.map(function (r) {
+        var p = publikRental_(r, bayar, hari, semua);
+        if (p.ditagihkanKamar) {
+          if (sisa[r.grup] === undefined) sisa[r.grup] = infoGrup_(r.grup, res, tambah, bayar, semua).sisa;
+          p.sisaKamar = sisa[r.grup];
+        }
+        return p;
+      }).reverse();
+    })(),
     tamu: bacaTabel_('Hs_Reservasi').filter(function (r) { return kamar[r.kamar] && (r.status === 'menginap' || (r.status === 'pesan' && r.checkin <= hari)); })
       .map(function (r) { return { grup: r.grup, tamu: r.tamu, asal: r.asal, kamar: kamar[r.kamar].nama, lokasi: kamar[r.kamar].lokasi }; })
   };
@@ -3155,6 +3166,7 @@ function aksiRentalBayar_(d, sesi) {
 function aksiRentalDetail_(d, sesi) {
   sesiRental_(sesi);
   var r = cariRental_(d.id), bayar = bacaTabel_('Hs_Bayar'), hari = hariIni_(), semua = bacaTabel_('Hs_Rental'), p = publikRental_(r, bayar, hari, semua);
+  if (p.ditagihkanKamar) p.sisaKamar = infoGrup_(r.grup, bacaTabel_('Hs_Reservasi'), bacaTabel_('Hs_Tambahan'), bayar, semua).sisa;
   // Motor lain di grup yang sama (setelah ganti motor)
   p.grupMotor = semua.filter(function (x) { return x.grup === r.grup && x.id !== r.id && x.status !== 'batal'; }).map(function (x) {
     return { id: x.id, motorNama: x.motorNama, plat: x.plat, mulai: x.mulai, sampai: x.kembali || x.sampai, total: totalRental_(x), status: x.status };

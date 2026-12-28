@@ -56,4 +56,15 @@ cek('rental penyewa luar: bayar melebihi sisa sewa ditolak; setelah lunas tidak 
   const t2 = api('rentalBayar', { id, jumlah: 1000, metode: 'tunai' }, T.hstoko); assert.strictEqual(t2.ok, false); assert.match(t2.error, /sudah lunas/);
   assert.strictEqual(ctx.periksaLog_(), '');
 });
+cek('rental tamu homestay: belum dibayar tidak tampil lunas; status mengikuti tagihan kamarnya', () => {
+  gas.setSekarang(new Date(Date.parse('2027-06-11T09:00:00+08:00')).toISOString()); masukSemua();
+  const g = ok(api('hsSimpan', { kamar: K['102'], tamu: 'Tamu Motor', checkin: '2027-06-11', checkout: '2027-06-13', langsungMasuk: true }, T.admin)).grup; // Rp700.000
+  const M = ok(api('rentalPapan', {}, T.hstoko)).motor, bebas = M.find((m) => !ok(api('rentalPapan', {}, T.hstoko)).rental.some((v) => v.motor === m.id && v.status === 'sewa'));
+  const id = ok(api('rentalSimpan', { motor: bebas.id, grup: g, mulai: '2027-06-11', sampai: '2027-06-12' }, T.hstoko)).id; // + Rp75.000/Rp100.000
+  const v = ok(api('rentalPapan', {}, T.hstoko)).rental.find((x) => x.id === id), tagihan = ok(api('hsDetail', { grup: g }, T.hstoko)).sisa;
+  assert.strictEqual(v.ditagihkanKamar, true); assert.strictEqual(v.sisaKamar, tagihan); assert.ok(v.sisaKamar > 0, 'belum dibayar, jadi bukan lunas');
+  assert.strictEqual(ok(api('rentalDetail', { id }, T.hstoko)).sisaKamar, tagihan);
+  ok(api('hsBayar', { grup: g, jumlah: tagihan, metode: 'tunai' }, T.hstoko));
+  assert.strictEqual(ok(api('rentalPapan', {}, T.hstoko)).rental.find((x) => x.id === id).sisaKamar, 0);
+});
 console.log('\n' + n + ' pengujian pembayaran lulus');
