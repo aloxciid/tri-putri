@@ -87,7 +87,8 @@ function aksiNotif_(d, sesi) {
   var lokasi = lokasiSesi_(sesi), batas = new Date(Date.now() - 14 * 864e5).toISOString();
   if (adminRole_(sesi) || peranSesi_(sesi).some(function (p) { return PERAN_STAFF.indexOf(p) !== -1; })) {
     var rows = bacaEkor_('Notif', function (x) { return x.waktu < batas; }, null, 200);
-    if (adminRole_(sesi)) lokasi = lokasi.concat(['admin']); // pemberitahuan khusus admin (misalnya pengingat tutup kasir)
+    // Pemberitahuan khusus admin (misalnya pengingat tutup kasir) per usaha; 'admin' tanpa usaha = data lama, untuk admin ketiga usaha
+    if (adminRole_(sesi)) lokasi = lokasi.concat(unitSesi_(sesi).map(function (u) { return 'admin:' + u; }), adminSemua_(sesi) ? ['admin'] : []);
     lokasi = lokasi.concat(unitSesi_(sesi).map(function (u) { return 'unit:' + u; })); // stok habis, member hampir habis
     return { notif: rows.filter(function (x) { return lokasi.indexOf(x.lokasi) !== -1 && x.oleh !== sesi.u; }).reverse().slice(0, 50).map(function (x) {
       return { id: x.id, waktu: x.waktu, lokasi: x.lokasi, judul: x.judul, isi: x.isi, grup: x.grup, olehNama: x.olehNama };

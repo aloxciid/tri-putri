@@ -10,13 +10,25 @@ function bukaSS_(id) {
 }
 
 function adminRole_(sesi) { return sesi.r === 'superadmin' || sesi.r === 'admin'; }
+/** Admin (atau superadmin) yang memegang usaha ini. */
+function adminUnit_(sesi, unit) { return adminRole_(sesi) && unitSesi_(sesi).indexOf(unit) !== -1; }
+/** Superadmin, atau admin yang memegang ketiga usaha: boleh melihat yang bersama (biaya umum, laba gabungan). */
+function adminSemua_(sesi) { return adminRole_(sesi) && UNIT_SEMUA.every(function (u) { return unitSesi_(sesi).indexOf(u) !== -1; }); }
+/** Usaha yang dipegang admin menurut baris Users (kosong = ketiganya). */
+function unitAdmin_(u) {
+  if (u.role !== 'admin' || !u.unit) return UNIT_SEMUA.slice();
+  var x = String(u.unit).split(',').map(function (s) { return s.trim(); }).filter(function (s) { return UNIT_SEMUA.indexOf(s) !== -1; });
+  return x.length ? UNIT_SEMUA.filter(function (s) { return x.indexOf(s) !== -1; }) : UNIT_SEMUA.slice();
+}
 
 // Satu akun bisa memegang beberapa peran staff: peran utama + akses tambahan (diatur superadmin).
 var PERAN_STAFF = ['stafftoko', 'staffgym', 'staffhomestay'];
 function peranSesi_(sesi) { return sesi.a && sesi.a.length ? sesi.a : [sesi.r]; }
 function punyaPeran_(sesi, peran) { return peranSesi_(sesi).indexOf(peran) !== -1; }
-/** Gabungan unit dari semua peran akun ini. */
+/** Gabungan unit dari semua peran akun ini. Admin bisa dibatasi superadmin ke sebagian usaha (sesi.x). */
+var UNIT_SEMUA = ['toko', 'gym', 'homestay'];
 function unitSesi_(sesi) {
+  if (sesi.r === 'admin' && Array.isArray(sesi.x)) return sesi.x.filter(function (x) { return UNIT_SEMUA.indexOf(x) !== -1; });
   var u = [];
   peranSesi_(sesi).forEach(function (p) { (ROLE[p] ? ROLE[p].unit : []).forEach(function (x) { if (u.indexOf(x) === -1) u.push(x); }); });
   return u;

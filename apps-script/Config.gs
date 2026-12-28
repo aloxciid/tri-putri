@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.15.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.16.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -38,8 +38,9 @@ var ROLE = {
 // Urutan kolom setiap sheet. Semua sel disimpan sebagai teks.
 var SKEMA = {
   Users: ['id', 'username', 'nama', 'role', 'aktif', 'salt', 'hash', 'aktivasiHash', 'aktivasiSampai',
-          'totp', 'totpAktif', 'totpLangkah', 'dibuat', 'loginAkhir', 'lokasi', 'akses'],
+          'totp', 'totpAktif', 'totpLangkah', 'dibuat', 'loginAkhir', 'lokasi', 'akses', 'unit'],
   // lokasi: homestay yang dipegang Staff Homestay (toko/gym). akses: peran staff tambahan, dipisah koma (misalnya staffgym,staffhomestay)
+  // unit: usaha yang dipegang admin (toko,gym,homestay dipisah koma); kosong = ketiganya
   Pengaturan: ['kunci', 'nilai'],
   Log: ['id', 'waktu', 'userId', 'username', 'aksi', 'rincian', 'sebelum', 'hash'],
   // Pemberitahuan di aplikasi untuk staff satu lokasi (dan admin), misalnya tamu pindah ke homestay lokasi lain

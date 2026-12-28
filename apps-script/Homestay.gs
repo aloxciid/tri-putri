@@ -35,7 +35,12 @@ var _lokasiHs = null; // lokasi yang boleh dibuka sesi ini; diisi sesiHs_
  * Laci (uang tunai, pengeluaran kas): staff toko -> toko, Staff Gym -> gym, Staff Homestay -> lokasi akunnya.
  */
 function lokasiPegang_(sesi, laci) {
-  if (adminRole_(sesi)) return ['toko', 'gym'];
+  if (adminRole_(sesi)) {
+    // Admin yang tidak memegang homestay: tidak memegang kamar; laci hanya untuk usaha yang dipegang
+    var un = unitSesi_(sesi), hs = un.indexOf('homestay') !== -1;
+    if (!laci) return hs ? ['toko', 'gym'] : [];
+    return ['toko', 'gym'].filter(function (x) { return hs || un.indexOf(x) !== -1; });
+  }
   var l = [];
   var tambah = function (x) { if (x && l.indexOf(x) === -1) l.push(x); };
   if (punyaPeran_(sesi, 'stafftoko')) tambah('toko');

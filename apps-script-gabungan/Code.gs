@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.15.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.16.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,
@@ -41,8 +41,9 @@ var ROLE = {
 // Urutan kolom setiap sheet. Semua sel disimpan sebagai teks.
 var SKEMA = {
   Users: ['id', 'username', 'nama', 'role', 'aktif', 'salt', 'hash', 'aktivasiHash', 'aktivasiSampai',
-          'totp', 'totpAktif', 'totpLangkah', 'dibuat', 'loginAkhir', 'lokasi', 'akses'],
+          'totp', 'totpAktif', 'totpLangkah', 'dibuat', 'loginAkhir', 'lokasi', 'akses', 'unit'],
   // lokasi: homestay yang dipegang Staff Homestay (toko/gym). akses: peran staff tambahan, dipisah koma (misalnya staffgym,staffhomestay)
+  // unit: usaha yang dipegang admin (toko,gym,homestay dipisah koma); kosong = ketiganya
   Pengaturan: ['kunci', 'nilai'],
   Log: ['id', 'waktu', 'userId', 'username', 'aksi', 'rincian', 'sebelum', 'hash'],
   // Pemberitahuan di aplikasi untuk staff satu lokasi (dan admin), misalnya tamu pindah ke homestay lokasi lain
@@ -131,13 +132,25 @@ function bukaSS_(id) {
 }
 
 function adminRole_(sesi) { return sesi.r === 'superadmin' || sesi.r === 'admin'; }
+/** Admin (atau superadmin) yang memegang usaha ini. */
+function adminUnit_(sesi, unit) { return adminRole_(sesi) && unitSesi_(sesi).indexOf(unit) !== -1; }
+/** Superadmin, atau admin yang memegang ketiga usaha: boleh melihat yang bersama (biaya umum, laba gabungan). */
+function adminSemua_(sesi) { return adminRole_(sesi) && UNIT_SEMUA.every(function (u) { return unitSesi_(sesi).indexOf(u) !== -1; }); }
+/** Usaha yang dipegang admin menurut baris Users (kosong = ketiganya). */
+function unitAdmin_(u) {
+  if (u.role !== 'admin' || !u.unit) return UNIT_SEMUA.slice();
+  var x = String(u.unit).split(',').map(function (s) { return s.trim(); }).filter(function (s) { return UNIT_SEMUA.indexOf(s) !== -1; });
+  return x.length ? UNIT_SEMUA.filter(function (s) { return x.indexOf(s) !== -1; }) : UNIT_SEMUA.slice();
+}
 
 // Satu akun bisa memegang beberapa peran staff: peran utama + akses tambahan (diatur superadmin).
 var PERAN_STAFF = ['stafftoko', 'staffgym', 'staffhomestay'];
 function peranSesi_(sesi) { return sesi.a && sesi.a.length ? sesi.a : [sesi.r]; }
 function punyaPeran_(sesi, peran) { return peranSesi_(sesi).indexOf(peran) !== -1; }
-/** Gabungan unit dari semua peran akun ini. */
+/** Gabungan unit dari semua peran akun ini. Admin bisa dibatasi superadmin ke sebagian usaha (sesi.x). */
+var UNIT_SEMUA = ['toko', 'gym', 'homestay'];
 function unitSesi_(sesi) {
+  if (sesi.r === 'admin' && Array.isArray(sesi.x)) return sesi.x.filter(function (x) { return UNIT_SEMUA.indexOf(x) !== -1; });
   var u = [];
   peranSesi_(sesi).forEach(function (p) { (ROLE[p] ? ROLE[p].unit : []).forEach(function (x) { if (u.indexOf(x) === -1) u.push(x); }); });
   return u;
@@ -612,7 +625,7 @@ function buatSesi_(user, perangkat) {
   }).sort(function (a, b) { return b.s.t - a.s.t; });
   lain.slice(APP.MAKS_SESI_AKUN - 1).forEach(function (x) { props_().deleteProperty(x.k); });
   props_().setProperty(kunciSesi_(token), JSON.stringify({
-    u: user.id, r: user.role, a: peranUser_(user), n: user.nama, k: user.username, v: versiUser_(user.id), b: kini, t: kini, p: perangkat, s: 0,
+    u: user.id, r: user.role, a: peranUser_(user), x: user.role === 'admin' ? unitAdmin_(user) : undefined, n: user.nama, k: user.username, v: versiUser_(user.id), b: kini, t: kini, p: perangkat, s: 0,
     w: user.role === 'superadmin' && user.totpAktif !== 'TRUE' ? 1 : 0
   }));
   return token;
@@ -940,6 +953,7 @@ function akunPublik_(u) {
     id: u.id, username: u.username, nama: u.nama, role: u.role, roleNama: (ROLE[u.role] || {}).nama || u.role,
     aktif: u.aktif === 'TRUE', totpAktif: u.totpAktif === 'TRUE', loginAkhir: u.loginAkhir, lokasi: u.lokasi || '',
     akses: peranUser_(u).slice(1), peranNama: peranUser_(u).map(function (p) { return (ROLE[p] || {}).nama || p; }).join(' + '),
+    unit: u.role === 'admin' ? unitAdmin_(u) : [],
     status: u.hash ? 'siap' : Number(u.aktivasiSampai) > Date.now() ? 'menunggu' : 'kedaluwarsa',
     terkunci: bacaGagal_(u.username).s > Date.now()
   };
@@ -969,6 +983,16 @@ function cekAkses_(role, akses) {
   return hasil;
 }
 
+/** Usaha yang dipegang admin: sebagian atau semua dari toko, gym, homestay. Disimpan kosong kalau ketiganya. */
+function cekUnitAdmin_(role, unit) {
+  if (role !== 'admin' || unit === undefined || unit === null) return '';
+  if (!Array.isArray(unit) || unit.length > UNIT_SEMUA.length) throw tolak_('Usaha yang dipegang admin tidak valid.');
+  var x = UNIT_SEMUA.filter(function (u) { return unit.indexOf(u) !== -1; });
+  if (unit.some(function (u) { return UNIT_SEMUA.indexOf(u) === -1; })) throw tolak_('Usaha yang dipegang admin tidak valid.');
+  if (!x.length) throw tolak_('Pilih minimal satu usaha untuk admin ini.');
+  return x.length === UNIT_SEMUA.length ? '' : x.join(',');
+}
+
 function cekRole_(r) {
   if (!Object.prototype.hasOwnProperty.call(ROLE, String(r))) throw tolak_('Role tidak dikenal.');
   return String(r);
@@ -989,23 +1013,27 @@ function aksiBuatAkun_(d, sesi) {
   if (cariUser_(function (x) { return x.username === username; })) throw tolak_('Username sudah dipakai.');
   var akses = cekAkses_(role, d.akses);
   var u = { id: 'U' + acakHex_().slice(0, 12), username: username, nama: nama, role: role, aktif: 'TRUE', totpAktif: 'FALSE', dibuat: sekarangIso_(),
-    lokasi: cekLokasiAkun_(role, d.lokasi, akses), akses: akses.join(',') };
+    lokasi: cekLokasiAkun_(role, d.lokasi, akses), akses: akses.join(','), unit: cekUnitAdmin_(role, d.unit) };
   var kode = buatAktivasi_(u);
   tambahBaris_('Users', [u]);
-  catat_(sesi, 'BUAT_AKUN', username + ' sebagai ' + role + (akses.length ? ' + ' + akses.join(' + ') : '') + (u.lokasi ? ' lokasi ' + u.lokasi : ''));
+  catat_(sesi, 'BUAT_AKUN', username + ' sebagai ' + role + (akses.length ? ' + ' + akses.join(' + ') : '') + (u.lokasi ? ' lokasi ' + u.lokasi : '') +
+    (role === 'admin' ? ' (' + (u.unit ? u.unit.replace(/,/g, ' + ') : 'semua usaha') + ')' : ''));
   return { username: username, kode: kode, jam: APP.AKTIVASI_JAM };
 }
 
 function aksiUbahAkun_(d, sesi) {
   var u = akunLain_(d.id, sesi), nama = cekNama_(d.nama), role = cekRole_(d.role), aktif = d.aktif === true ? 'TRUE' : 'FALSE';
   var akses = cekAkses_(role, d.akses), lokasi = cekLokasiAkun_(role, d.lokasi, akses), beda = [];
+  // Unit admin tidak dikirim (layar lama): tetap seperti sebelumnya
+  var unit = role === 'admin' ? (d.unit === undefined ? (u.role === 'admin' ? (u.unit || '') : '') : cekUnitAdmin_(role, d.unit)) : '';
+  if ((u.unit || '') !== unit) beda.push('usaha admin ' + (u.unit || 'semua') + ' > ' + (unit || 'semua'));
   if ((u.lokasi || '') !== lokasi) beda.push('lokasi ' + (u.lokasi || '-') + ' > ' + (lokasi || '-'));
   if ((u.akses || '') !== akses.join(',')) beda.push('akses tambahan ' + (u.akses || '-') + ' > ' + (akses.join(',') || '-'));
   if (u.nama !== nama) beda.push('nama ' + u.nama + ' > ' + nama);
   if (u.role !== role) beda.push('role ' + u.role + ' > ' + role);
   if (u.aktif !== aktif) beda.push(aktif === 'TRUE' ? 'diaktifkan' : 'dinonaktifkan');
   if (!beda.length) return {};
-  u.nama = nama; u.role = role; u.aktif = aktif; u.lokasi = lokasi; u.akses = akses.join(',');
+  u.nama = nama; u.role = role; u.aktif = aktif; u.lokasi = lokasi; u.akses = akses.join(','); u.unit = unit;
   ubahBaris_('Users', u);
   matikanSesi_(u.id);
   catat_(sesi, 'UBAH_AKUN', u.username + ': ' + beda.join(', '));
@@ -1294,10 +1322,16 @@ function cariFoto_(id) {
   return f || null;
 }
 
+/** Foto bukti biaya lama tersimpan sebagai 'umum': admin yang dibatasi boleh membukanya kalau biayanya milik usaha yang dipegang. */
+function fotoBiayaDipegang_(f, sesi) {
+  if (!adminRole_(sesi) || f.jenis !== 'biaya') return false;
+  var m = /^F(\d{4})(\d{2})-/.exec(f.id), rows = m ? dataBiayaBulan_(m[1] + '-' + m[2]) : bacaTabel_('Biaya');
+  return rows.some(function (b) { return b.foto === f.id && b.unit !== 'umum' && unitSesi_(sesi).indexOf(b.unit) !== -1; });
+}
 function aksiLihatFoto_(d, sesi) {
   var id = String(d.id || ''), f = cariFoto_(id);
   if (!f) throw tolak_('Foto tidak ditemukan.');
-  if (unitSesi_(sesi).indexOf(f.unit) === -1 && !(f.unit === 'umum' && ROLE[sesi.r].umum)) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
+  if (unitSesi_(sesi).indexOf(f.unit) === -1 && !(f.unit === 'umum' && (adminSemua_(sesi) || fotoBiayaDipegang_(f, sesi)))) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
   return { tipe: f.tipe, isi: Utilities.base64Encode(DriveApp.getFileById(f.fileId).getBlob().getBytes()) };
 }
 
@@ -2398,7 +2432,12 @@ var _lokasiHs = null; // lokasi yang boleh dibuka sesi ini; diisi sesiHs_
  * Laci (uang tunai, pengeluaran kas): staff toko -> toko, Staff Gym -> gym, Staff Homestay -> lokasi akunnya.
  */
 function lokasiPegang_(sesi, laci) {
-  if (adminRole_(sesi)) return ['toko', 'gym'];
+  if (adminRole_(sesi)) {
+    // Admin yang tidak memegang homestay: tidak memegang kamar; laci hanya untuk usaha yang dipegang
+    var un = unitSesi_(sesi), hs = un.indexOf('homestay') !== -1;
+    if (!laci) return hs ? ['toko', 'gym'] : [];
+    return ['toko', 'gym'].filter(function (x) { return hs || un.indexOf(x) !== -1; });
+  }
   var l = [];
   var tambah = function (x) { if (x && l.indexOf(x) === -1) l.push(x); };
   if (punyaPeran_(sesi, 'stafftoko')) tambah('toko');
@@ -3291,7 +3330,7 @@ function aksiKasSimpan_(d, sesi) {
   // Lokasi toko: pengeluaran toko sendiri tetap lewat "Pengeluaran lain" di Catatan Toko; di sini untuk homestay
   // Untuk gym hanya oleh yang memegang gym; untuk homestay hanya oleh yang memegang homestay lokasi itu
   var bolehUnit = [];
-  if (lokasi === 'gym' && (adminRole_(sesi) || punyaPeran_(sesi, 'staffgym'))) bolehUnit.push('gym');
+  if (lokasi === 'gym' && (adminUnit_(sesi, 'gym') || punyaPeran_(sesi, 'staffgym'))) bolehUnit.push('gym');
   if (lokasiSesi_(sesi).indexOf(lokasi) !== -1) bolehUnit.push('homestay');
   if (!bolehUnit.length) throw tolak_('Anda tidak memegang laci ini.', 'AKSES');
   var unit = bolehUnit.length === 1 ? bolehUnit[0] : cekPilihan_(d.unit, bolehUnit, 'Untuk');
@@ -3319,6 +3358,7 @@ function aksiKasHapus_(d, sesi) {
   if (!k) throw tolak_('Catatan tidak ditemukan.');
   if (k.tutup !== '') throw tolak_('Pengeluaran ini sudah ikut tutup kasir. Admin bisa membuka ulang tutup kasir terakhir.');
   if (!adminRole_(sesi) && lokasiLaciSesi_(sesi).indexOf(k.lokasi) === -1) throw tolak_('Catatan ini di lokasi lain.', 'AKSES');
+  if (adminRole_(sesi) && !adminUnit_(sesi, k.unit)) throw tolak_('Catatan ini milik usaha yang tidak Anda pegang.', 'AKSES');
   if (!adminRole_(sesi) && (k.oleh !== sesi.u || k.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, k.oleh === sesi.u && k.tanggal === hariIni_());
   if (k.item) { var ps = {}; ps[k.item] = -Number(k.qty); ubahStokGym_(ps); }
@@ -3415,11 +3455,12 @@ function keadaanTutup_() {
 function pengingatTutupKasir() {
   denganKunci_(function () {
     var k = keadaanTutup_(), hari = hariIni_(), sistem = { u: 'SISTEM', n: 'Pengingat otomatis' };
-    var sudah = bacaEkor_('Notif', function (x) { return x.waktu.slice(0, 10) < hari; }).filter(function (x) { return x.lokasi === 'admin'; }).map(function (x) { return x.judul; });
+    var sudah = bacaEkor_('Notif', function (x) { return x.waktu.slice(0, 10) < hari; }).filter(function (x) { return /^admin/.test(x.lokasi); }).map(function (x) { return x.judul; });
+    // Dikirim hanya ke admin yang memegang usaha itu (saluran admin:toko / admin:gym)
     [['toko', 'Kasir toko'], ['gym', 'Kasir gym']].forEach(function (x) {
       var s = k[x[0]], judul = x[1] + ' belum ditutup';
       if (!s.telat || sudah.indexOf(judul) !== -1) return;
-      kirimNotif_('admin', judul, (s.terakhir ? 'Tutup kasir terakhir ' + tglPendek_(s.terakhir) + '. ' : 'Belum pernah tutup kasir. ') + s.telat + ' hari belum ditutup, termasuk kemarin (' +
+      kirimNotif_('admin:' + x[0], judul, (s.terakhir ? 'Tutup kasir terakhir ' + tglPendek_(s.terakhir) + '. ' : 'Belum pernah tutup kasir. ') + s.telat + ' hari belum ditutup, termasuk kemarin (' +
         tglPendek_(geserHari_(hari, -1)) + '). Buka menu Tutup Kasir: tanggal yang terlewat bisa ditutup satu per satu.', '', sistem);
     });
   });
@@ -3534,7 +3575,8 @@ function aksiNotif_(d, sesi) {
   var lokasi = lokasiSesi_(sesi), batas = new Date(Date.now() - 14 * 864e5).toISOString();
   if (adminRole_(sesi) || peranSesi_(sesi).some(function (p) { return PERAN_STAFF.indexOf(p) !== -1; })) {
     var rows = bacaEkor_('Notif', function (x) { return x.waktu < batas; }, null, 200);
-    if (adminRole_(sesi)) lokasi = lokasi.concat(['admin']); // pemberitahuan khusus admin (misalnya pengingat tutup kasir)
+    // Pemberitahuan khusus admin (misalnya pengingat tutup kasir) per usaha; 'admin' tanpa usaha = data lama, untuk admin ketiga usaha
+    if (adminRole_(sesi)) lokasi = lokasi.concat(unitSesi_(sesi).map(function (u) { return 'admin:' + u; }), adminSemua_(sesi) ? ['admin'] : []);
     lokasi = lokasi.concat(unitSesi_(sesi).map(function (u) { return 'unit:' + u; })); // stok habis, member hampir habis
     return { notif: rows.filter(function (x) { return lokasi.indexOf(x.lokasi) !== -1 && x.oleh !== sesi.u; }).reverse().slice(0, 50).map(function (x) {
       return { id: x.id, waktu: x.waktu, lokasi: x.lokasi, judul: x.judul, isi: x.isi, grup: x.grup, olehNama: x.olehNama };
@@ -3575,12 +3617,23 @@ function rekapBiaya_(rows) {
 
 SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'biaya', rekapBiaya_(dataBiayaBulan_(bulan))); });
 
-function aksiBiaya_(d) {
+/** Unit biaya yang boleh dibuka akun ini: usaha yang dipegang, ditambah Umum (bersama) hanya untuk yang memegang ketiganya. */
+function unitBiaya_(sesi) {
+  var u = unitSesi_(sesi), hasil = {};
+  Object.keys(BIAYA_UNIT).forEach(function (k) { if (k === 'umum' ? adminSemua_(sesi) : u.indexOf(k) !== -1) hasil[k] = BIAYA_UNIT[k]; });
+  return hasil;
+}
+function cekUnitBiaya_(sesi, unit) {
+  if (!unitBiaya_(sesi)[unit]) throw tolak_('Biaya ini milik usaha yang tidak Anda pegang.', 'AKSES');
+}
+
+function aksiBiaya_(d, sesi) {
   var bulan = String(d.bulan || bulanIni_());
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
-  var rows = dataBiayaBulan_(bulan), arsip = bacaTabel_('Arsip_Index').some(function (r) { return r.bulan === bulan; });
+  var boleh = unitBiaya_(sesi);
+  var rows = dataBiayaBulan_(bulan).filter(function (r) { return boleh[r.unit]; }), arsip = bacaTabel_('Arsip_Index').some(function (r) { return r.bulan === bulan; });
   return {
-    bulan: bulan, arsip: arsip, hariIni: hariIni_(), unit: BIAYA_UNIT, kategori: kategoriBiaya_(), rekap: rekapBiaya_(rows),
+    bulan: bulan, arsip: arsip, hariIni: hariIni_(), unit: boleh, semua: adminSemua_(sesi), kategori: kategoriBiaya_(), rekap: rekapBiaya_(rows),
     biaya: rows.map(function (r) {
       return { id: r.id, tanggal: r.tanggal, unit: r.unit, unitNama: BIAYA_UNIT[r.unit] || r.unit, kategori: r.kategori, keterangan: r.keterangan,
         jumlah: Number(r.jumlah), metode: r.metode, foto: r.foto, olehNama: r.olehNama, bisaUbah: !arsip };
@@ -3591,6 +3644,7 @@ function aksiBiaya_(d) {
 function aksiBiayaSimpan_(d, sesi) {
   var lama = d.id ? cariId_('Biaya', d.id) : null;
   if (d.id && !lama) throw tolak_('Biaya tidak ditemukan. Mungkin bulannya sudah diarsip.');
+  if (lama) cekUnitBiaya_(sesi, lama.unit);
   var tanggal = cekTanggal_(d.tanggal, 'Tanggal');
   if (tanggal > hariIni_()) throw tolak_('Tanggal biaya tidak boleh setelah hari ini.');
   if (bacaTabel_('Arsip_Index').some(function (r) { return r.bulan === tanggal.slice(0, 7); })) throw tolak_('Bulan ' + tanggal.slice(0, 7) + ' sudah diarsip, jadi biayanya tidak bisa ditambah atau diubah lagi.');
@@ -3598,11 +3652,12 @@ function aksiBiayaSimpan_(d, sesi) {
   var sebelum = lama ? rp_(Number(lama.jumlah)) + ' ' + lama.kategori : '';
   b.tanggal = tanggal;
   b.unit = cekPilihan_(d.unit, Object.keys(BIAYA_UNIT), 'Unit');
+  cekUnitBiaya_(sesi, b.unit);
   b.kategori = cekPilihan_(d.kategori, kategoriBiaya_(), 'Kategori');
   b.keterangan = cekTeks_(d.keterangan, 'Keterangan', 120, b.kategori === 'Lainnya');
   b.jumlah = String(cekUang_(d.jumlah, 'Jumlah'));
   b.metode = cekPilihan_(d.metode || 'tf', ['tf', 'tunai'], 'Cara bayar');
-  if (d.foto) b.foto = simpanFoto_(d.foto, 'umum', 'biaya', sesi);
+  if (d.foto) b.foto = simpanFoto_(d.foto, b.unit, 'biaya', sesi); // foto bukti ikut unit biayanya
   if (lama) { b.diubah = sekarangIso_(); ubahBaris_('Biaya', b); } else tambahBaris_('Biaya', [b]);
   catat_(sesi, lama ? 'BIAYA_UBAH' : 'BIAYA_CATAT', BIAYA_UNIT[b.unit] + ': ' + b.kategori + (b.keterangan ? ' ' + b.keterangan : '') + ' ' + rp_(Number(b.jumlah)) +
     ' (' + tanggal + ')' + (lama ? ', sebelumnya ' + sebelum : ''));
@@ -3612,6 +3667,7 @@ function aksiBiayaSimpan_(d, sesi) {
 function aksiBiayaHapus_(d, sesi) {
   var b = cariId_('Biaya', d.id);
   if (!b) throw tolak_('Biaya tidak ditemukan.');
+  cekUnitBiaya_(sesi, b.unit);
   var alasan = cekTeks_(d.alasan, 'Alasan', 150, true);
   hapusBaris_('Biaya', [b]);
   catat_(sesi, 'BIAYA_HAPUS', BIAYA_UNIT[b.unit] + ': ' + b.kategori + ' ' + rp_(Number(b.jumlah)) + ' (' + b.tanggal + '), dicatat ' + b.olehNama + '. Alasan: ' + alasan);
@@ -3619,6 +3675,7 @@ function aksiBiayaHapus_(d, sesi) {
 }
 
 function aksiBiayaKategori_(d, sesi) {
+  if (!adminSemua_(sesi)) throw tolak_('Kategori biaya dipakai bersama ketiga usaha, jadi hanya bisa diubah admin yang memegang ketiganya.', 'AKSES');
   setAtur_('biaya.kategori', cekDaftar_(d.kategori, 'kategori biaya'));
   catat_(sesi, 'BIAYA_PENGATURAN', 'daftar kategori biaya');
   return {};
@@ -3666,6 +3723,46 @@ function laporanBulan_(bulan, ringan, arsipSet) {
   };
 }
 
+// ---------- Admin yang memegang sebagian usaha: laporan hanya berisi usahanya ----------
+var RINGKAS_UNIT = {
+  toko: ['omzetToko', 'labaToko', 'rumah', 'marginRumah', 'persenLaba', 'stokGymToko', 'biayaToko'],
+  gym: ['gym', 'gymBersih', 'modalMinuman', 'labaMinuman', 'omzetMinuman', 'kasGym', 'stokGymKas', 'untukGym', 'biayaGym'],
+  homestay: ['homestay', 'homestayBersih', 'breakfast', 'kasHomestay', 'homestayToko', 'homestayGym', 'biayaHomestay']
+};
+/** Ringkasan bulan untuk usaha yang dipegang saja; laba, biaya, dan uang masuk dihitung ulang dari usaha itu. */
+function saringRingkas_(r, unit) {
+  if (UNIT_SEMUA.every(function (u) { return unit.indexOf(u) !== -1; })) return r;
+  var x = {}, n = function (k) { return Number(r[k]) || 0; };
+  Object.keys(r).forEach(function (k) { x[k] = 0; });
+  unit.forEach(function (u) { RINGKAS_UNIT[u].forEach(function (k) { x[k] = r[k]; }); });
+  var ada = function (u) { return unit.indexOf(u) !== -1; };
+  x.biayaUmum = 0;
+  x.laba = (ada('toko') ? n('labaToko') : 0) + (ada('gym') ? n('gymBersih') : 0) + (ada('homestay') ? n('homestayBersih') : 0);
+  x.biaya = (ada('toko') ? n('biayaToko') : 0) + (ada('gym') ? n('biayaGym') : 0) + (ada('homestay') ? n('biayaHomestay') : 0);
+  x.labaBersih = x.laba - x.biaya;
+  x.uangMasuk = (ada('toko') ? n('omzetToko') + (Number(r.uangMasuk) - n('omzetToko') - n('gym') - n('homestay')) : 0) + (ada('gym') ? n('gym') : 0) + (ada('homestay') ? n('homestay') : 0);
+  return x;
+}
+function saringBulan_(L, unit) {
+  if (UNIT_SEMUA.every(function (u) { return unit.indexOf(u) !== -1; })) return L;
+  var x = {}; Object.keys(L).forEach(function (k) { x[k] = L[k]; });
+  if (unit.indexOf('toko') === -1) x.toko = {};
+  if (unit.indexOf('gym') === -1) x.gym = {};
+  if (unit.indexOf('homestay') === -1) x.homestay = {};
+  // Biaya dan kas hanya bagian usaha yang dipegang
+  var b = {}; Object.keys(L.biaya || {}).forEach(function (k) { if (k === 'total' || k.indexOf('kat_') === 0 || k === 'umum') return; if (unit.indexOf(k) !== -1) b[k] = L.biaya[k]; });
+  b.total = Object.keys(b).reduce(function (a, k) { return a + (Number(b[k]) || 0); }, 0); x.biaya = b;
+  var kas = {}; Object.keys(L.kas || {}).forEach(function (k) { if (unit.indexOf(k) !== -1) kas[k] = L.kas[k]; }); x.kas = kas;
+  x.ringkas = saringRingkas_(L.ringkas, unit);
+  return x;
+}
+function saringHariIni_(H, unit) {
+  if (!H) return H;
+  var x = { tanggal: H.tanggal, tutup: {} };
+  unit.forEach(function (u) { x[u] = H[u]; if (H.tutup && H.tutup[u]) x.tutup[u] = H.tutup[u]; });
+  return x;
+}
+
 /** Keadaan hari ini di ketiga unit. */
 function laporanHariIni_() {
   var hari = hariIni_(), akhir = terakhirToko_(), buka = transaksiTerbuka_();
@@ -3686,7 +3783,17 @@ function laporanHariIni_() {
   };
 }
 
-function aksiLaporan_(d) { return bacaSekali_(function () { return laporanLengkap_(d); }); }
+function aksiLaporan_(d, sesi) {
+  return bacaSekali_(function () {
+    var L = laporanLengkap_(d), u = unitSesi_(sesi);
+    L.unit = u; L.semua = adminSemua_(sesi);
+    if (L.semua) return L;
+    L.bulan = saringBulan_(L.bulan, u); L.hariIni = saringHariIni_(L.hariIni, u);
+    L.tahun = L.tahun.map(function (t) { return { bulan: t.bulan, ringkas: saringRingkas_(t.ringkas, u) }; });
+    if (u.indexOf('homestay') === -1) L.sumber = [];
+    return L;
+  });
+}
 function laporanLengkap_(d) {
   var bulan = String(d.bulan || bulanIni_());
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
@@ -3708,7 +3815,19 @@ function laporanLengkap_(d) {
 function bulanLalu_() { return geserBulan_(bulanIni_(), -1); }
 
 /** Kartu beranda admin: rekap bulan lalu dan keadaan hari ini. */
-function aksiBeranda_() { return bacaSekali_(berandaIsi_); }
+function aksiBeranda_(d, sesi) {
+  return bacaSekali_(function () {
+    var B = berandaIsi_(), u = unitSesi_(sesi);
+    B.unit = u; B.semua = adminSemua_(sesi);
+    if (B.semua) return B;
+    B.lalu.ringkas = saringRingkas_(B.lalu.ringkas, u); B.hariIni = saringHariIni_(B.hariIni, u);
+    B.pengunjung = B.pengunjung.map(function (p) {
+      return { bulan: p.bulan, hsOrang: u.indexOf('homestay') !== -1 ? p.hsOrang : 0, hsTamu: u.indexOf('homestay') !== -1 ? p.hsTamu : 0, hsMalam: u.indexOf('homestay') !== -1 ? p.hsMalam : 0,
+        gymTamu: u.indexOf('gym') !== -1 ? p.gymTamu : 0, gymMember: u.indexOf('gym') !== -1 ? p.gymMember : 0 };
+    });
+    return B;
+  });
+}
 function berandaIsi_() {
   var arsipSet = {};
   bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
@@ -3829,7 +3948,7 @@ function ujiBebanJumlah_(jumlah) {
     ukur('Ubah tamu harian', function () { aksiGymSimpan_({ id: idGym, kategori: 'foreigner', paket: '1x', metode: 'tunai' }, sesi); });
     ukur('Jual minuman', function () { aksiGymJual_({ isi: [{ id: 'aqua', jumlah: 2 }], metode: 'tunai' }, sesi); });
     ukur('Buka Member', function () { return { ket: aksiGymMember_({}, sesi).member.length + ' member' }; });
-    ukur('Laporan gabungan bulan ini', function () { aksiLaporan_({ bulan: bulan }); });
+    ukur('Laporan gabungan bulan ini', function () { aksiLaporan_({ bulan: bulan }, sesi); });
     ukur('Riwayat gym sebulan (admin)', function () { aksiGymRiwayat_({ bulan: bulan }, sesi); });
     ukur('Baca seluruh tabel toko (pembanding)', function () { return { ket: bacaTabel_('Toko_Transaksi').length + ' baris' }; });
   } finally {
@@ -3984,69 +4103,69 @@ function rute_() {
 
     lihatFoto:     { f: aksiLihatFoto_, role: '*' }, // akses per unit diperiksa di dalam
 
-    tokoHariIni:   { f: aksiTokoHariIni_, role: T },
-    tokoSimpan:    { f: aksiTokoSimpan_, role: T, tulis: true, besar: true },
-    tokoHapus:     { f: aksiTokoHapus_, role: T, tulis: true },
-    tokoTutup:     { f: aksiTokoTutup_, role: A, tulis: true }, // tutup kasir hanya admin dan superadmin
-    tokoStok:      { f: aksiTokoStok_, role: T },
-    tokoOpname:    { f: aksiTokoOpname_, role: T, tulis: true },
-    tokoBon:       { f: aksiTokoBon_, role: T },
-    tokoRiwayat:   { f: aksiTokoRiwayat_, role: A },
-    tokoDetail:    { f: aksiTokoDetail_, role: A },
-    tokoBukaUlang: { f: aksiTokoBukaUlang_, role: A, tulis: true, ulang: true },
-    tokoBonAwal:   { f: aksiTokoBonAwal_, role: A, tulis: true, ulang: true },
-    tokoAtur:      { f: aksiTokoAtur_, role: A },
-    tokoSimpanAtur:{ f: aksiTokoSimpanAtur_, role: A, tulis: true },
+    tokoHariIni:   { f: aksiTokoHariIni_, role: T, unit: 'toko' },
+    tokoSimpan:    { f: aksiTokoSimpan_, role: T, tulis: true, besar: true, unit: 'toko' },
+    tokoHapus:     { f: aksiTokoHapus_, role: T, tulis: true, unit: 'toko' },
+    tokoTutup:     { f: aksiTokoTutup_, role: A, tulis: true, unit: 'toko' }, // tutup kasir hanya admin dan superadmin
+    tokoStok:      { f: aksiTokoStok_, role: T, unit: 'toko' },
+    tokoOpname:    { f: aksiTokoOpname_, role: T, tulis: true, unit: 'toko' },
+    tokoBon:       { f: aksiTokoBon_, role: T, unit: 'toko' },
+    tokoRiwayat:   { f: aksiTokoRiwayat_, role: A, unit: 'toko' },
+    tokoDetail:    { f: aksiTokoDetail_, role: A, unit: 'toko' },
+    tokoBukaUlang: { f: aksiTokoBukaUlang_, role: A, tulis: true, ulang: true, unit: 'toko' },
+    tokoBonAwal:   { f: aksiTokoBonAwal_, role: A, tulis: true, ulang: true, unit: 'toko' },
+    tokoAtur:      { f: aksiTokoAtur_, role: A, unit: 'toko' },
+    tokoSimpanAtur:{ f: aksiTokoSimpanAtur_, role: A, tulis: true, unit: 'toko' },
 
-    gymHariIni:    { f: aksiGymHariIni_, role: G },
-    gymSimpan:     { f: aksiGymSimpan_, role: G, tulis: true },
-    gymHapus:      { f: aksiGymHapus_, role: G, tulis: true },
-    gymLunas:      { f: aksiGymLunas_, role: G, tulis: true },
-    gymMember:     { f: aksiGymMember_, role: G },
-    gymUbahMember: { f: aksiGymUbahMember_, role: G, tulis: true },
-    gymJual:       { f: aksiGymJual_, role: G, tulis: true },
-    gymHapusJual:  { f: aksiGymHapusJual_, role: G, tulis: true },
-    gymUbahJual:   { f: aksiGymUbahJual_, role: G, tulis: true },
-    gymStok:       { f: aksiGymStok_, role: G },
-    gymOpname:     { f: aksiGymOpname_, role: G, tulis: true },
-    gymRiwayat:    { f: aksiGymRiwayat_, role: A },
-    gymAtur:       { f: aksiGymAtur_, role: A },
-    gymSimpanAtur: { f: aksiGymSimpanAtur_, role: A, tulis: true },
-    gymKasir:      { f: aksiGymKasir_, role: A },
-    gymTutup:      { f: aksiGymTutup_, role: A, tulis: true },
-    gymRiwayatTutup: { f: aksiGymRiwayatTutup_, role: A },
-    gymBukaUlang:  { f: aksiGymBukaUlang_, role: A, tulis: true, ulang: true },
+    gymHariIni:    { f: aksiGymHariIni_, role: G, unit: 'gym' },
+    gymSimpan:     { f: aksiGymSimpan_, role: G, tulis: true, unit: 'gym' },
+    gymHapus:      { f: aksiGymHapus_, role: G, tulis: true, unit: 'gym' },
+    gymLunas:      { f: aksiGymLunas_, role: G, tulis: true, unit: 'gym' },
+    gymMember:     { f: aksiGymMember_, role: G, unit: 'gym' },
+    gymUbahMember: { f: aksiGymUbahMember_, role: G, tulis: true, unit: 'gym' },
+    gymJual:       { f: aksiGymJual_, role: G, tulis: true, unit: 'gym' },
+    gymHapusJual:  { f: aksiGymHapusJual_, role: G, tulis: true, unit: 'gym' },
+    gymUbahJual:   { f: aksiGymUbahJual_, role: G, tulis: true, unit: 'gym' },
+    gymStok:       { f: aksiGymStok_, role: G, unit: 'gym' },
+    gymOpname:     { f: aksiGymOpname_, role: G, tulis: true, unit: 'gym' },
+    gymRiwayat:    { f: aksiGymRiwayat_, role: A, unit: 'gym' },
+    gymAtur:       { f: aksiGymAtur_, role: A, unit: 'gym' },
+    gymSimpanAtur: { f: aksiGymSimpanAtur_, role: A, tulis: true, unit: 'gym' },
+    gymKasir:      { f: aksiGymKasir_, role: A, unit: 'gym' },
+    gymTutup:      { f: aksiGymTutup_, role: A, tulis: true, unit: 'gym' },
+    gymRiwayatTutup: { f: aksiGymRiwayatTutup_, role: A, unit: 'gym' },
+    gymBukaUlang:  { f: aksiGymBukaUlang_, role: A, tulis: true, ulang: true, unit: 'gym' },
     kasSimpan:     { f: aksiKasSimpan_, role: H, tulis: true, besar: true },
     notif:         { f: aksiNotif_, role: H },
     kasHapus:      { f: aksiKasHapus_, role: H, tulis: true },
 
-    hsPapan:       { f: aksiHsPapan_, role: H },
-    hsSimpan:      { f: aksiHsSimpan_, role: H, tulis: true },
-    hsCheckin:     { f: aksiHsCheckin_, role: H, tulis: true },
-    hsCheckout:    { f: aksiHsCheckout_, role: H, tulis: true },
-    hsBatal:       { f: aksiHsBatal_, role: H, tulis: true },
-    hsExtend:      { f: aksiHsExtend_, role: H, tulis: true },
-    hsPindah:      { f: aksiHsPindah_, role: H, tulis: true },
-    hsTambahan:    { f: aksiHsTambahan_, role: H, tulis: true },
-    hsBayar:       { f: aksiHsBayar_, role: H, tulis: true },
-    hsHapusItem:   { f: aksiHsHapusItem_, role: H, tulis: true },
-    hsDetail:      { f: aksiHsDetail_, role: H },
-    hsRiwayat:     { f: aksiHsRiwayat_, role: A },
-    hsAtur:        { f: aksiHsAtur_, role: A },
-    rentalPapan:   { f: aksiRentalPapan_, role: H },
-    rentalDetail:  { f: aksiRentalDetail_, role: H },
-    rentalSimpan:  { f: aksiRentalSimpan_, role: H, tulis: true },
-    rentalPerpanjang: { f: aksiRentalPerpanjang_, role: H, tulis: true },
-    rentalKembali: { f: aksiRentalKembali_, role: H, tulis: true },
-    rentalBatal:   { f: aksiRentalBatal_, role: H, tulis: true },
-    rentalBayar:   { f: aksiRentalBayar_, role: H, tulis: true },
-    rentalGanti:   { f: aksiRentalGanti_, role: H, tulis: true },
-    hsSimpanAtur:  { f: aksiHsSimpanAtur_, role: A, tulis: true },
-    hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true },
+    hsPapan:       { f: aksiHsPapan_, role: H, unit: 'homestay' },
+    hsSimpan:      { f: aksiHsSimpan_, role: H, tulis: true, unit: 'homestay' },
+    hsCheckin:     { f: aksiHsCheckin_, role: H, tulis: true, unit: 'homestay' },
+    hsCheckout:    { f: aksiHsCheckout_, role: H, tulis: true, unit: 'homestay' },
+    hsBatal:       { f: aksiHsBatal_, role: H, tulis: true, unit: 'homestay' },
+    hsExtend:      { f: aksiHsExtend_, role: H, tulis: true, unit: 'homestay' },
+    hsPindah:      { f: aksiHsPindah_, role: H, tulis: true, unit: 'homestay' },
+    hsTambahan:    { f: aksiHsTambahan_, role: H, tulis: true, unit: 'homestay' },
+    hsBayar:       { f: aksiHsBayar_, role: H, tulis: true, unit: 'homestay' },
+    hsHapusItem:   { f: aksiHsHapusItem_, role: H, tulis: true, unit: 'homestay' },
+    hsDetail:      { f: aksiHsDetail_, role: H, unit: 'homestay' },
+    hsRiwayat:     { f: aksiHsRiwayat_, role: A, unit: 'homestay' },
+    hsAtur:        { f: aksiHsAtur_, role: A, unit: 'homestay' },
+    rentalPapan:   { f: aksiRentalPapan_, role: H, unit: 'homestay' },
+    rentalDetail:  { f: aksiRentalDetail_, role: H, unit: 'homestay' },
+    rentalSimpan:  { f: aksiRentalSimpan_, role: H, tulis: true, unit: 'homestay' },
+    rentalPerpanjang: { f: aksiRentalPerpanjang_, role: H, tulis: true, unit: 'homestay' },
+    rentalKembali: { f: aksiRentalKembali_, role: H, tulis: true, unit: 'homestay' },
+    rentalBatal:   { f: aksiRentalBatal_, role: H, tulis: true, unit: 'homestay' },
+    rentalBayar:   { f: aksiRentalBayar_, role: H, tulis: true, unit: 'homestay' },
+    rentalGanti:   { f: aksiRentalGanti_, role: H, tulis: true, unit: 'homestay' },
+    hsSimpanAtur:  { f: aksiHsSimpanAtur_, role: A, tulis: true, unit: 'homestay' },
+    hsFoto:        { f: aksiHsFoto_, role: A, tulis: true, besar: true, unit: 'homestay' },
 
     laporan:       { f: aksiLaporan_, role: A },
     beranda:       { f: aksiBeranda_, role: A },
-    tokoCari:      { f: aksiTokoCari_, role: A },
+    tokoCari:      { f: aksiTokoCari_, role: A, unit: 'toko' },
     biaya:         { f: aksiBiaya_, role: A },
     biayaSimpan:   { f: aksiBiayaSimpan_, role: A, tulis: true, besar: true },
     biayaHapus:    { f: aksiBiayaHapus_, role: A, tulis: true },
@@ -4078,6 +4197,8 @@ function jalankan_(req, panjang) {
       sesi = cekSesi_(req.token);
       if (r.role !== '*' && !peranSesi_(sesi).some(function (p) { return r.role.indexOf(p) !== -1; })) throw tolak_('Anda tidak punya akses ke fitur ini.', 'AKSES');
       if (sesi.w && !r.dasar) throw tolak_('Pasang verifikasi 2 langkah dulu.', 'WAJIB_2FA');
+      // Admin yang dibatasi superadmin hanya membuka fitur usaha yang dipegangnya
+      if (r.unit && sesi.r === 'admin' && unitSesi_(sesi).indexOf(r.unit) === -1) throw tolak_('Akun admin Anda tidak memegang usaha ini.', 'AKSES');
       batasLaju_(sesi._k);
     }
     if (r.saring) r.saring(data);

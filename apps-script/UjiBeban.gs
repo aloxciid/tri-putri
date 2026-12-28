@@ -79,7 +79,7 @@ function ujiBebanJumlah_(jumlah) {
     ukur('Ubah tamu harian', function () { aksiGymSimpan_({ id: idGym, kategori: 'foreigner', paket: '1x', metode: 'tunai' }, sesi); });
     ukur('Jual minuman', function () { aksiGymJual_({ isi: [{ id: 'aqua', jumlah: 2 }], metode: 'tunai' }, sesi); });
     ukur('Buka Member', function () { return { ket: aksiGymMember_({}, sesi).member.length + ' member' }; });
-    ukur('Laporan gabungan bulan ini', function () { aksiLaporan_({ bulan: bulan }); });
+    ukur('Laporan gabungan bulan ini', function () { aksiLaporan_({ bulan: bulan }, sesi); });
     ukur('Riwayat gym sebulan (admin)', function () { aksiGymRiwayat_({ bulan: bulan }, sesi); });
     ukur('Baca seluruh tabel toko (pembanding)', function () { return { ket: bacaTabel_('Toko_Transaksi').length + ' baris' }; });
   } finally {

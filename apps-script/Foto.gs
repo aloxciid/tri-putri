@@ -39,9 +39,15 @@ function cariFoto_(id) {
   return f || null;
 }
 
+/** Foto bukti biaya lama tersimpan sebagai 'umum': admin yang dibatasi boleh membukanya kalau biayanya milik usaha yang dipegang. */
+function fotoBiayaDipegang_(f, sesi) {
+  if (!adminRole_(sesi) || f.jenis !== 'biaya') return false;
+  var m = /^F(\d{4})(\d{2})-/.exec(f.id), rows = m ? dataBiayaBulan_(m[1] + '-' + m[2]) : bacaTabel_('Biaya');
+  return rows.some(function (b) { return b.foto === f.id && b.unit !== 'umum' && unitSesi_(sesi).indexOf(b.unit) !== -1; });
+}
 function aksiLihatFoto_(d, sesi) {
   var id = String(d.id || ''), f = cariFoto_(id);
   if (!f) throw tolak_('Foto tidak ditemukan.');
-  if (unitSesi_(sesi).indexOf(f.unit) === -1 && !(f.unit === 'umum' && ROLE[sesi.r].umum)) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
+  if (unitSesi_(sesi).indexOf(f.unit) === -1 && !(f.unit === 'umum' && (adminSemua_(sesi) || fotoBiayaDipegang_(f, sesi)))) throw tolak_('Anda tidak punya akses ke foto ini.', 'AKSES');
   return { tipe: f.tipe, isi: Utilities.base64Encode(DriveApp.getFileById(f.fileId).getBlob().getBytes()) };
 }

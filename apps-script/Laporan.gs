@@ -39,6 +39,46 @@ function laporanBulan_(bulan, ringan, arsipSet) {
   };
 }
 
+// ---------- Admin yang memegang sebagian usaha: laporan hanya berisi usahanya ----------
+var RINGKAS_UNIT = {
+  toko: ['omzetToko', 'labaToko', 'rumah', 'marginRumah', 'persenLaba', 'stokGymToko', 'biayaToko'],
+  gym: ['gym', 'gymBersih', 'modalMinuman', 'labaMinuman', 'omzetMinuman', 'kasGym', 'stokGymKas', 'untukGym', 'biayaGym'],
+  homestay: ['homestay', 'homestayBersih', 'breakfast', 'kasHomestay', 'homestayToko', 'homestayGym', 'biayaHomestay']
+};
+/** Ringkasan bulan untuk usaha yang dipegang saja; laba, biaya, dan uang masuk dihitung ulang dari usaha itu. */
+function saringRingkas_(r, unit) {
+  if (UNIT_SEMUA.every(function (u) { return unit.indexOf(u) !== -1; })) return r;
+  var x = {}, n = function (k) { return Number(r[k]) || 0; };
+  Object.keys(r).forEach(function (k) { x[k] = 0; });
+  unit.forEach(function (u) { RINGKAS_UNIT[u].forEach(function (k) { x[k] = r[k]; }); });
+  var ada = function (u) { return unit.indexOf(u) !== -1; };
+  x.biayaUmum = 0;
+  x.laba = (ada('toko') ? n('labaToko') : 0) + (ada('gym') ? n('gymBersih') : 0) + (ada('homestay') ? n('homestayBersih') : 0);
+  x.biaya = (ada('toko') ? n('biayaToko') : 0) + (ada('gym') ? n('biayaGym') : 0) + (ada('homestay') ? n('biayaHomestay') : 0);
+  x.labaBersih = x.laba - x.biaya;
+  x.uangMasuk = (ada('toko') ? n('omzetToko') + (Number(r.uangMasuk) - n('omzetToko') - n('gym') - n('homestay')) : 0) + (ada('gym') ? n('gym') : 0) + (ada('homestay') ? n('homestay') : 0);
+  return x;
+}
+function saringBulan_(L, unit) {
+  if (UNIT_SEMUA.every(function (u) { return unit.indexOf(u) !== -1; })) return L;
+  var x = {}; Object.keys(L).forEach(function (k) { x[k] = L[k]; });
+  if (unit.indexOf('toko') === -1) x.toko = {};
+  if (unit.indexOf('gym') === -1) x.gym = {};
+  if (unit.indexOf('homestay') === -1) x.homestay = {};
+  // Biaya dan kas hanya bagian usaha yang dipegang
+  var b = {}; Object.keys(L.biaya || {}).forEach(function (k) { if (k === 'total' || k.indexOf('kat_') === 0 || k === 'umum') return; if (unit.indexOf(k) !== -1) b[k] = L.biaya[k]; });
+  b.total = Object.keys(b).reduce(function (a, k) { return a + (Number(b[k]) || 0); }, 0); x.biaya = b;
+  var kas = {}; Object.keys(L.kas || {}).forEach(function (k) { if (unit.indexOf(k) !== -1) kas[k] = L.kas[k]; }); x.kas = kas;
+  x.ringkas = saringRingkas_(L.ringkas, unit);
+  return x;
+}
+function saringHariIni_(H, unit) {
+  if (!H) return H;
+  var x = { tanggal: H.tanggal, tutup: {} };
+  unit.forEach(function (u) { x[u] = H[u]; if (H.tutup && H.tutup[u]) x.tutup[u] = H.tutup[u]; });
+  return x;
+}
+
 /** Keadaan hari ini di ketiga unit. */
 function laporanHariIni_() {
   var hari = hariIni_(), akhir = terakhirToko_(), buka = transaksiTerbuka_();
@@ -59,7 +99,17 @@ function laporanHariIni_() {
   };
 }
 
-function aksiLaporan_(d) { return bacaSekali_(function () { return laporanLengkap_(d); }); }
+function aksiLaporan_(d, sesi) {
+  return bacaSekali_(function () {
+    var L = laporanLengkap_(d), u = unitSesi_(sesi);
+    L.unit = u; L.semua = adminSemua_(sesi);
+    if (L.semua) return L;
+    L.bulan = saringBulan_(L.bulan, u); L.hariIni = saringHariIni_(L.hariIni, u);
+    L.tahun = L.tahun.map(function (t) { return { bulan: t.bulan, ringkas: saringRingkas_(t.ringkas, u) }; });
+    if (u.indexOf('homestay') === -1) L.sumber = [];
+    return L;
+  });
+}
 function laporanLengkap_(d) {
   var bulan = String(d.bulan || bulanIni_());
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
@@ -81,7 +131,19 @@ function laporanLengkap_(d) {
 function bulanLalu_() { return geserBulan_(bulanIni_(), -1); }
 
 /** Kartu beranda admin: rekap bulan lalu dan keadaan hari ini. */
-function aksiBeranda_() { return bacaSekali_(berandaIsi_); }
+function aksiBeranda_(d, sesi) {
+  return bacaSekali_(function () {
+    var B = berandaIsi_(), u = unitSesi_(sesi);
+    B.unit = u; B.semua = adminSemua_(sesi);
+    if (B.semua) return B;
+    B.lalu.ringkas = saringRingkas_(B.lalu.ringkas, u); B.hariIni = saringHariIni_(B.hariIni, u);
+    B.pengunjung = B.pengunjung.map(function (p) {
+      return { bulan: p.bulan, hsOrang: u.indexOf('homestay') !== -1 ? p.hsOrang : 0, hsTamu: u.indexOf('homestay') !== -1 ? p.hsTamu : 0, hsMalam: u.indexOf('homestay') !== -1 ? p.hsMalam : 0,
+        gymTamu: u.indexOf('gym') !== -1 ? p.gymTamu : 0, gymMember: u.indexOf('gym') !== -1 ? p.gymMember : 0 };
+    });
+    return B;
+  });
+}
 function berandaIsi_() {
   var arsipSet = {};
   bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });

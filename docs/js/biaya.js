@@ -7,7 +7,8 @@
   function formBiaya(d, b) {
     b = b || {};
     var tanggal = h('input', { type: 'date', required: true, max: d.hariIni, value: b.tanggal || d.hariIni });
-    var unit = A.pilihTombol('unit-biaya', Object.keys(d.unit).map(function (k) { return [k, d.unit[k]]; }), b.unit || 'umum');
+    var unitBoleh = Object.keys(d.unit), bawaan = b.unit || (unitBoleh.indexOf('umum') !== -1 ? 'umum' : unitBoleh[0]);
+    var unit = A.pilihTombol('unit-biaya', unitBoleh.map(function (k) { return [k, d.unit[k]]; }), bawaan);
     var kategori = A.pilihan({ required: true }, [['', 'Pilih kategori']].concat(d.kategori.map(function (k) { return [k, k]; })), b.kategori || '');
     var ket = h('input', { maxlength: 120, value: b.keterangan || '', placeholder: 'Misalnya: gaji Desember 3 staff, token listrik gym' });
     var jumlah = A.uang({ required: true }, b.jumlah), metode = A.pilihTombol('metode-biaya', [['tf', 'Transfer'], ['tunai', 'Tunai']], b.metode || 'tf');
@@ -103,7 +104,7 @@
               tunai.length > 0 && h('p.redup.kecil', 'Biaya tunai dari uang kasir toko juga dicatat di Catatan Toko sebagai Pengeluaran lain, supaya kasir cocok.'))),
           h('h2.subjudul', d.biaya.length + ' catatan biaya'),
           daftar,
-          h('details.atur-kategori', h('summary', 'Atur kategori biaya (' + d.kategori.length + ')'),
+          d.semua !== false && h('details.atur-kategori', h('summary', 'Atur kategori biaya (' + d.kategori.length + ')'),
             h('p.redup', 'Pilihan kategori saat mencatat biaya. Kategori yang dihapus tidak mengubah catatan lama.'),
             A.form([kategori.el], 'Simpan kategori', function () {
               return A.api('biayaKategori', { kategori: kategori.nilai() }).then(function () { A.pesan('Kategori disimpan.'); segarkan(); });

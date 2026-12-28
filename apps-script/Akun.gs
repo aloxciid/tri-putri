@@ -5,6 +5,7 @@ function akunPublik_(u) {
     id: u.id, username: u.username, nama: u.nama, role: u.role, roleNama: (ROLE[u.role] || {}).nama || u.role,
     aktif: u.aktif === 'TRUE', totpAktif: u.totpAktif === 'TRUE', loginAkhir: u.loginAkhir, lokasi: u.lokasi || '',
     akses: peranUser_(u).slice(1), peranNama: peranUser_(u).map(function (p) { return (ROLE[p] || {}).nama || p; }).join(' + '),
+    unit: u.role === 'admin' ? unitAdmin_(u) : [],
     status: u.hash ? 'siap' : Number(u.aktivasiSampai) > Date.now() ? 'menunggu' : 'kedaluwarsa',
     terkunci: bacaGagal_(u.username).s > Date.now()
   };
@@ -34,6 +35,16 @@ function cekAkses_(role, akses) {
   return hasil;
 }
 
+/** Usaha yang dipegang admin: sebagian atau semua dari toko, gym, homestay. Disimpan kosong kalau ketiganya. */
+function cekUnitAdmin_(role, unit) {
+  if (role !== 'admin' || unit === undefined || unit === null) return '';
+  if (!Array.isArray(unit) || unit.length > UNIT_SEMUA.length) throw tolak_('Usaha yang dipegang admin tidak valid.');
+  var x = UNIT_SEMUA.filter(function (u) { return unit.indexOf(u) !== -1; });
+  if (unit.some(function (u) { return UNIT_SEMUA.indexOf(u) === -1; })) throw tolak_('Usaha yang dipegang admin tidak valid.');
+  if (!x.length) throw tolak_('Pilih minimal satu usaha untuk admin ini.');
+  return x.length === UNIT_SEMUA.length ? '' : x.join(',');
+}
+
 function cekRole_(r) {
   if (!Object.prototype.hasOwnProperty.call(ROLE, String(r))) throw tolak_('Role tidak dikenal.');
   return String(r);
@@ -54,23 +65,27 @@ function aksiBuatAkun_(d, sesi) {
   if (cariUser_(function (x) { return x.username === username; })) throw tolak_('Username sudah dipakai.');
   var akses = cekAkses_(role, d.akses);
   var u = { id: 'U' + acakHex_().slice(0, 12), username: username, nama: nama, role: role, aktif: 'TRUE', totpAktif: 'FALSE', dibuat: sekarangIso_(),
-    lokasi: cekLokasiAkun_(role, d.lokasi, akses), akses: akses.join(',') };
+    lokasi: cekLokasiAkun_(role, d.lokasi, akses), akses: akses.join(','), unit: cekUnitAdmin_(role, d.unit) };
   var kode = buatAktivasi_(u);
   tambahBaris_('Users', [u]);
-  catat_(sesi, 'BUAT_AKUN', username + ' sebagai ' + role + (akses.length ? ' + ' + akses.join(' + ') : '') + (u.lokasi ? ' lokasi ' + u.lokasi : ''));
+  catat_(sesi, 'BUAT_AKUN', username + ' sebagai ' + role + (akses.length ? ' + ' + akses.join(' + ') : '') + (u.lokasi ? ' lokasi ' + u.lokasi : '') +
+    (role === 'admin' ? ' (' + (u.unit ? u.unit.replace(/,/g, ' + ') : 'semua usaha') + ')' : ''));
   return { username: username, kode: kode, jam: APP.AKTIVASI_JAM };
 }
 
 function aksiUbahAkun_(d, sesi) {
   var u = akunLain_(d.id, sesi), nama = cekNama_(d.nama), role = cekRole_(d.role), aktif = d.aktif === true ? 'TRUE' : 'FALSE';
   var akses = cekAkses_(role, d.akses), lokasi = cekLokasiAkun_(role, d.lokasi, akses), beda = [];
+  // Unit admin tidak dikirim (layar lama): tetap seperti sebelumnya
+  var unit = role === 'admin' ? (d.unit === undefined ? (u.role === 'admin' ? (u.unit || '') : '') : cekUnitAdmin_(role, d.unit)) : '';
+  if ((u.unit || '') !== unit) beda.push('usaha admin ' + (u.unit || 'semua') + ' > ' + (unit || 'semua'));
   if ((u.lokasi || '') !== lokasi) beda.push('lokasi ' + (u.lokasi || '-') + ' > ' + (lokasi || '-'));
   if ((u.akses || '') !== akses.join(',')) beda.push('akses tambahan ' + (u.akses || '-') + ' > ' + (akses.join(',') || '-'));
   if (u.nama !== nama) beda.push('nama ' + u.nama + ' > ' + nama);
   if (u.role !== role) beda.push('role ' + u.role + ' > ' + role);
   if (u.aktif !== aktif) beda.push(aktif === 'TRUE' ? 'diaktifkan' : 'dinonaktifkan');
   if (!beda.length) return {};
-  u.nama = nama; u.role = role; u.aktif = aktif; u.lokasi = lokasi; u.akses = akses.join(',');
+  u.nama = nama; u.role = role; u.aktif = aktif; u.lokasi = lokasi; u.akses = akses.join(','); u.unit = unit;
   ubahBaris_('Users', u);
   matikanSesi_(u.id);
   catat_(sesi, 'UBAH_AKUN', u.username + ': ' + beda.join(', '));

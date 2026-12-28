@@ -196,8 +196,9 @@
     opsi = opsi || {};
     var admin = ['superadmin', 'admin'].indexOf(A.user.role) !== -1;
     var laci = A.user.laci || A.user.lokasi || [];
-    var lokasi = A.pilihTombol('kas-lokasi', [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']].filter(function (x) { return admin || laci.indexOf(x[0]) !== -1; }),
-      laci.indexOf(opsi.lokasi) !== -1 || admin ? opsi.lokasi || laci[0] || 'toko' : laci[0], function (v) { aturUnit(v); });
+    // Laci yang dipegang dihitung server (admin yang dibatasi hanya laci usahanya)
+    var lokasi = A.pilihTombol('kas-lokasi', [['toko', 'Lokasi toko'], ['gym', 'Lokasi gym']].filter(function (x) { return laci.indexOf(x[0]) !== -1; }),
+      laci.indexOf(opsi.lokasi) !== -1 ? opsi.lokasi : laci[0], function (v) { aturUnit(v); });
     var unit = A.pilihTombol('kas-unit', [['gym', 'Gym'], ['homestay', 'Homestay']], opsi.unit || 'homestay');
     var kolomUnit = A.kolom('Untuk', unit);
     // Stok minuman: hanya dari layar gym (daftar minumannya ikut dikirim)
@@ -216,9 +217,9 @@
     var ket = h('input', { maxlength: 100, placeholder: 'Misalnya: sabun dan tisu kamar' }), jumlah = A.uang({ required: true }), foto = A.isianFoto('Foto nota (boleh kosong)', 'nota');
     // Lokasi laci: staff dengan satu laci langsung terpakai; admin dan staff dengan dua laci memilih.
     // Untuk gym hanya yang memegang gym; untuk homestay hanya yang memegang homestay lokasi itu.
-    var lok = !admin && laci.length === 1 ? laci[0] : null;
+    var lok = laci.length === 1 ? laci[0] : null;
     var aturUnit = function (v) {
-      var gym = v === 'gym' && (admin || A.punya(['staffgym'])), hs = admin || (A.user.lokasi || []).indexOf(v) !== -1;
+      var gym = v === 'gym' && ((admin && A.pegangUnit('gym')) || A.punya(['staffgym'])), hs = (A.user.lokasi || []).indexOf(v) !== -1;
       unit.querySelector('input[value=gym]').parentNode.hidden = !gym; unit.querySelector('input[value=homestay]').parentNode.hidden = !hs;
       kolomUnit.hidden = !(gym && hs);
       unit.querySelector('input[value=' + (gym && (!hs || opsi.unit === 'gym') ? 'gym' : 'homestay') + ']').checked = true;
@@ -252,7 +253,7 @@
   function laciHomestay(d, lokasi) {
     var masuk = (d.tamuBayar || []).reduce(function (a, b) { return a + b.jumlah; }, 0);
     return h('section.laci-hs', h('div.alat', h('h2.subjudul', 'Homestay di laci ini'),
-      h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: lokasi, unit: 'homestay' }); } }, 'Pengeluaran kas')),
+      (A.user.lokasi || []).indexOf(lokasi) !== -1 && h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: lokasi, unit: 'homestay' }); } }, 'Pengeluaran kas')),
       h('p.redup', masuk ? 'Bayar tunai tamu homestay ' + A.rp(masuk) + ' (' + d.tamuBayar.length + ' kali) ikut dihitung di tutup kasir.' : 'Belum ada bayar tunai tamu homestay sejak tutup kasir terakhir.'),
       (d.kas || []).length > 0 && A.daftarKas(d.kas));
   }

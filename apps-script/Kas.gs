@@ -42,7 +42,7 @@ function aksiKasSimpan_(d, sesi) {
   // Lokasi toko: pengeluaran toko sendiri tetap lewat "Pengeluaran lain" di Catatan Toko; di sini untuk homestay
   // Untuk gym hanya oleh yang memegang gym; untuk homestay hanya oleh yang memegang homestay lokasi itu
   var bolehUnit = [];
-  if (lokasi === 'gym' && (adminRole_(sesi) || punyaPeran_(sesi, 'staffgym'))) bolehUnit.push('gym');
+  if (lokasi === 'gym' && (adminUnit_(sesi, 'gym') || punyaPeran_(sesi, 'staffgym'))) bolehUnit.push('gym');
   if (lokasiSesi_(sesi).indexOf(lokasi) !== -1) bolehUnit.push('homestay');
   if (!bolehUnit.length) throw tolak_('Anda tidak memegang laci ini.', 'AKSES');
   var unit = bolehUnit.length === 1 ? bolehUnit[0] : cekPilihan_(d.unit, bolehUnit, 'Untuk');
@@ -70,6 +70,7 @@ function aksiKasHapus_(d, sesi) {
   if (!k) throw tolak_('Catatan tidak ditemukan.');
   if (k.tutup !== '') throw tolak_('Pengeluaran ini sudah ikut tutup kasir. Admin bisa membuka ulang tutup kasir terakhir.');
   if (!adminRole_(sesi) && lokasiLaciSesi_(sesi).indexOf(k.lokasi) === -1) throw tolak_('Catatan ini di lokasi lain.', 'AKSES');
+  if (adminRole_(sesi) && !adminUnit_(sesi, k.unit)) throw tolak_('Catatan ini milik usaha yang tidak Anda pegang.', 'AKSES');
   if (!adminRole_(sesi) && (k.oleh !== sesi.u || k.tanggal !== hariIni_())) throw tolak_('Catatan ini hanya bisa dihapus admin.', 'AKSES');
   var alasan = alasanAdmin_(d, sesi, k.oleh === sesi.u && k.tanggal === hariIni_());
   if (k.item) { var ps = {}; ps[k.item] = -Number(k.qty); ubahStokGym_(ps); }
@@ -166,11 +167,12 @@ function keadaanTutup_() {
 function pengingatTutupKasir() {
   denganKunci_(function () {
     var k = keadaanTutup_(), hari = hariIni_(), sistem = { u: 'SISTEM', n: 'Pengingat otomatis' };
-    var sudah = bacaEkor_('Notif', function (x) { return x.waktu.slice(0, 10) < hari; }).filter(function (x) { return x.lokasi === 'admin'; }).map(function (x) { return x.judul; });
+    var sudah = bacaEkor_('Notif', function (x) { return x.waktu.slice(0, 10) < hari; }).filter(function (x) { return /^admin/.test(x.lokasi); }).map(function (x) { return x.judul; });
+    // Dikirim hanya ke admin yang memegang usaha itu (saluran admin:toko / admin:gym)
     [['toko', 'Kasir toko'], ['gym', 'Kasir gym']].forEach(function (x) {
       var s = k[x[0]], judul = x[1] + ' belum ditutup';
       if (!s.telat || sudah.indexOf(judul) !== -1) return;
-      kirimNotif_('admin', judul, (s.terakhir ? 'Tutup kasir terakhir ' + tglPendek_(s.terakhir) + '. ' : 'Belum pernah tutup kasir. ') + s.telat + ' hari belum ditutup, termasuk kemarin (' +
+      kirimNotif_('admin:' + x[0], judul, (s.terakhir ? 'Tutup kasir terakhir ' + tglPendek_(s.terakhir) + '. ' : 'Belum pernah tutup kasir. ') + s.telat + ' hari belum ditutup, termasuk kemarin (' +
         tglPendek_(geserHari_(hari, -1)) + '). Buka menu Tutup Kasir: tanggal yang terlewat bisa ditutup satu per satu.', '', sistem);
     });
   });

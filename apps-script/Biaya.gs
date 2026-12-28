@@ -29,12 +29,23 @@ function rekapBiaya_(rows) {
 
 SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'biaya', rekapBiaya_(dataBiayaBulan_(bulan))); });
 
-function aksiBiaya_(d) {
+/** Unit biaya yang boleh dibuka akun ini: usaha yang dipegang, ditambah Umum (bersama) hanya untuk yang memegang ketiganya. */
+function unitBiaya_(sesi) {
+  var u = unitSesi_(sesi), hasil = {};
+  Object.keys(BIAYA_UNIT).forEach(function (k) { if (k === 'umum' ? adminSemua_(sesi) : u.indexOf(k) !== -1) hasil[k] = BIAYA_UNIT[k]; });
+  return hasil;
+}
+function cekUnitBiaya_(sesi, unit) {
+  if (!unitBiaya_(sesi)[unit]) throw tolak_('Biaya ini milik usaha yang tidak Anda pegang.', 'AKSES');
+}
+
+function aksiBiaya_(d, sesi) {
   var bulan = String(d.bulan || bulanIni_());
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
-  var rows = dataBiayaBulan_(bulan), arsip = bacaTabel_('Arsip_Index').some(function (r) { return r.bulan === bulan; });
+  var boleh = unitBiaya_(sesi);
+  var rows = dataBiayaBulan_(bulan).filter(function (r) { return boleh[r.unit]; }), arsip = bacaTabel_('Arsip_Index').some(function (r) { return r.bulan === bulan; });
   return {
-    bulan: bulan, arsip: arsip, hariIni: hariIni_(), unit: BIAYA_UNIT, kategori: kategoriBiaya_(), rekap: rekapBiaya_(rows),
+    bulan: bulan, arsip: arsip, hariIni: hariIni_(), unit: boleh, semua: adminSemua_(sesi), kategori: kategoriBiaya_(), rekap: rekapBiaya_(rows),
     biaya: rows.map(function (r) {
       return { id: r.id, tanggal: r.tanggal, unit: r.unit, unitNama: BIAYA_UNIT[r.unit] || r.unit, kategori: r.kategori, keterangan: r.keterangan,
         jumlah: Number(r.jumlah), metode: r.metode, foto: r.foto, olehNama: r.olehNama, bisaUbah: !arsip };
@@ -45,6 +56,7 @@ function aksiBiaya_(d) {
 function aksiBiayaSimpan_(d, sesi) {
   var lama = d.id ? cariId_('Biaya', d.id) : null;
   if (d.id && !lama) throw tolak_('Biaya tidak ditemukan. Mungkin bulannya sudah diarsip.');
+  if (lama) cekUnitBiaya_(sesi, lama.unit);
   var tanggal = cekTanggal_(d.tanggal, 'Tanggal');
   if (tanggal > hariIni_()) throw tolak_('Tanggal biaya tidak boleh setelah hari ini.');
   if (bacaTabel_('Arsip_Index').some(function (r) { return r.bulan === tanggal.slice(0, 7); })) throw tolak_('Bulan ' + tanggal.slice(0, 7) + ' sudah diarsip, jadi biayanya tidak bisa ditambah atau diubah lagi.');
@@ -52,11 +64,12 @@ function aksiBiayaSimpan_(d, sesi) {
   var sebelum = lama ? rp_(Number(lama.jumlah)) + ' ' + lama.kategori : '';
   b.tanggal = tanggal;
   b.unit = cekPilihan_(d.unit, Object.keys(BIAYA_UNIT), 'Unit');
+  cekUnitBiaya_(sesi, b.unit);
   b.kategori = cekPilihan_(d.kategori, kategoriBiaya_(), 'Kategori');
   b.keterangan = cekTeks_(d.keterangan, 'Keterangan', 120, b.kategori === 'Lainnya');
   b.jumlah = String(cekUang_(d.jumlah, 'Jumlah'));
   b.metode = cekPilihan_(d.metode || 'tf', ['tf', 'tunai'], 'Cara bayar');
-  if (d.foto) b.foto = simpanFoto_(d.foto, 'umum', 'biaya', sesi);
+  if (d.foto) b.foto = simpanFoto_(d.foto, b.unit, 'biaya', sesi); // foto bukti ikut unit biayanya
   if (lama) { b.diubah = sekarangIso_(); ubahBaris_('Biaya', b); } else tambahBaris_('Biaya', [b]);
   catat_(sesi, lama ? 'BIAYA_UBAH' : 'BIAYA_CATAT', BIAYA_UNIT[b.unit] + ': ' + b.kategori + (b.keterangan ? ' ' + b.keterangan : '') + ' ' + rp_(Number(b.jumlah)) +
     ' (' + tanggal + ')' + (lama ? ', sebelumnya ' + sebelum : ''));
@@ -66,6 +79,7 @@ function aksiBiayaSimpan_(d, sesi) {
 function aksiBiayaHapus_(d, sesi) {
   var b = cariId_('Biaya', d.id);
   if (!b) throw tolak_('Biaya tidak ditemukan.');
+  cekUnitBiaya_(sesi, b.unit);
   var alasan = cekTeks_(d.alasan, 'Alasan', 150, true);
   hapusBaris_('Biaya', [b]);
   catat_(sesi, 'BIAYA_HAPUS', BIAYA_UNIT[b.unit] + ': ' + b.kategori + ' ' + rp_(Number(b.jumlah)) + ' (' + b.tanggal + '), dicatat ' + b.olehNama + '. Alasan: ' + alasan);
@@ -73,6 +87,7 @@ function aksiBiayaHapus_(d, sesi) {
 }
 
 function aksiBiayaKategori_(d, sesi) {
+  if (!adminSemua_(sesi)) throw tolak_('Kategori biaya dipakai bersama ketiga usaha, jadi hanya bisa diubah admin yang memegang ketiganya.', 'AKSES');
   setAtur_('biaya.kategori', cekDaftar_(d.kategori, 'kategori biaya'));
   catat_(sesi, 'BIAYA_PENGATURAN', 'daftar kategori biaya');
   return {};

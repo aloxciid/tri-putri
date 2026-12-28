@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.15.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.16.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -36,6 +36,10 @@
     return milik.some(function (p) { return peran.indexOf(p) !== -1; });
   };
   A.adminKah = function () { return !!A.user && (A.user.role === 'admin' || A.user.role === 'superadmin'); };
+  /** Usaha yang dipegang akun ini (toko, gym, homestay). Admin bisa dibatasi superadmin ke sebagian usaha. */
+  A.pegangUnit = function (u) { return !!A.user && (A.user.unit || []).indexOf(u) !== -1; };
+  /** Superadmin, atau admin yang memegang ketiga usaha: melihat biaya bersama dan laba gabungan. */
+  A.adminSemua = function () { return A.adminKah() && ['toko', 'gym', 'homestay'].every(A.pegangUnit); };
 
   A.ganti = function (el) {
     var isi = [];

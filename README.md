@@ -96,6 +96,17 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 
 Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta izin baru (mengirim email atas nama Anda dan melihat alamat email akun) untuk email laporan bulanan.
 
+## Admin per usaha
+
+- Di Kelola Akun, superadmin memilih usaha yang dipegang setiap admin: Toko, Gym, Homestay, atau kombinasinya (minimal satu). Bawaannya ketiga usaha, jadi admin yang sudah ada tidak berubah.
+- Di usaha yang dipegang, menu dan fiturnya sama seperti admin biasa. Halaman usaha lain tidak muncul, dan server menolak aksinya walaupun alamatnya dibuka langsung.
+- Rental motor ikut Homestay. Pengeluaran kas hanya untuk laci dan usaha yang dipegang.
+- Beranda, Laporan Gabungan, dan Biaya Operasional hanya berisi usaha yang dipegang. Laba dihitung ulang dari usaha itu saja.
+- Biaya umum (bersama), laba gabungan, kartu Antar unit, dan pengaturan kategori biaya hanya untuk admin yang memegang ketiga usaha.
+- Pengingat tutup kasir di lonceng hanya dikirim ke admin yang memegang toko atau gym tersebut.
+- Mengubah usaha seorang admin membuatnya keluar dari semua perangkat, lalu masuk lagi dengan akses baru.
+- Setelah memasang versi ini, jalankan **setup** sekali supaya kolom `unit` ditambahkan ke tabel Users.
+
 ## Dua lokasi, satu laci per lokasi
 
 | | Lokasi toko | Lokasi gym |
@@ -104,7 +115,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 | Dikelola | Staff toko | Staff gym |
 | Tutup kasir (admin/superadmin) | Tutup Kasir (toko) ikut menghitung bayar tunai tamu homestay lokasi ini dan pengeluaran kas | Tutup Kasir Gym: tamu dan member tunai, minuman tunai, bayar tunai tamu homestay lokasi ini, dikurangi pengeluaran kas |
 
-- Setiap kamar punya lokasi (Pengaturan Homestay). Staff hanya melihat kamar dan tamu di lokasinya; admin melihat semua.
+- Setiap kamar punya lokasi (Pengaturan Homestay). Staff hanya melihat kamar dan tamu di lokasinya; admin yang memegang Homestay melihat semua.
 - **Pengeluaran kas**: staff mencatat belanja kecil dari laci (sabun, es batu, galon, perbaikan kecil). Mengurangi tutup kasir dan masuk laporan sebagai biaya unitnya.
 - **Barang pakai gym** (Catatan Toko): barang toko yang habis dipakai gym (tisu, sabun); di laporan langsung menjadi biaya gym, seperti Breakfast untuk homestay.
 - **Minuman untuk gym** (Catatan Toko): minuman toko yang di-scan di iPos untuk dijual lagi di gym. Stok gym bertambah otomatis dan **tidak** langsung menjadi biaya.
@@ -210,6 +221,8 @@ node tests/e2e.js            # browser (perlu Playwright)
 node tests/skenario.test.js         # skenario tes per kode (S-, A-, T-, G-, H-, L-, AR-) di server tiruan
 node tests/skenario-tampilan.js     # skenario tampilan (V-) di browser; hasil di tests/out/skenario-*.json
 node tests/e2e-scan.js              # scan kartu member dengan kamera palsu (QR) dan pesan kartu dua bahasa
+node tests/admin-unit.test.js       # admin per usaha: 7 kombinasi x semua aksi, laporan, biaya, kas, lonceng, foto
+node tests/e2e-admin-unit.js        # admin per usaha di browser: menu, beranda, laporan, biaya, Kelola Akun
 node tests/server.js         # coba di http://localhost:8080
 ```
 

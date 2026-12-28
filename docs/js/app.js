@@ -17,7 +17,16 @@
     });
   }
 
-  var boleh = function (p) { return p && (!p.role || A.punya(p.role)); };
+  // Halaman milik satu usaha (dari awalan namanya): admin yang tidak memegang usaha itu tidak melihatnya
+  var unitHalaman = function (p) {
+    var k = Object.keys(A.halaman).filter(function (x) { return A.halaman[x] === p; })[0] || '';
+    return /^toko/.test(k) ? 'toko' : /^gym/.test(k) ? 'gym' : /^(hs|homestay|rental)/.test(k) ? 'homestay' : '';
+  };
+  var boleh = function (p) {
+    if (!p || (p.role && !A.punya(p.role))) return false;
+    if (A.user && A.user.role === 'admin') { var u = unitHalaman(p); if (u && !A.pegangUnit(u)) return false; }
+    return true;
+  };
 
   // ---------- Tombol kembali (HP dan browser) ----------
   // Setiap halaman yang dibuka masuk riwayat browser, jadi tombol kembali membuka halaman sebelumnya.
@@ -233,7 +242,7 @@
     A.ganti(akar, h('div.rangka',
       h('nav.samping', { 'aria-label': 'Menu utama' }, h('div.logo', h('img', { src: 'img/logo-192.png', alt: '', width: 44, height: 44 }), 'Tri Putri'),
         h('div.menu-isi', menu()),
-        h('div.siapa', h('b', { id: 'nama-saya' }, A.user.nama), h('span', A.user.roleNama),
+        h('div.siapa', h('b', { id: 'nama-saya' }, A.user.nama), h('span', A.user.roleNama + (A.user.role === 'admin' && !A.adminSemua() ? ' ' + (A.user.unit || []).map(function (x) { return { toko: 'Toko', gym: 'Gym', homestay: 'Homestay' }[x]; }).join(' + ') : '')),
           h('div.siapa-tombol', h('button', { type: 'button', 'data-ke': 'saya', onclick: function () { A.buka('saya'); } }, 'Akun saya'), h('button', { type: 'button', onclick: A.keluar }, 'Keluar')),
           h('small.hak-cipta', A.hakCipta()))),
       h('div.tirai', { onclick: tutupMenu }),
