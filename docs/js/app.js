@@ -111,15 +111,15 @@
     tutupMenu();
     if (!dariRiwayat) catatRiwayat(nama);
     A.kini = nama;
-    var p = A.halaman[nama], isi = document.getElementById('isi');
+    var p = A.halaman[nama], isi = document.getElementById('isi'), tanda = p.induk || nama; // halaman tanpa menu menandai menu induknya
     document.getElementById('judul').textContent = p.nama;
     document.querySelectorAll('[data-ke]').forEach(function (b) {
-      if (b.getAttribute('data-ke') !== nama) { b.removeAttribute('aria-current'); return; }
+      if (b.getAttribute('data-ke') !== tanda) { b.removeAttribute('aria-current'); return; }
       b.setAttribute('aria-current', 'page');
       var g = b.closest('.grup[data-grup]');
       if (g) setGrup(g, true); // kelompok halaman yang dibuka selalu terlihat
     });
-    document.querySelectorAll('nav.samping .grup').forEach(function (g) { g.classList.toggle('berisi-aktif', !!g.querySelector('[data-ke="' + nama + '"]')); });
+    document.querySelectorAll('nav.samping .grup').forEach(function (g) { g.classList.toggle('berisi-aktif', !!g.querySelector('[data-ke="' + tanda + '"]')); });
     window.scrollTo(0, 0);
     A.ganti(isi, A.memuat());
     Promise.resolve().then(p.isi).then(function (el) {

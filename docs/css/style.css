@@ -1418,3 +1418,4 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .langkah-jml { width: 38px; min-height: 40px; padding: 0; font-size: 20px; font-weight: 700; }
 @media (max-width: 420px) { .ubah-jual-baris { grid-template-columns: minmax(0, 1fr) auto; } .ubah-jual-baris .nominal { grid-column: 1 / -1; text-align: left; } }
 .total-ubah .redup { margin: 2px 0 0; text-align: right; }
+.kembali-daftar { justify-self: start; min-height: 40px; padding: 4px 0; text-decoration: none; font-weight: 700; }

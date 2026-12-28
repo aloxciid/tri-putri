@@ -472,7 +472,8 @@
 
   // ---------- Scan kartu member (kamera) ----------
   // Android: pembaca QR bawaan browser (BarcodeDetector). iPhone dan lainnya: jsQR yang dimuat dari aplikasi sendiri.
-  P.gymScan = { nama: 'Scan Kartu Member', label: 'Scan kartu member', grup: GRUP, urut: 22.5, role: GYM, isi: function () {
+  // Tidak ada di menu: dibuka dari tombol "Scan kartu" di Daftar member (menu Daftar member tetap ditandai aktif)
+  P.gymScan = { nama: 'Scan Kartu Member', label: 'Scan kartu member', grup: GRUP, urut: 22.5, role: GYM, sembunyi: true, induk: 'gymMember', isi: function () {
     var video = h('video.kamera-video', { autoplay: true, 'aria-label': 'Gambar kamera' });
     video.muted = true; video.setAttribute('playsinline', ''); video.setAttribute('muted', '');
     var bingkai = h('div.kamera-bingkai', { hidden: true }, video, h('span.kamera-bidik', { 'aria-hidden': 'true' }));
@@ -558,6 +559,7 @@
     }
     setTimeout(mulai, 60); // tunggu halaman tampil dulu
     return h('div.sempit.halaman-scan',
+      h('button.polos.kembali-daftar', { type: 'button', onclick: function () { A.buka('gymMember'); } }, '‹ Daftar member'),
       bingkai, status, hasil,
       h('details.ketik-nomor', h('summary', 'Kartu tidak terbaca? Ketik nomor member'),
         A.form([A.kolom('Nomor member', nomorKetik)], 'Cari member', function () {

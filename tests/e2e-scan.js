@@ -42,7 +42,10 @@ with open(${JSON.stringify(y4m)}, 'wb') as f:
   p.on('console', (x) => { if (x.type() === 'error') galat.push(x.text()); }); p.on('pageerror', (e) => galat.push(e.message)); p.setDefaultTimeout(15000);
   await p.goto(URL_); await p.fill('[name=username]', 'dewi.gym'); await p.locator('.sandi input').fill('Kerang8Pantai'); await p.click('button:text-is("Masuk")');
   await p.waitForSelector('h1:text-is("Kasir Gym")');
-  await bukaHalaman(p, 'Scan Kartu Member');
+  // Tidak ada di menu: dibuka dari tombol "Scan kartu" di Daftar member
+  await bukaHalaman(p, 'Member Gym'); await p.click('button.scan-kartu'); await p.waitForSelector('h1:text-is("Scan Kartu Member")');
+  assert.strictEqual(await p.locator('nav.samping button[data-ke="gymScan"]').count(), 0, 'Scan kartu member tidak ada di menu');
+  assert.strictEqual(await p.locator('nav.samping button[data-ke="gymMember"]').getAttribute('aria-current'), 'page', 'Daftar member tetap ditandai');
   await p.waitForSelector('.kartu-scan', { timeout: 20000 });
   const teks = await p.locator('.kartu-scan').innerText();
   assert.match(teks, /AKTIF · sisa \d+ hari/); assert.match(teks, /Anne Marie/); assert.match(teks, /No\. 0001 · Foreigner/);
