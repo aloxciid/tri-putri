@@ -1167,3 +1167,24 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 .zona-bahaya { margin: 0 0 4px; color: var(--merah); font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .halaman-arsip .latihan { margin-top: 24px; }
 @media (max-width: 640px) { .riwayat-grid.dua-kolom { grid-template-columns: 1fr; } }
+
+/* ---------- Cek keamanan ---------- */
+.status-keamanan { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-bottom: 16px; padding: 18px; border-radius: 16px; background: #e3f1e8; color: var(--hijau); }
+.status-keamanan.bahaya { background: #f9e0dc; color: var(--merah); }
+.status-ikon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #fff; }
+.status-ikon .ikon { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.status-keamanan > div { flex: 1 1 200px; display: grid; gap: 2px; }
+.status-keamanan b { font-size: 20px; }
+.status-keamanan span { color: var(--redup); font-size: 13.5px; }
+.status-keamanan button { border-color: currentColor; background: #fff; color: inherit; font-weight: 700; }
+.cek-kelompok { margin-bottom: 12px; padding-bottom: 6px; border-top-color: var(--hijau); }
+.cek-kelompok h3 { display: flex; gap: 8px; align-items: center; color: var(--tinta); }
+.cek-kelompok h3 .ikon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--hijau); }
+.cek-daftar li.cek-baris { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+.cek-daftar li.cek-baris > .tamu-info { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; }
+.cek-kelompok .cek-daftar li:first-child { border-top: 0; }
+.cek-ikon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #e3f1e8; color: var(--hijau); font-weight: 800; }
+.cek-baris.gagal .cek-ikon { background: var(--merah); color: #fff; }
+.cek-baris .redup { font-size: 13.5px; }
+.cek-pesan { color: var(--merah); font-size: 14px; font-weight: 600; }
+.cek-saran { margin-top: 4px; padding: 8px 10px; border-radius: 8px; background: #fdf3f1; font-size: 13.5px; }

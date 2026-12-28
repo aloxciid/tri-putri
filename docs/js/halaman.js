@@ -329,11 +329,35 @@
   }
 
   P.keamanan = { nama: 'Cek Keamanan', label: 'Cek keamanan', grup: 'Sistem', urut: 73, role: ['superadmin'], isi: function () {
+    // Penjelasan dan kelompok tiap pemeriksaan (dicocokkan dari judulnya)
+    var INFO = [
+      [/Folder Drive/, 'drive', 'Folder aplikasi di Google Drive tidak dibagikan ke siapa pun, jadi hanya pemilik akun Google yang bisa membukanya.', 'Buka Drive, klik kanan folder TRI PUTRI, Bagikan, lalu hapus orang lain dan setel akses umum ke Dibatasi.'],
+      [/Database/, 'drive', 'File database (Sheets) tidak dibagikan. Semua akses lewat aplikasi, yang memeriksa hak setiap akun.', 'Buka file database di Drive, Bagikan, hapus orang lain dan setel akses umum ke Dibatasi.'],
+      [/Log aktivitas/, 'utuh', 'Tidak ada catatan log yang dihapus atau diubah langsung di Sheets: setiap baris dikunci dengan sidik digital yang bersambung ke baris sebelumnya.', 'Ada yang mengubah sheet Log langsung. Periksa riwayat versi file database di Google Sheets.'],
+      [/arsip/i, 'utuh', 'File arsip (12 bulan terbaru) masih sama seperti saat diarsip: sidik digitalnya cocok.', 'Ada file arsip yang berubah. Periksa riwayat versi file arsip itu di Drive.'],
+      [/Superadmin memakai/, 'akun', 'Superadmin wajib memakai kode dari aplikasi autentikator setiap masuk.', 'Superadmin masuk lalu buka Akun Saya, Verifikasi 2 langkah.'],
+      [/Admin memakai/, 'akun', 'Akun admin memakai verifikasi 2 langkah (sangat disarankan, karena admin bisa membuka ulang tutup kasir dan melihat laporan).', 'Minta admin mengaktifkannya di Akun Saya, Verifikasi 2 langkah.'],
+      [/Jumlah superadmin/, 'akun', 'Paling banyak 2 akun superadmin, supaya akses penuh tidak tersebar.', 'Periksa Kelola Akun dan nonaktifkan superadmin yang tidak dipakai.'],
+      [/otomatis terpasang/, 'otomatis', 'Pemicu arsip bulanan, backup mingguan, email rekap, dan pengingat sudah terpasang di Apps Script.', 'Jalankan fungsi setup sekali lagi di Apps Script.']
+    ];
+    var KELOMPOK = [['drive', 'Data di Google Drive', 'kotak'], ['utuh', 'Keutuhan data', 'perisai'], ['akun', 'Akun', 'akun'], ['otomatis', 'Berjalan otomatis', 'jam'], ['lain', 'Lainnya', 'atur']];
     return A.api('cekKeamanan').then(function (r) {
-      var n = r.hasil.filter(function (x) { return !x.ok; }).length;
-      return h('div', h('p.sapaan', n ? n + ' hal perlu diperhatikan' : 'Semua pemeriksaan aman'), h('ul.daftar', r.hasil.map(function (x) {
-        return h('li', h('div', h('b', x.judul), x.pesan && h('span.redup', x.pesan)), h('span.tanda.' + (x.ok ? 'baik' : 'awas'), x.ok ? 'Aman' : 'Periksa'));
-      })));
+      var hasil = r.hasil.map(function (x) { var i = INFO.filter(function (y) { return y[0].test(x.judul); })[0]; return { x: x, kel: i ? i[1] : 'lain', arti: i ? i[2] : '', saran: i ? i[3] : '' }; });
+      var n = hasil.filter(function (y) { return !y.x.ok; }).length;
+      var baris = function (y) {
+        return h('li.cek-baris' + (y.x.ok ? '' : '.gagal'), h('span.cek-ikon', { 'aria-hidden': 'true' }, y.x.ok ? '✓' : '!'),
+          h('div.tamu-info', h('b', y.x.judul), y.arti && h('span.redup', y.arti), !y.x.ok && y.x.pesan && h('span.cek-pesan', y.x.pesan), !y.x.ok && y.saran && h('span.cek-saran', 'Yang perlu dilakukan: ' + y.saran)),
+          h('span.tanda.' + (y.x.ok ? 'baik' : 'habis'), y.x.ok ? 'Aman' : 'Periksa'));
+      };
+      return h('div.sempit.halaman-keamanan',
+        h('section.status-keamanan.' + (n ? 'bahaya' : 'aman'), h('span.status-ikon', { 'aria-hidden': 'true' }, A.ikon('perisai')),
+          h('div', h('b', n ? n + ' hal perlu diperhatikan' : 'Semua pemeriksaan aman'), h('span', hasil.length + ' pemeriksaan · ' + A.waktuMs(Date.now()))),
+          h('button', { type: 'button', onclick: segarkan }, 'Periksa lagi')),
+        n > 0 && h('section', h('h2.subjudul', 'Perlu diperhatikan'), h('ul.daftar.cek-daftar', hasil.filter(function (y) { return !y.x.ok; }).map(baris))),
+        KELOMPOK.map(function (k) {
+          var isi = hasil.filter(function (y) { return y.kel === k[0] && y.x.ok; });
+          return isi.length > 0 && h('section.kartu-ringkas.cek-kelompok', h('h3', A.ikon(k[2]), k[1]), h('ul.daftar.cek-daftar', isi.map(baris)));
+        }));
     });
   } };
 
