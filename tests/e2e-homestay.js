@@ -169,7 +169,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   assert.match(teksPdf, /RECEIPT/); assert.match(teksPdf, /Anna\s+Schmidt/); assert.match(teksPdf, /Balance due:\s+Rp450\.000/); assert.match(teksPdf, /One Million Rupiah/);
   await det.locator('.dialog-kepala button').click(); await siap(hp);
 
-  await nav(hp, 'Reservasi Langsung'); await hp.locator('.kartu-pesan .langkah').first().waitFor(); assert.match(await hp.locator('.pesan-atas').innerText(), /kamar kosong malam ini/); await foto(hp, 'h3c-reservasi-langsung');
+  // Menu Reservasi langsung sudah dihapus: reservasi dibuat dari tombol Reservasi baru di Papan kamar
+  assert.strictEqual(await hp.evaluate(() => !!A.halaman.hsLangsung), false);
+  await nav(hp, 'Papan Kamar'); await hp.click('.papan-alat button:text-is("Reservasi baru")'); await hp.locator('dialog .langkah').first().waitFor(); await foto(hp, 'h3c-reservasi-langsung'); await hp.locator('dialog .dialog-kepala button').last().click();
   await nav(hp, 'Kalender Kamar'); await hp.locator('table.kalender').waitFor(); await foto(hp, 'h8-kalender');
   await nav(hp, 'Tamu'); await foto(hp, 'h9-tamu');
   await hp.click('.segmen label:has-text("Akan datang")'); assert.match(await hp.locator('.tamu-baris').first().innerText(), /Datang/); await foto(hp, 'h9b-tamu-datang');

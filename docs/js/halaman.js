@@ -41,7 +41,7 @@
       // Staff: pintasan ke halaman kerjanya, dikelompokkan per usaha
       var UNIT = [['toko', 'Toko', 'toko', [['toko', 'Catatan harian', 'catatan'], ['tokoBon', 'Bon pelanggan', 'struk'], ['tokoStok', 'Stok galon', 'tetes']]],
         ['gym', 'Gym', 'gym', [['gym', 'Kasir gym', 'kasir'], ['gymMinuman', 'Kasir minuman', 'gelas'], ['gymMember', 'Daftar member', 'orang'], ['gymStok', 'Stok minuman', 'kotak']]],
-        ['homestay', 'Homestay', 'rumah', [['homestay', 'Papan kamar', 'kasur'], ['hsLangsung', 'Reservasi langsung', 'tambahKal'], ['hsTamu', 'Daftar tamu', 'orang'], ['rental', 'Rental motor', 'motor']]]];
+        ['homestay', 'Homestay', 'rumah', [['homestay', 'Papan kamar', 'kasur'], ['hsKalender', 'Kalender kamar', 'kalender'], ['hsTamu', 'Daftar tamu', 'orang'], ['rental', 'Rental motor', 'motor']]]];
       return h('div.beranda', sapa(), h('div.unit-grid', UNIT.map(function (u) {
         var isi = u[3].filter(function (x) { return boleh(x[0]); });
         return isi.length > 0 && h('section.unit-beranda.' + u[0], h('h2', A.ikon(u[2]), u[1]),

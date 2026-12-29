@@ -132,7 +132,6 @@
           throw e;
         });
     });
-    if (opsi.halaman) return form; // menu Reservasi langsung: formulir tampil di halaman, bukan jendela
     dlg = A.dialog(r.id ? 'Ubah reservasi' : 'Reservasi baru', form);
     dlg.classList.add('lebar');
   }
@@ -644,19 +643,6 @@
   } };
 
   // ---------- Kalender ----------
-  // Menu khusus staff: reservasi tamu langsung (datang atau menghubungi sendiri)
-  P.hsLangsung = { nama: 'Reservasi Langsung', label: 'Reservasi langsung', grup: GRUP, urut: 30.5, role: HS, isi: function () {
-    if (tanpaLokasi()) return tanpaLokasi();
-    return A.api('hsPapan').then(function (d) {
-      if (!d.kamar.length) return h('div.sempit', h('p.sapaan', 'Belum ada kamar'), h('p', 'Minta admin menambahkan kamar di Pengaturan Homestay.'));
-      var terisi = d.kamar.filter(function (k) { return d.reservasi.some(function (x) { return x.kamar === k.id && x.status !== 'batal' && x.checkin <= d.hariIni && d.hariIni < x.checkout && (x.status === 'pesan' || x.status === 'menginap'); }); }).length;
-      return h('div.sempit.halaman-pesan',
-        h('div.tamu-atas.pesan-atas', h('div.tamu-ringkas.tiga', h('div.angka-tamu', h('b', String(d.kamar.length - terisi)), h('span', 'kamar kosong malam ini')),
-          h('div.angka-tamu', h('b', String(terisi)), h('span', 'terisi / dipesan')), h('div.angka-tamu', h('b', String(d.kamar.length)), h('span', 'kamar'))),
-          h('p.redup', 'Untuk tamu yang datang atau menghubungi langsung. Booking dari Traveloka, Booking.com, dan aplikasi lain dimasukkan admin.')),
-        h('section.kartu.kartu-pesan', formPesan(d, { halaman: true })));
-    });
-  } };
 
   P.hsKalender = { nama: 'Kalender Kamar', label: 'Kalender', grup: GRUP, urut: 31, role: HS, isi: function () {
     // Rentang: 2 minggu (bawaan di HP) atau 1 bulan kalender (bawaan di layar lebar); pilihan terakhir diingat
