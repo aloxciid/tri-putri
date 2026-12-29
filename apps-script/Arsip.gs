@@ -27,10 +27,22 @@ var SISTEM = { id: 'SISTEM', username: 'sistem' };
 
 function isiBaris_(nama, r) { return JSON.stringify(SKEMA[nama].map(function (k) { return r[k]; })); }
 
+/**
+ * Sidik arsip dihitung dari kolom yang ADA DI FILE ARSIP ITU (judul baris 1), dengan urutannya sendiri. Jadi kolom baru di versi
+ * aplikasi berikutnya tidak membuat arsip lama dianggap berubah; angka yang diubah orang tetap ketahuan.
+ * Hasilnya sama dengan cara lama (semua kolom SKEMA saat arsip dibuat), karena saat itu judul file = SKEMA.
+ */
+function isiSheetArsip_(sh) {
+  var isi = bacaSheet_(sh), pakai = [];
+  isi.kepala.forEach(function (k, j) { if (k) pakai.push(j); });
+  return isi.baris.filter(function (r) { return pakai.some(function (j) { return (r[j] || '') !== ''; }); })
+    .map(function (r) { return JSON.stringify(pakai.map(function (j) { return r[j] === undefined ? '' : r[j]; })); });
+}
 function sidikArsip_(ss) {
   // Foto baru ikut diarsip sejak v2.12: arsip lama tanpa sheet Foto tetap punya sidik yang sama
   return hmac_('arsip', Object.keys(TABEL_BULANAN).filter(function (t) { return t !== 'Foto' || ss.getSheetByName(t); }).map(function (t) {
-    return ss.getSheetByName(t) ? t + bacaTabel_(t, ss).map(function (r) { return isiBaris_(t, r); }).join('\n') : t;
+    var sh = ss.getSheetByName(t);
+    return sh ? t + (sh.getLastRow() < 2 ? '' : isiSheetArsip_(sh).join('\n')) : t;
   }).join('\n\n'));
 }
 

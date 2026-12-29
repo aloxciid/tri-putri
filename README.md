@@ -174,6 +174,13 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - Sejak v2.12, daftar foto nota/bukti ikut diarsip. Nomor foto memuat bulannya (`F202701-…`), jadi foto yang sudah diarsip tetap dibuka langsung dari arsip bulan itu. Foto kamar dan foto bernomor lama tetap di database utama.
 - Tabel yang sengaja tidak diarsip karena harus selalu ada: akun, pengaturan, pelanggan bon, supplier, member gym, rekap bulanan, indeks arsip.
 
+## Arsip lintas versi dan tahun
+
+- Tabel dibaca menurut **judul kolomnya**, bukan urutan kolom. Arsip yang dibuat versi lama tetap terbaca oleh versi baru walaupun tabelnya sudah bertambah kolom (di akhir maupun di tengah); kolom yang belum ada di arsip lama terbaca kosong.
+- Sidik pengaman arsip (Cek Keamanan: "Isi arsip tidak diubah") dihitung dari kolom yang ada di file arsip itu sendiri, jadi pembaruan aplikasi tidak menimbulkan alarm palsu. Angka yang diubah orang di file arsip tetap ketahuan.
+- Arsip disimpan per tahun (`TRI PUTRI/Arsip/2027/Arsip_2027-12`). Desember diarsip 5 Januari ke folder tahunnya; tamu yang menginap melewati pergantian tahun tetap terbaca di riwayat bulan check-in-nya.
+- Aturan untuk versi berikutnya: kolom boleh ditambah di mana saja, tapi **jangan mengganti nama atau menghapus kolom** yang sudah ada. Tes `tests/arsip-tahun.test.js` meniru pembaruan seperti itu.
+
 ## Rental motor
 
 Menu sendiri (Homestay → Rental motor). Motor dipakai bersama: bisa disewa tamu homestay lokasi toko maupun gym, dan diurus staff homestay mana pun.
@@ -237,6 +244,7 @@ node tests/e2e-admin-unit.js        # admin per usaha di browser: menu, beranda,
 node tests/e2e-foto-geser.js        # foto kamar: satu foto besar, geser kiri/kanan, tombol dan panah keyboard
 node tests/kembali.test.js          # uang tamu lebih: dikembalikan semua/sebagian/tidak, batal setelah DP, tutup kasir, laporan
 node tests/e2e-kembali.js           # uang tamu lebih di browser: jendela check-out, batal, detail tamu, kwitansi
+node tests/arsip-tahun.test.js      # arsip versi lama dibaca versi baru (kolom bertambah), sidik tetap, pergantian tahun
 node tests/server.js         # coba di http://localhost:8080
 ```
 

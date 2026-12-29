@@ -105,19 +105,32 @@ function bacaTabel_(nama, ss) {
   return bacaTabelLangsung_(nama, ss);
 }
 
+/** Isi sel sebagai teks seperti yang ditulis aplikasi. */
+function nilaiSel_(v) {
+  if (v instanceof Date) v = Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm:ss");
+  // Tanda petik pengaman dari amanSel_ dibuang bila Sheets ikut menyimpannya
+  return v === null || v === undefined ? '' : String(v).replace(/^'/, '');
+}
+/** Isi sheet apa adanya: judul kolom (baris 1) dan baris data sebagai teks. */
+function bacaSheet_(sh) {
+  var n = sh.getLastRow(), lebar = Math.min(sh.getMaxColumns(), Math.max(1, sh.getLastColumn()));
+  if (n < 1) return { kepala: [], baris: [] };
+  var semua = sh.getRange(1, 1, n, lebar).getValues();
+  return { kepala: semua[0].map(function (k) { return String(k).trim(); }), baris: semua.slice(1).map(function (r) { return r.map(nilaiSel_); }) };
+}
+/**
+ * Kolom dicari menurut JUDULNYA, bukan urutannya. Arsip yang dibuat versi lama (kolomnya lebih sedikit atau urutannya lain)
+ * tetap terbaca oleh versi baru; kolom yang belum ada di file itu terbaca kosong.
+ */
 function bacaTabelLangsung_(nama, ss) {
-  var sh = sheet_(nama, ss), kolom = SKEMA[nama], n = sh.getLastRow(), hasil = [];
-  if (n < 2) return hasil;
-  sh.getRange(2, 1, n - 1, kolom.length).getValues().forEach(function (r, i) {
-    var o = { _row: i + 2 }, isi = false;
-    kolom.forEach(function (k, j) {
-      var v = r[j];
-      if (v instanceof Date) v = Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm:ss");
-      // Tanda petik pengaman dari amanSel_ dibuang bila Sheets ikut menyimpannya
-      o[k] = v === null || v === undefined ? '' : String(v).replace(/^'/, '');
-      if (o[k] !== '') isi = true;
-    });
-    if (isi) hasil.push(o);
+  var sh = sheet_(nama, ss), kolom = SKEMA[nama], hasil = [];
+  if (sh.getLastRow() < 2) return hasil;
+  var isi = bacaSheet_(sh), kosong = !isi.kepala.join('');
+  var posisi = kolom.map(function (k, j) { var p = isi.kepala.indexOf(k); return p !== -1 ? p : kosong ? j : -1; }); // tanpa judul: urutan SKEMA
+  isi.baris.forEach(function (r, i) {
+    var o = { _row: i + 2 }, ada = false;
+    kolom.forEach(function (k, j) { o[k] = posisi[j] === -1 || posisi[j] >= r.length ? '' : r[posisi[j]]; if (o[k] !== '') ada = true; });
+    if (ada) hasil.push(o);
   });
   return hasil;
 }
