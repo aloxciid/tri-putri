@@ -57,7 +57,7 @@ function aksiKasSimpan_(d, sesi) {
     if (Number(k.qty) > 500) throw tolak_('Jumlah botol terlalu banyak.');
     if (!k.keterangan) k.keterangan = k.qty + ' ' + mg.nama;
   }
-  if (Number(k.jumlah) > 5000000) throw tolak_('Pengeluaran kas paling banyak Rp5.000.000. Yang lebih besar dicatat admin di Biaya Operasional.');
+  if (Number(k.jumlah) > batas_('kasMaks')) throw tolak_('Pengeluaran kas paling banyak ' + rp_(batas_('kasMaks')) + '. Yang lebih besar dicatat admin di Biaya Operasional.');
   if (d.foto) k.foto = simpanFoto_(d.foto, unit, 'kas', sesi);
   if (k.item) { var ps = {}; ps[k.item] = Number(k.qty); ubahStokGym_(ps); }
   tambahBaris_('Kas', [k]);
@@ -95,7 +95,8 @@ function rekapKas_(rows) {
   });
   return a;
 }
-SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'kas', rekapKas_(dataKasBulan_(bulan))); });
+REKAP_ULANG.kas = function (bulan) { return rekapKas_(dataKasBulan_(bulan)); };
+SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'kas', REKAP_ULANG.kas(bulan)); });
 
 // ---------- Tutup kasir lokasi gym (gym + homestay dekat gym) ----------
 
@@ -165,7 +166,8 @@ function keadaanTutup_() {
 }
 
 /** Pemicu harian jam 07.00 WITA: beri tahu admin kalau kasir kemarin belum ditutup. */
-function pengingatTutupKasir() {
+function pengingatTutupKasir() { return jalankanPemicu_('pengingatTutupKasir', pengingatTutupKasirIsi_); }
+function pengingatTutupKasirIsi_() {
   denganKunci_(function () {
     var k = keadaanTutup_(), hari = hariIni_(), sistem = { u: 'SISTEM', n: 'Pengingat otomatis' };
     var sudah = bacaEkor_('Notif', function (x) { return x.waktu.slice(0, 10) < hari; }).filter(function (x) { return /^admin/.test(x.lokasi); }).map(function (x) { return x.judul; });

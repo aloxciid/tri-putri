@@ -1454,3 +1454,10 @@ dialog.dialog-galeri { width: min(920px, calc(100vw - 24px)); }
 .kotak-lebih[hidden] { display: none; }
 .kotak-lebih .lebih-judul { margin: 0; font-weight: 800; color: #6b4d00; }
 .kotak-lebih .redup.kecil { margin: 0; }
+
+/* Pengaturan Sistem */
+.halaman-sistem { display: grid; gap: 16px; }
+.halaman-sistem .kartu-ringkas > button { justify-self: start; }
+.halaman-sistem .ruang-drive { display: grid; gap: 6px; margin-top: 10px; }
+.rekap-ulang .hasil-rekap:empty { display: none; }
+.rekap-ulang .hasil-rekap ul { margin: 6px 0 0; padding-left: 18px; }

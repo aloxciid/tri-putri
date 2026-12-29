@@ -145,8 +145,10 @@ function buatGas(opsi) {
       getSize: () => (f.bytes || []).length
     };
   }
+  const ruangDrive = { pakai: 2e9, batas: 15e9 }; // bisa diubah tes (gas.ruangDrive)
   const DriveApp = {
     Access: { PRIVATE: 'PRIVATE' },
+    getStorageUsed: () => ruangDrive.pakai, getStorageLimit: () => ruangDrive.batas,
     getRootFolder: () => root,
     getFolderById: (id) => { if (!folders[id]) throw new Error('Folder tidak ada'); return folders[id]; },
     getFileById: (id) => fileObj(id)
@@ -225,7 +227,7 @@ function buatGas(opsi) {
   return {
     global: { SpreadsheetApp, DriveApp, PropertiesService, CacheService, LockService, ScriptApp,
       Utilities, Session, ContentService, MimeType, MailApp, console: konsol, Date: FakeDate },
-    files, folders, props, cacheData, triggers, logs, opsi, surat,
+    files, folders, props, cacheData, triggers, logs, opsi, surat, ruangDrive,
     setSekarang: (iso) => { jamPalsu = new RealDate(iso); }
   };
 }

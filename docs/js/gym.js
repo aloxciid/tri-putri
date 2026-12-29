@@ -54,7 +54,8 @@
     var kat = A.pilihTombol('kategori', Object.keys(d.kategori).map(function (k) { return [k, d.kategori[k]]; }), t.kategori || (member && member.kategori) || 'local', hitung);
     var paket = A.pilihan({ required: true }, paketMember.map(function (p) { return [p.id, p.nama + ' (' + lamaPaket(p) + ')']; }), t.paket || (paketMember[paketMember.length - 1] || {}).id);
     var mulai = h('input', { type: 'date', required: true });
-    var bonus = h('input', { type: 'number', min: 0, max: ADMIN_ROLE() ? 31 : 2, inputmode: 'numeric', value: t.bonus || 0 });
+    var BATAS = A.user.batas || { bonusAdmin: 31, bonusStaff: 2 }, maksBonus = ADMIN_ROLE() ? BATAS.bonusAdmin : BATAS.bonusStaff;
+    var bonus = h('input', { type: 'number', min: 0, max: maksBonus, inputmode: 'numeric', value: t.bonus || 0 });
     var alasan = h('input', { maxlength: 100, value: t.bonusAlasan || '' }), kolomAlasan = A.kolom('Alasan bonus', alasan);
     var bayar = A.pilihTombol('bayar', BAYAR, t.id ? bayarDari(t) : 'tunai');
     var catatan = h('input', { maxlength: 200, value: t.catatan || '' });
@@ -92,7 +93,7 @@
     }
     if (member && !t.id && member.aktif) isian.push(h('p.redup', 'Masih aktif ' + member.sisa + ' hari lagi. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.'));
     isian.push(A.kolom('Kategori', kat), A.kolom('Paket', paket), A.kolom('Tanggal mulai', mulai),
-      A.kolom('Bonus hari', bonus, ADMIN_ROLE() ? 'Admin bisa memberi sampai 31 hari.' : 'Staff paling banyak 2 hari. Lebih dari itu minta admin.'), kolomAlasan,
+      A.kolom('Bonus hari', bonus, ADMIN_ROLE() ? 'Admin bisa memberi sampai ' + maksBonus + ' hari.' : 'Staff paling banyak ' + maksBonus + ' hari. Lebih dari itu minta admin.'), kolomAlasan,
       ringkas, A.kolom('Pembayaran', bayar), A.kolom('Catatan (boleh kosong)', catatan));
     hitung();
 

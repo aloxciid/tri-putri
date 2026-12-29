@@ -366,6 +366,21 @@ function aksiTokoTutup_(d, sesi) {
   return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: h.seharusnya, fisik: fisik, setor: setor, penjualan: penjualan, waBos: ambilAtur_('toko.waBos', '') };
 }
 
+/**
+ * Rekap toko dijumlahkan sedikit demi sedikit setiap tutup kasir. Saat bulan diarsip, rekap itu dihitung ulang dari tutup kasir dan
+ * catatan aslinya; kalau berbeda (misalnya tutup kasir pernah terputus di tengah jalan), angka dari catatan asli yang dipakai
+ * dan email teknis dikirim.
+ */
+SETELAH_ARSIP.push(function (bulan, ss) {
+  var baru = rekapTokoDariData_(bulan, ss), lama = bacaRekap_(bulan, 'toko'), b = bedaRekap_(lama, baru);
+  if (!b.length || !Object.keys(baru).length) return;
+  simpanRekap_(bulan, 'toko', baru);
+  catat_(SISTEM, 'REKAP_ULANG', bulan + ' toko diperbaiki saat arsip: ' + b.slice(0, 6).map(function (x) { return x.kunci + ' ' + x.lama + ' > ' + x.baru; }).join(', '));
+  kirimEmailTeknis_('Rekap toko ' + bulan + ' diperbaiki saat arsip', ['Saat bulan ' + bulan + ' diarsip, rekap toko dihitung ulang dari tutup kasir dan catatan aslinya, dan ada angka yang berbeda. Angka dari catatan asli sekarang dipakai di laporan.',
+    b.map(function (x) { return x.kunci + ': ' + rp_(x.lama) + ' menjadi ' + rp_(x.baru); }).join('; ') + '.',
+    'Biasanya karena satu tutup kasir pernah terputus di tengah jalan. Tidak ada yang perlu dilakukan.'], 'rekap_toko_' + bulan);
+});
+
 /** Admin membuka ulang tutup kasir terakhir supaya catatannya bisa diperbaiki. */
 function aksiTokoBukaUlang_(d, sesi) {
   var alasan = cekTeks_(d.alasan, 'Alasan', 200, true), akhir = terakhirToko_();

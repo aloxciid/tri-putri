@@ -191,13 +191,19 @@ cek('arsip yang berbeda isi: data utama tidak dihapus', () => {
   m2.ctx.tambahBaris_ = (t, o, ss) => a(t, ss && t === 'Log' ? o.map((x) => Object.assign({}, x, { rincian: 'beda' })) : o, ss);
   assert.throws(() => m2.ctx.arsipOtomatis(), /tidak dihapus/); assert.strictEqual(m2.ctx.bacaTabel_('Log').length, 1);
 });
-cek('backup menyimpan 8 terakhir', () => {
+cek('backup menyimpan 8 terakhir + backup pertama tiap bulan', () => {
   for (let i = 0; i < 10; i++) { maju(2); ctx.backupMingguan(); }
-  assert.strictEqual(Object.values(gas.files).filter((f) => /^Backup_/.test(f.name) && !f.trashed).length, 8);
+  const semua = Object.values(gas.files).filter((f) => /^Backup_/.test(f.name)).map((f) => f.name).sort().reverse();
+  const harap = new Set(semua.slice(0, 8)); const bulan = {};
+  semua.slice().reverse().forEach((n) => { if (!bulan[n.slice(7, 14)]) { bulan[n.slice(7, 14)] = true; harap.add(n); } });
+  const tersisa = Object.values(gas.files).filter((f) => /^Backup_/.test(f.name) && !f.trashed).map((f) => f.name).sort().reverse();
+  assert.deepStrictEqual(tersisa, [...harap].sort().reverse());
+  assert.ok(tersisa.length >= 8 && tersisa.length < semua.length);
 });
 cek('cek keamanan menemukan log diubah, baris dihapus, arsip diubah, dan Drive dibagikan', () => {
   masukBos();
-  const lihat = () => { maju(1); return Object.fromEntries(ok(api('cekKeamanan', {}, tokBos)).hasil.map((x) => [x.judul, x])); };
+  // Pemicu otomatis dianggap berjalan normal (di tes tidak ada pemicu jam-an sungguhan)
+  const lihat = () => { maju(1); ctx.PEMICU.forEach((p) => ctx.catatJalan_(p[0], true)); return Object.fromEntries(ok(api('cekKeamanan', {}, tokBos)).hasil.map((x) => [x.judul, x])); };
   let h = lihat(); assert.deepStrictEqual(Object.values(h).filter((x) => !x.ok), []);
   const db = gas.files[gas.props.DB_ID], sh = db.ss.getSheetByName('Log'), simpan = JSON.stringify(sh.data);
   sh.data[2][5] = 'dipalsukan'; assert.ok(!lihat()['Log aktivitas utuh'].ok); sh.data = JSON.parse(simpan);

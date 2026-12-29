@@ -139,7 +139,7 @@
 
   // ---------- Extend ----------
   function formExtend(r, selesai) {
-    var n = h('input', { type: 'number', min: 1, max: 60, inputmode: 'numeric', required: true, value: 1 }), info = h('p.redup'), saran = h('div');
+    var n = h('input', { type: 'number', min: 1, max: (A.user.batas || {}).extendMaks || 60, inputmode: 'numeric', required: true, value: 1 }), info = h('p.redup'), saran = h('div');
     var tampil = function () { info.textContent = 'Check-out baru: ' + A.tglPanjang(geser(r.checkout, Number(n.value) || 0)) + '.'; };
     n.addEventListener('input', tampil); tampil();
     var kirim = function (pindah) {

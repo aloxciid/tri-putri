@@ -63,6 +63,13 @@ function kirimNotif_(lokasi, judul, isi, grup, sesi) {
  * tentang tamu yang tanggal keluarnya hari ini (atau lewat) tapi belum di-check-out. Sekali sehari per lokasi.
  */
 function pengingatCheckout() {
+  var h = jalankanPemicu_('pengingatCheckout', pengingatCheckoutIsi_);
+  // Pemicu jam-an ini juga menjalankan pemeriksaan kesehatan teknis sekali sehari (email teknis kalau ada masalah).
+  // Sesudah keberhasilannya sendiri tercatat, supaya tidak melaporkan dirinya macet.
+  try { cekKesehatanHarian_('pemicu'); } catch (e) { console.error(e); }
+  return h;
+}
+function pengingatCheckoutIsi_() {
   denganKunci_(function () {
     var kini = sekarangIso_(), hari = kini.slice(0, 10), jam = kini.slice(11, 16), batas = aturHs_('jamCheckout') || '11:00';
     // Pemicu yang sama juga mengirim pengingat member hampir habis, sekali sehari mulai jam 08.00

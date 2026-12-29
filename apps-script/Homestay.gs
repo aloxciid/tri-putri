@@ -334,7 +334,7 @@ function aksiHsExtend_(d, sesi) {
   sesiHs_(sesi);
   var r = cariRes_(d.id), semua = bacaTabel_('Hs_Reservasi'), malam = cekUang_(d.malam, 'Jumlah malam');
   if (r.status !== 'menginap' && r.status !== 'pesan') throw tolak_('Reservasi ini tidak bisa di-extend.');
-  if (malam > 60) throw tolak_('Paling banyak 60 malam sekali extend.');
+  if (malam > batas_('extendMaks')) throw tolak_('Paling banyak ' + batas_('extendMaks') + ' malam sekali extend.');
   var lanjut = semua.filter(function (x) { return x.grup === r.grup && x.status !== 'batal' && x.checkin >= r.checkout; });
   if (lanjut.length) throw tolak_('Tamu ini sudah punya reservasi lanjutan mulai ' + lanjut[0].checkin + '. Extend dari reservasi yang terakhir.');
   var dari = r.checkout, sampai = geserHari_(r.checkout, malam);
@@ -596,7 +596,8 @@ function rekapHs_(bulan, data) {
   return a;
 }
 
-SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'homestay', rekapHs_(bulan, dataHsBulan_(bulan))); });
+REKAP_ULANG.homestay = function (bulan) { return rekapHs_(bulan, dataHsBulan_(bulan)); };
+SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'homestay', REKAP_ULANG.homestay(bulan)); });
 
 function aksiHsRiwayat_(d, sesi) {
   var bulan = String(d.bulan || bulanIni_());
@@ -623,7 +624,8 @@ function aksiHsAtur_() { return { jamCheckout: aturHs_('jamCheckout'), kop: atur
 function aksiHsSimpanAtur_(d, sesi) {
   var ubah = [];
   if (d.kamar) {
-    if (!Array.isArray(d.kamar) || d.kamar.length > 80) throw tolak_('Daftar kamar tidak valid.');
+    if (!Array.isArray(d.kamar)) throw tolak_('Daftar kamar tidak valid.');
+    if (d.kamar.length > batas_('kamarMaks')) throw tolak_('Paling banyak ' + batas_('kamarMaks') + ' kamar. Superadmin bisa menaikkan batasnya di Pengaturan Sistem.');
     var lama = aturHs_('kamar'), nama = {}, semua = bacaTabel_('Hs_Reservasi');
     var baru = d.kamar.map(function (k) {
       var n = cekTeks_(k.nama, 'Nama kamar', 30, true), ada = lama.filter(function (x) { return x.id === k.id; })[0];
@@ -647,7 +649,8 @@ function aksiHsSimpanAtur_(d, sesi) {
     setAtur_('homestay.kamar', baru);
   }
   if (d.layanan) {
-    if (!Array.isArray(d.layanan) || d.layanan.length > 40) throw tolak_('Daftar layanan tidak valid.');
+    if (!Array.isArray(d.layanan)) throw tolak_('Daftar layanan tidak valid.');
+    if (d.layanan.length > batas_('layananMaks')) throw tolak_('Paling banyak ' + batas_('layananMaks') + ' layanan. Superadmin bisa menaikkan batasnya di Pengaturan Sistem.');
     var lamaL = aturHs_('layanan'), namaL = {};
     setAtur_('homestay.layanan', d.layanan.map(function (x) {
       var n = cekTeks_(x.nama, 'Nama layanan', 40, true), ada = lamaL.filter(function (y) { return y.id === x.id; })[0];

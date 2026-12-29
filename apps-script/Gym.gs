@@ -172,8 +172,8 @@ function aksiGymSimpan_(d, sesi) {
     k.sebelum = lama ? lama.sebelum : member.sampai;
     k.mulai = cekTanggal_(d.mulai, 'Tanggal mulai');
     if (!adminRole_(sesi) && (k.mulai < geserHari_(hari, -3) || k.mulai > geserHari_(hari, 60))) throw tolak_('Tanggal mulai paling lama 3 hari lalu dan paling jauh 60 hari lagi.');
-    var bonus = cekUang_(d.bonus || 0, 'Bonus hari', true), maks = adminRole_(sesi) ? 31 : 2;
-    if (bonus > maks) throw tolak_(adminRole_(sesi) ? 'Bonus paling banyak 31 hari.' : 'Staff bisa memberi bonus paling banyak 2 hari. Lebih dari itu minta admin.');
+    var bonus = cekUang_(d.bonus || 0, 'Bonus hari', true), maks = batas_(adminRole_(sesi) ? 'bonusAdmin' : 'bonusStaff');
+    if (bonus > maks) throw tolak_(adminRole_(sesi) ? 'Bonus paling banyak ' + maks + ' hari.' : 'Staff bisa memberi bonus paling banyak ' + maks + ' hari. Lebih dari itu minta admin.');
     k.bonus = String(bonus);
     k.bonusAlasan = cekTeks_(d.bonusAlasan, 'Alasan bonus', 100, bonus > 0);
     k.sampai = geserHari_(akhirPaket_(k.mulai, p), bonus);
@@ -369,15 +369,16 @@ function rekapGym_(kunjungan, jual) {
   return a;
 }
 
-SETELAH_ARSIP.push(function (bulan, ss) {
+REKAP_ULANG.gym = function (bulan, ss) {
   // Arsip + baris bulan itu yang masih di database utama (belum bayar, atau tunai yang belum ikut tutup kasir).
-  // Saat ini baris yang baru diarsip masih ada di keduanya, jadi disaring per id.
+  // Saat diarsip, baris yang baru diarsip masih ada di keduanya, jadi disaring per id.
   var gabung = function (t) {
     var ada = {};
     return bacaTabel_(t, ss).concat(bacaTabel_(t)).filter(function (r) { if (r.tanggal.slice(0, 7) !== bulan || ada[r.id]) return false; ada[r.id] = true; return true; });
   };
-  simpanRekap_(bulan, 'gym', rekapGym_(gabung('Gym_Kunjungan'), gabung('Gym_Penjualan')));
-});
+  return rekapGym_(gabung('Gym_Kunjungan'), gabung('Gym_Penjualan'));
+};
+SETELAH_ARSIP.push(function (bulan, ss) { simpanRekap_(bulan, 'gym', REKAP_ULANG.gym(bulan, ss)); });
 
 /** Kunjungan dan penjualan satu bulan: arsip bulan itu (kalau ada) + database utama. */
 function dataGymBulan_(bulan) {

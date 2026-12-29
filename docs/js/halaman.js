@@ -339,13 +339,14 @@
       return h('div.sempit.halaman-arsip',
         h('div.tamu-atas.arsip-atas',
           jadwal('kotak', 'Arsip otomatis', 'Setiap tanggal ' + r.tanggal + ', bulan yang sudah lewat dipindah ke file arsip. Berikutnya: ' + A.tglPanjang(isoTgl(arsipBerikut)) + '.'),
-          jadwal('jam', 'Backup otomatis', 'Setiap Minggu, salinan database disimpan di Drive (8 terbaru). Berikutnya: ' + A.tglPanjang(isoTgl(mingguBerikut)) + '.')),
+          jadwal('jam', 'Backup otomatis', 'Setiap Minggu, salinan database disimpan di Drive: 8 terbaru, ditambah backup pertama tiap bulan selama 24 bulan. Berikutnya: ' + A.tglPanjang(isoTgl(mingguBerikut)) + '.')),
         h('div.riwayat-grid.dua-kolom',
           h('section.kartu-ringkas.arsip', h('h3', 'Arsip'),
             h('p', r.siap.length ? 'Siap diarsip: ' + r.siap.map(A.namaBulan).join(', ') + '.' : 'Semua bulan yang sudah lewat sudah diarsip.'),
             r.siap.length > 0 ? tombol('Arsipkan sekarang', 'arsipkan', function (x) { return x.hasil.length + ' bulan diarsip.'; }) : h('span.tanda.baik', 'Beres')),
           h('section.kartu-ringkas.arsip', h('h3', 'Backup'), h('p', 'Buat salinan database sekarang, misalnya sebelum perubahan besar.'),
             tombol('Backup sekarang', 'backup', function (x) { return x.nama + ' dibuat.'; }))),
+        hitungUlangRekap(r.arsip),
         h('h2.subjudul', 'Bulan yang sudah diarsip (' + r.arsip.length + ')'),
         r.arsip.length ? h('ul.daftar.daftar-arsip', r.arsip.map(function (x) {
           return h('li.tamu-baris', h('span.avatar.log-sistem', { 'aria-hidden': 'true' }, x.bulan.slice(5, 7)),
@@ -355,12 +356,39 @@
     });
   } };
 
+  /**
+   * Hitung ulang rekap laporan dari catatan asli (database utama + arsip). Dipakai kalau angka laporan diragukan, atau setelah
+   * pembaruan aplikasi yang mengubah cara menghitung. Semua bulan diproses satu per satu.
+   */
+  function hitungUlangRekap(arsip) {
+    var pilih = A.pilihan({ 'aria-label': 'Bulan' }, [['semua', 'Semua bulan (' + (arsip.length + 1) + ')']].concat(
+      arsip.map(function (x) { return x.bulan; }).concat([]).sort().reverse().map(function (b) { return [b, A.namaBulan(b)]; })), 'semua');
+    var hasil = h('div.hasil-rekap', { 'aria-live': 'polite' });
+    return h('section.kartu-ringkas.rekap-ulang', h('h3', 'Hitung ulang rekap laporan'),
+      h('p.redup', 'Angka laporan dihitung ulang dari catatan aslinya. Pakai kalau angka laporan diragukan, atau setelah pembaruan aplikasi yang mengubah cara menghitung. Catatan transaksi tidak berubah.'),
+      A.form([A.kolom('Bulan', pilih)], 'Hitung ulang', function () {
+        return A.api('daftarRekap').then(function (d) {
+          var daftar = pilih.value === 'semua' ? d.bulan : [pilih.value], ubah = [], i = 0;
+          var satu = function () {
+            if (i >= daftar.length) return;
+            A.ganti(hasil, A.tandaMuat('Menghitung ' + A.namaBulan(daftar[i]) + ' (' + (i + 1) + ' dari ' + daftar.length + ')…'));
+            return A.api('hitungUlangRekap', { bulan: daftar[i++] }).then(function (x) { if (x.berubah.length) ubah.push(x); return satu(); });
+          };
+          return Promise.resolve(satu()).then(function () {
+            A.ganti(hasil, ubah.length ? h('div', h('p', h('b', ubah.length + ' bulan diperbaiki:')), h('ul', ubah.map(function (x) {
+              return h('li', A.namaBulan(x.bulan) + ': ' + x.berubah.map(function (y) { return y.unit + ' ' + y.kunci + ' ' + A.rp(y.lama) + ' → ' + A.rp(y.baru); }).join(', '));
+            }))) : h('p', h('span.tanda.baik', 'Cocok'), ' ' + daftar.length + ' bulan sudah sesuai dengan catatan aslinya.'));
+          });
+        });
+      }), hasil);
+  }
+
   /** Hanya tampil sebelum arsip bulanan pertama berjalan. */
   function kosongkanLatihan() {
     var ketik = h('input', { required: true, maxlength: 20, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'KOSONGKAN' });
     return h('section.kartu.latihan', h('p.zona-bahaya', 'Zona berbahaya'), h('h2', 'Kosongkan data latihan'),
       h('p', 'Pakai sekali, setelah staff selesai mencoba aplikasi dan sebelum dipakai sungguhan.'),
-      h('ul', h('li', h('b', 'Dipindah ke file LATIHAN di Drive: '), 'semua catatan toko, tutup kasir, bon, supplier, kunjungan dan member gym, penjualan minuman, tamu homestay, pembayaran, biaya, opname, dan rekap.'),
+      h('ul', h('li', h('b', 'Dipindah ke file LATIHAN di Drive: '), 'semua catatan toko, tutup kasir, bon, supplier, kunjungan dan member gym, penjualan minuman, tamu homestay, pembayaran, biaya, opname, rekap, dan pemberitahuan lonceng.'),
         h('li', h('b', 'Tetap: '), 'akun, harga, stok, kamar, paket, layanan, foto, dan log.')),
       h('p.redup', 'Database dibackup otomatis dulu. Fungsi ini tidak bisa dipakai lagi setelah arsip bulanan pertama berjalan.'),
       A.form([A.kolom('Ketik KOSONGKAN untuk melanjutkan', ketik)], 'Kosongkan data latihan', function () {
@@ -377,6 +405,52 @@
       }, 'bahaya'));
   }
 
+  /** Pengaturan Sistem (superadmin): email teknis, keadaan pemicu otomatis dan Drive, batas angka yang dulu tertanam di kode. */
+  P.sistem = { nama: 'Pengaturan Sistem', label: 'Pengaturan sistem', grup: 'Sistem', urut: 74, role: ['superadmin'], isi: function () {
+    return A.api('sistemAtur').then(function (d) {
+      // Diperiksa aplikasi (pesan bahasa Indonesia), bukan pemeriksaan bawaan browser
+      var email = h('input', { type: 'text', inputmode: 'email', autocapitalize: 'none', spellcheck: 'false', maxlength: 120, autocomplete: 'off', value: d.emailTeknis, placeholder: d.emailPemilik || 'nama@contoh.com' });
+      var bagianEmail = h('section.kartu-ringkas.sistem-email', h('h3', A.ikon('perisai'), 'Email pemberitahuan teknis'),
+        h('p.redup', 'Hal teknis dikirim ke email ini, bukan ke lonceng: Drive hampir penuh, backup atau arsip tidak berjalan, pemicu otomatis gagal, dan isi data yang berubah di luar aplikasi. Dicek sekali sehari; email dikirim kalau ada masalah, diulang 3 hari sekali selama belum beres, dan sekali saat normal kembali.'),
+        A.form([A.kolom('Alamat email', email, d.emailPemilik ? 'Kosongkan untuk memakai email pemilik akun Google (' + d.emailPemilik + ').' : '')], 'Simpan email', function () {
+          return A.api('sistemSimpan', { emailTeknis: email.value }).then(function () { A.pesan('Email teknis disimpan.'); segarkan(); });
+        }),
+        h('button', { type: 'button', onclick: function (e) {
+          var b = e.currentTarget; b.disabled = true;
+          A.api('sistemUjiEmail').then(function (x) { A.pesan('Email uji dikirim ke ' + x.ke + '. Periksa juga folder Spam.'); }, function (er) { A.pesan(er.message, true); })
+            .then(function () { b.disabled = false; });
+        } }, 'Kirim email uji'));
+      var lama = function (ms) { return ms ? A.waktuMs(ms) : 'belum pernah'; };
+      var bagianStatus = h('section.kartu-ringkas.sistem-status', h('h3', A.ikon('jam'), 'Berjalan otomatis'),
+        h('ul.daftar.cek-daftar', d.kesehatan.map(function (p) {
+          var masalah = !p.terpasang || !!p.galat;
+          return h('li.cek-baris' + (masalah ? '.gagal' : ''), h('span.cek-ikon', { 'aria-hidden': 'true' }, masalah ? '!' : '✓'),
+            h('div.tamu-info', h('b', p.nama), h('span.redup', !p.terpasang ? 'Tidak terpasang. Jalankan setup di Apps Script.' : 'Terakhir berhasil: ' + lama(p.terakhirOk)),
+              p.galat && h('span.cek-pesan', 'Gagal terakhir ' + A.waktuMs(p.terakhirGagal) + ': ' + p.galat)));
+        })),
+        d.drive && d.drive.batas > 0 && h('div.ruang-drive', h('div.baris-hasil', h('span', 'Ruang Google Drive'), h('b', String(d.drive.persen).replace('.', ',') + '% terpakai')),
+          h('span.isian-kamar', { role: 'img', 'aria-label': d.drive.persen + '% terpakai' }, h('span.isian-batang', { 'data-persen': String(Math.min(100, Math.round(d.drive.persen / 5) * 5)) })),
+          h('span.redup.kecil', (Math.round(d.drive.pakai / 1e8) / 10).toString().replace('.', ',') + ' dari ' + (Math.round(d.drive.batas / 1e8) / 10).toString().replace('.', ',') + ' GB. Email teknis dikirim di 85% dan 95%.')));
+      // Batas angka
+      var LABEL = { kasMaks: ['Pengeluaran kas paling banyak (Rp)', 'Per catatan. Yang lebih besar dicatat admin di Biaya Operasional.'],
+        kamarMaks: ['Jumlah kamar paling banyak', 'Kamar homestay di Pengaturan Homestay.'], layananMaks: ['Jumlah layanan homestay paling banyak', 'Layanan tambahan (laundry, sewa, dll.).'],
+        extendMaks: ['Extend paling banyak (malam)', 'Sekali extend.'], bonusAdmin: ['Bonus member oleh admin (hari)', 'Hari gratis yang bisa diberikan saat daftar atau perpanjang.'],
+        bonusStaff: ['Bonus member oleh staff (hari)', 'Lebih dari ini harus admin.'] };
+      var isian = {};
+      var kolom = Object.keys(LABEL).map(function (k) {
+        isian[k] = k === 'kasMaks' ? A.uang({ required: true }, d.batas[k]) : h('input', { type: 'number', required: true, min: d.rentang[k][0], max: d.rentang[k][1], inputmode: 'numeric', value: d.batas[k] });
+        return A.kolom(LABEL[k][0], isian[k], LABEL[k][1] + (d.batas[k] !== d.bawaan[k] ? ' Bawaan: ' + (k === 'kasMaks' ? A.rp(d.bawaan[k]) : d.bawaan[k]) + '.' : ''));
+      });
+      var bagianBatas = h('section.kartu-ringkas.sistem-batas', h('h3', A.ikon('atur'), 'Batas angka'),
+        h('p.redup', 'Batas pengaman supaya salah ketik tidak tersimpan. Naikkan kalau usaha bertambah besar atau harga naik.'),
+        A.form([h('div.dua-kolom', kolom)], 'Simpan batas', function () {
+          var b = {}; Object.keys(isian).forEach(function (k) { b[k] = k === 'kasMaks' ? isian[k].nilai() : Number(isian[k].value); });
+          return A.api('sistemSimpan', { batas: b }).then(function () { A.pesan('Batas disimpan. Berlaku setelah aplikasi dimuat ulang di perangkat lain.'); segarkan(); });
+        }));
+      return h('div.sempit.halaman-sistem', bagianEmail, bagianStatus, bagianBatas);
+    });
+  } };
+
   P.keamanan = { nama: 'Cek Keamanan', label: 'Cek keamanan', grup: 'Sistem', urut: 73, role: ['superadmin'], isi: function () {
     // Penjelasan dan kelompok tiap pemeriksaan (dicocokkan dari judulnya)
     var INFO = [
@@ -387,7 +461,9 @@
       [/Superadmin memakai/, 'akun', 'Superadmin wajib memakai kode dari aplikasi autentikator setiap masuk.', 'Superadmin masuk lalu buka Akun Saya, Verifikasi 2 langkah.'],
       [/Admin memakai/, 'akun', 'Akun admin memakai verifikasi 2 langkah (sangat disarankan, karena admin bisa membuka ulang tutup kasir dan melihat laporan).', 'Minta admin mengaktifkannya di Akun Saya, Verifikasi 2 langkah.'],
       [/Jumlah superadmin/, 'akun', 'Paling banyak 2 akun superadmin, supaya akses penuh tidak tersebar.', 'Periksa Kelola Akun dan nonaktifkan superadmin yang tidak dipakai.'],
-      [/otomatis terpasang/, 'otomatis', 'Pemicu arsip bulanan, backup mingguan, email rekap, dan pengingat sudah terpasang di Apps Script.', 'Jalankan fungsi setup sekali lagi di Apps Script.']
+      [/Pemicu otomatis/, 'otomatis', 'Arsip bulanan, backup mingguan, email rekap, dan pengingat terpasang dan berhasil berjalan sesuai jadwal.', 'Buka editor Apps Script, jalankan setup, lalu setujui izinnya. Rincian ada di menu Pengaturan Sistem.'],
+      [/Arsip bulanan tepat/, 'otomatis', 'Bulan yang sudah lewat sudah dipindah ke file arsip tepat waktu.', 'Buka Arsip & Backup lalu tekan Arsipkan sekarang.'],
+      [/Ruang Google Drive/, 'drive', 'Ruang Google Drive akun pemilik masih cukup (di bawah 85%).', 'Kosongkan sampah Drive dan Gmail, hapus file yang tidak dipakai, atau tambah penyimpanan Google One.']
     ];
     var KELOMPOK = [['drive', 'Data di Google Drive', 'kotak'], ['utuh', 'Keutuhan data', 'perisai'], ['akun', 'Akun', 'akun'], ['otomatis', 'Berjalan otomatis', 'jam'], ['lain', 'Lainnya', 'atur']];
     return A.api('cekKeamanan').then(function (r) {

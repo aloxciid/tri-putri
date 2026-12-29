@@ -6,10 +6,11 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.19.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.20.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
-  SIMPAN_BACKUP: 8,
+  SIMPAN_BACKUP: 8,            // backup mingguan terbaru
+  SIMPAN_BULANAN: 24,          // + backup pertama tiap bulan selama 24 bulan
   TANGGAL_ARSIP: 5,           // bulan lalu diarsip tiap tanggal 5
   MAKS_PERMINTAAN: 20000,     // ukuran permintaan biasa maksimal (karakter)
   MAKS_PERMINTAAN_FOTO: 450000, // permintaan yang membawa foto
@@ -115,3 +116,5 @@ var TABEL_BULANAN = {
 
 // Dijalankan setelah satu bulan selesai diarsip: fn(bulan, ssArsip). Dipakai untuk menyimpan rekap.
 var SETELAH_ARSIP = [];
+/** Rekap satu unit dihitung ulang dari catatan asli bulan itu (arsip + utama): REKAP_ULANG[unit](bulan, ssArsip). Dipakai saat arsip dan Hitung ulang rekap. */
+var REKAP_ULANG = {};

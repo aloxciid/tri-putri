@@ -155,7 +155,7 @@
     homestay: ['Homestay', 30, 'Papan kamar', 'kasur'], hsLangsung: ['Homestay', 31, 'Reservasi langsung', 'tambahKal'], hsKalender: ['Homestay', 32, 'Kalender', 'kalender'],
     hsTamu: ['Homestay', 33, 'Daftar tamu', 'orang'], rental: ['Homestay', 34, 'Rental motor', 'motor'], hsRiwayat: ['Homestay', 35, 'Riwayat', 'jam', 1], hsAtur: ['Homestay', 36, 'Pengaturan', 'atur', 1],
     laporan: ['Laporan', 40, 'Laporan gabungan', 'grafik'], biaya: ['Laporan', 41, 'Biaya operasional', 'uang'],
-    akun: ['Sistem', 70, 'Kelola akun', 'akun'], log: ['Sistem', 71, 'Log aktivitas', 'daftar'], arsip: ['Sistem', 72, 'Arsip & backup', 'kotak'], keamanan: ['Sistem', 73, 'Cek keamanan', 'perisai']
+    akun: ['Sistem', 70, 'Kelola akun', 'akun'], log: ['Sistem', 71, 'Log aktivitas', 'daftar'], arsip: ['Sistem', 72, 'Arsip & backup', 'kotak'], keamanan: ['Sistem', 73, 'Cek keamanan', 'perisai'], sistem: ['Sistem', 74, 'Pengaturan sistem', 'atur']
   };
   // Halaman pengaturan ditampilkan bertab (satu bagian per tab)
   var HALAMAN_TAB = { tokoAtur: 1, gymAtur: 1, hsAtur: 1 };

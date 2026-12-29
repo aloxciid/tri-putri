@@ -27,7 +27,8 @@ function rekapBiaya_(rows) {
   return a;
 }
 
-SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'biaya', rekapBiaya_(dataBiayaBulan_(bulan))); });
+REKAP_ULANG.biaya = function (bulan) { return rekapBiaya_(dataBiayaBulan_(bulan)); };
+SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'biaya', REKAP_ULANG.biaya(bulan)); });
 
 /** Unit biaya yang boleh dibuka akun ini: usaha yang dipegang, ditambah Umum (bersama) hanya untuk yang memegang ketiganya. */
 function unitBiaya_(sesi) {

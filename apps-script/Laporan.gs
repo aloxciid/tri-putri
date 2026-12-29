@@ -161,7 +161,8 @@ function berandaIsi_() {
 function escHtml_(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
 /** Pemicu tanggal 1 pukul 08.00: email rekap bulan lalu dan hasil Cek Keamanan ke pemilik akun Google. */
-function laporanBulanan() {
+function laporanBulanan() { return jalankanPemicu_('laporanBulanan', laporanBulananIsi_); }
+function laporanBulananIsi_() {
   var arsipSet = {};
   bacaTabel_('Arsip_Index').forEach(function (r) { arsipSet[r.bulan] = true; });
   var bulan = bulanLalu_(), L = laporanBulan_(bulan, false, arsipSet), r = L.ringkas, cek = aksiCekKeamanan_().hasil;

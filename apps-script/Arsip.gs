@@ -113,11 +113,15 @@ function arsipkanSemua_(user) {
 }
 
 /** Pemicu tanggal 5. */
-function arsipOtomatis() { return denganKunci_(function () { return arsipkanSemua_(SISTEM); }); }
+function arsipOtomatis() { return jalankanPemicu_('arsipOtomatis', function () { return denganKunci_(function () { return arsipkanSemua_(SISTEM); }); }); }
 
 /** Pemicu mingguan. */
 function backupMingguan() {
-  return denganKunci_(function () { bersihkanSesi_(); return buatBackup_(SISTEM); });
+  return jalankanPemicu_('backupMingguan', function () {
+    var h = denganKunci_(function () { bersihkanSesi_(); return buatBackup_(SISTEM); });
+    try { pengingatUnduhBackup_(); } catch (e) { console.error(e); }
+    return h;
+  });
 }
 
 function buatBackup_(user) {
@@ -127,8 +131,12 @@ function buatBackup_(user) {
   DriveApp.getFileById(props_().getProperty('DB_ID')).makeCopy(nama, folder);
   var semua = [], it = folder.getFiles();
   while (it.hasNext()) { var f = it.next(); if (/^Backup_\d{4}-/.test(f.getName())) semua.push(f); }
-  semua.sort(function (a, b) { return b.getName() < a.getName() ? -1 : 1; });
-  semua.slice(APP.SIMPAN_BACKUP).forEach(function (f) { f.setTrashed(true); });
+  semua.sort(function (a, b) { return b.getName() < a.getName() ? -1 : 1; }); // terbaru dulu
+  // Disimpan: 8 terbaru, ditambah backup PERTAMA tiap bulan selama 24 bulan terakhir (untuk kerusakan yang baru ketahuan lama kemudian)
+  var simpan = {}, bulanan = {}, batasBulan = geserBulan_(bulanIni_(), -(APP.SIMPAN_BULANAN - 1));
+  semua.slice(0, APP.SIMPAN_BACKUP).forEach(function (f) { simpan[f.getName()] = true; });
+  semua.slice().reverse().forEach(function (f) { var b = f.getName().slice(7, 14); if (b >= batasBulan && !bulanan[b]) { bulanan[b] = true; simpan[f.getName()] = true; } });
+  semua.forEach(function (f) { if (!simpan[f.getName()]) f.setTrashed(true); });
   catat_(user, 'BACKUP', nama);
   return { nama: nama };
 }
@@ -136,7 +144,7 @@ function buatBackup_(user) {
 // ---------- Kosongkan data latihan ----------
 // Dipakai sekali sebelum aplikasi dipakai sungguhan. Akun, pengaturan (harga, kamar, paket, layanan), foto, dan log tetap.
 var TABEL_LATIHAN = ['Toko_Transaksi', 'Toko_Tutup', 'Toko_Pelanggan', 'Toko_Supplier', 'Toko_Opname', 'Gym_Kunjungan', 'Gym_Member',
-  'Gym_Penjualan', 'Gym_Opname', 'Gym_Tutup', 'Hs_Reservasi', 'Hs_Tambahan', 'Hs_Rental', 'Hs_Bayar', 'Kas', 'Biaya', 'Rekap_Bulanan'];
+  'Gym_Penjualan', 'Gym_Opname', 'Gym_Tutup', 'Hs_Reservasi', 'Hs_Tambahan', 'Hs_Rental', 'Hs_Bayar', 'Kas', 'Biaya', 'Rekap_Bulanan', 'Notif'];
 
 function aksiKosongkanLatihan_(d, sesi) {
   if (String(d.konfirmasi || '').trim() !== 'KOSONGKAN') throw tolak_('Ketik KOSONGKAN (huruf besar) untuk melanjutkan.');
@@ -166,6 +174,7 @@ function aksiKosongkanLatihan_(d, sesi) {
   });
   setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });
   setAtur_('gym.terakhir', { tanggal: '', sisa: 0, id: '' });
+  props_().deleteProperty('NOTIF_MEMBER'); // lonceng latihan ikut bersih; member baru diingatkan dari awal
   var total = Object.keys(jumlah).reduce(function (a, t) { return a + jumlah[t]; }, 0);
   catat_(sesi, 'KOSONGKAN_LATIHAN', total + ' baris dipindah ke ' + nama + ': ' + Object.keys(jumlah).map(function (t) { return t + ' ' + jumlah[t]; }).join(', ').slice(0, 220));
   return { total: total, jumlah: jumlah, file: nama };
@@ -232,9 +241,13 @@ function aksiCekKeamanan_() {
     var n = users.filter(function (u) { return u.role === 'superadmin'; }).length;
     return n > 2 ? 'Ada ' + n + ' superadmin. Sebaiknya paling banyak 2.' : '';
   });
-  cek('Arsip, backup, email laporan, dan pengingat otomatis terpasang', function () {
-    var ada = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
-    return ['arsipOtomatis', 'backupMingguan', 'laporanBulanan', 'pengingatTutupKasir', 'pengingatCheckout'].some(function (f) { return ada.indexOf(f) === -1; }) ? 'Jalankan setup sekali lagi.' : '';
-  });
+  // Masalah teknis yang sama dengan email teknis harian (pemicu, arsip, Drive)
+  var teknis = null, tek = function (awal) {
+    if (!teknis) teknis = masalahTeknis_(false);
+    return teknis.filter(function (x) { return awal.some(function (a) { return x.kode.indexOf(a) === 0; }); }).map(function (x) { return x.isi; }).join(' ');
+  };
+  cek('Pemicu otomatis terpasang dan berjalan', function () { return tek(['pasang_', 'macet_', 'galat_']); });
+  cek('Arsip bulanan tepat waktu', function () { return tek(['arsip_']); });
+  cek('Ruang Google Drive cukup', function () { return tek(['drive_']); });
   return { hasil: hasil };
 }

@@ -92,7 +92,7 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - **WhatsApp** (gratis, lewat link wa.me): kwitansi tamu homestay dan member gym (bahasa Inggris untuk tamu asing), pengingat member gym yang habis dalam 3 hari atau baru habis, dan ringkasan tutup kasir ke nomor bos (diisi di Pengaturan Toko).
 - **Pindah kamar kapan saja:** malam sebelum tanggal pindah tetap di kamar lama, tagihan tetap satu, harga lama dipertahankan kecuali dipilih harga kamar baru.
 - **Cari dan unduh CSV** di Riwayat Toko, Riwayat Gym, dan Riwayat Homestay.
-- **Kosongkan data latihan** (Arsip & Backup, superadmin): setelah staff mencoba dengan data pura-pura, semua catatan transaksi, member, tamu, bon, biaya, dan rekap dipindah ke file `LATIHAN` di Drive. Akun, pengaturan, stok, foto, dan log tetap. Database dibackup dulu, perlu password dan mengetik `KOSONGKAN`, dan hanya bisa dipakai sebelum arsip bulanan pertama.
+- **Kosongkan data latihan** (Arsip & Backup, superadmin): setelah staff mencoba dengan data pura-pura, semua catatan transaksi, member, tamu, bon, biaya, dan rekap dipindah ke file `LATIHAN` di Drive. Lonceng ikut dibersihkan. Akun, pengaturan, stok, foto, dan log tetap. Database dibackup dulu, perlu password dan mengetik `KOSONGKAN`, dan hanya bisa dipakai sebelum arsip bulanan pertama.
 
 Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta izin baru (mengirim email atas nama Anda dan melihat alamat email akun) untuk email laporan bulanan.
 
@@ -174,6 +174,18 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - Sejak v2.12, daftar foto nota/bukti ikut diarsip. Nomor foto memuat bulannya (`F202701-…`), jadi foto yang sudah diarsip tetap dibuka langsung dari arsip bulan itu. Foto kamar dan foto bernomor lama tetap di database utama.
 - Tabel yang sengaja tidak diarsip karena harus selalu ada: akun, pengaturan, pelanggan bon, supplier, member gym, rekap bulanan, indeks arsip.
 
+## Pemantau teknis dan umur panjang aplikasi
+
+- **Email pemberitahuan teknis** (Sistem → Pengaturan Sistem, superadmin): hal teknis dikirim ke email ini, bukan ke lonceng. Kosong = email pemilik akun Google. Ada tombol **Kirim email uji**.
+- Setiap pemicu otomatis (arsip, backup, email rekap, pengingat tutup kasir, pengingat check-out) mencatat kapan terakhir berhasil atau gagal. Kalau gagal, email teknis langsung dikirim (sekali per hari untuk galat yang sama).
+- **Pemeriksaan harian** (dari pemicu jam-an; kalau pemicu itu sendiri mati, dari pemakaian aplikasi oleh staff): pemicu tidak terpasang atau macet, backup lebih dari 9 hari, arsip bulan lalu belum jalan setelah tanggal 6, Google Drive terisi 85% atau 95%, log aktivitas atau isi arsip diubah. Email dikirim saat masalah muncul atau berubah, diulang 3 hari sekali selama belum beres, dan sekali saat normal kembali.
+- Pengaturan Sistem juga menampilkan keadaan tiap pemicu dan ruang Drive. Cek Keamanan memuat pemeriksaan yang sama.
+- **Backup**: 8 backup mingguan terbaru ditambah backup pertama tiap bulan selama 24 bulan. Setiap Januari, April, Juli, dan Oktober, email teknis mengingatkan untuk mengunduh salinan backup ke luar akun Google.
+- **Rekap toko** dihitung ulang dari tutup kasir dan catatan aslinya saat bulan diarsip. Kalau berbeda, angka dari catatan asli dipakai dan email teknis dikirim. **Hitung ulang rekap** (Arsip & Backup) menghitung ulang satu atau semua bulan dari catatan asli, misalnya setelah pembaruan yang mengubah cara menghitung.
+- **Batas angka** yang dulu tertanam di kode bisa diubah superadmin di Pengaturan Sistem: pengeluaran kas maksimal (bawaan Rp5.000.000), jumlah kamar (80), jumlah layanan homestay (40), extend per kali (60 malam), bonus member oleh admin (31 hari) dan staff (2 hari).
+- **Kosongkan data latihan** ikut membersihkan lonceng.
+- Aturan untuk versi berikutnya: jangan mengubah arti kunci rekap yang sudah ada (tambah kunci baru), lalu jalankan Hitung ulang rekap kalau rumus laporan berubah.
+
 ## Arsip lintas versi dan tahun
 
 - Tabel dibaca menurut **judul kolomnya**, bukan urutan kolom. Arsip yang dibuat versi lama tetap terbaca oleh versi baru walaupun tabelnya sudah bertambah kolom (di akhir maupun di tengah); kolom yang belum ada di arsip lama terbaca kosong.
@@ -245,6 +257,8 @@ node tests/e2e-foto-geser.js        # foto kamar: satu foto besar, geser kiri/ka
 node tests/kembali.test.js          # uang tamu lebih: dikembalikan semua/sebagian/tidak, batal setelah DP, tutup kasir, laporan
 node tests/e2e-kembali.js           # uang tamu lebih di browser: jendela check-out, batal, detail tamu, kwitansi
 node tests/arsip-tahun.test.js      # arsip versi lama dibaca versi baru (kolom bertambah), sidik tetap, pergantian tahun
+node tests/pemantau.test.js         # email teknis, pemicu macet/gagal, Drive, arsip terlambat, backup bulanan, batas angka, hitung ulang rekap
+node tests/e2e-sistem.js            # Pengaturan Sistem, Hitung ulang rekap, dan Cek Keamanan di browser
 node tests/server.js         # coba di http://localhost:8080
 ```
 

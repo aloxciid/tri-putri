@@ -109,6 +109,11 @@ function rute_() {
     biaya:         { f: aksiBiaya_, role: A },
     biayaSimpan:   { f: aksiBiayaSimpan_, role: A, tulis: true, besar: true },
     biayaHapus:    { f: aksiBiayaHapus_, role: A, tulis: true },
+    sistemAtur:    { f: aksiSistemAtur_, role: S },
+    sistemSimpan:  { f: aksiSistemSimpan_, role: S, tulis: true, ulang: true },
+    sistemUjiEmail: { f: aksiSistemUjiEmail_, role: S, tulis: true },
+    daftarRekap:   { f: aksiDaftarRekap_, role: S },
+    hitungUlangRekap: { f: aksiHitungUlangRekap_, role: S, tulis: true, ulang: true },
     biayaKategori: { f: aksiBiayaKategori_, role: A, tulis: true }
   };
 }
@@ -120,6 +125,8 @@ function doPost(e) {
   if (isi.length > APP.MAKS_PERMINTAAN_FOTO) return json_({ ok: false, error: 'Permintaan terlalu besar.' });
   try { req = JSON.parse(isi); } catch (err) { req = null; }
   if (!req || typeof req !== 'object' || Array.isArray(req)) return json_({ ok: false, error: 'Permintaan tidak valid.' });
+  // Cadangan pemantau teknis: kalau pemeriksaan jam-an sudah lebih dari sehari tidak berjalan (pemicunya mati), periksa dari sini
+  try { cekKesehatanHarian_('pakai'); } catch (x) { console.error(x); }
   return json_(jalankan_(req, isi.length));
 }
 

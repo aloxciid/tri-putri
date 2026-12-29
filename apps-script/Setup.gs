@@ -42,6 +42,7 @@ function setup() {
     ScriptApp.newTrigger('laporanBulanan').timeBased().onMonthDay(1).atHour(8).create();
     ScriptApp.newTrigger('pengingatTutupKasir').timeBased().everyDays(1).atHour(7).create();
     ScriptApp.newTrigger('pengingatCheckout').timeBased().everyHours(1).create();
+    p.setProperty('PASANG_PEMICU', String(Date.now())); // acuan pemantau: pemicu yang belum pernah jalan sejak dipasang
 
     // Sekali saja (v2.6): Staff Gym tidak lagi otomatis memegang homestay gym. Supaya kerja hari ini tidak berubah,
     // akun Staff Gym yang sudah ada diberi akses tambahan Staff Homestay lokasi gym. Superadmin bisa mencabutnya nanti.
