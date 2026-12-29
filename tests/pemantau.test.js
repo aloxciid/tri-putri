@@ -75,6 +75,10 @@ cek('email uji gagal (izin / kuota): pesan Google dan saran perbaikannya tampil,
     const kuota = ctx.MailApp.getRemainingDailyQuota; ctx.MailApp.getRemainingDailyQuota = () => { throw new Error('Specified permissions are not sufficient to call MailApp.getRemainingDailyQuota.'); };
     try { ctx.setup(); } finally { ctx.MailApp.getRemainingDailyQuota = kuota; }
     assert.ok(gas.logs.some((l) => /PERHATIAN: email belum bisa dikirim\. File appsscript\.json/.test(l)), 'peringatan setup');
+    // Izin ada di appsscript.json tapi tidak dicentang di layar izin Google: setup meminta SEMUA izin lagi, dan sarannya mencentang Pilih semua
+    assert.ok(ctx.ScriptApp.mintaIzin.length > 0 && ctx.ScriptApp.mintaIzin.every((x) => x === 'FULL'), 'setup memanggil requireAllScopes(FULL)');
+    ctx.MailApp.sendEmail = () => { throw new Error('You do not have permission to call MailApp.sendEmail. Required permissions: https://www.googleapis.com/auth/script.send_mail'); };
+    assert.match(tolak(api('sistemUjiEmail', {}, sa)).error, /tidak dicentang[\s\S]*Pilih semua[\s\S]*myaccount\.google\.com\/connections/);
     ctx.MailApp.sendEmail = () => { throw new Error('Service invoked too many times for one day: email.'); };
     assert.match(tolak(api('sistemUjiEmail', {}, sa)).error, /Kuota email harian Google habis/);
   } finally { ctx.MailApp.sendEmail = asli; }

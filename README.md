@@ -32,6 +32,8 @@ Tempel ulang `Code.gs`, jalankan **setup** lagi (data tidak dihapus), lalu **Dep
 
 **Email tidak terkirim ("Specified permissions are not sufficient")**: isi `appsscript.json` di proyek Apps Script belum memuat izin kirim email. Ganti seluruh isinya dengan [`apps-script-gabungan/appsscript.json`](apps-script-gabungan/appsscript.json) (Project Settings > Show "appsscript.json"), simpan, jalankan **setup** dan setujui izin "Kirim email atas nama Anda", lalu New version. Setup juga menulis peringatan di Execution log kalau izin ini belum ada.
 
+**Email tidak terkirim ("You do not have permission to call MailApp")**: izin ada di `appsscript.json`, tetapi di layar izin Google (yang sekarang bercentang) kotak "Kirim email atas nama Anda" tidak dicentang. Jalankan **setup** lagi: setup meminta semua izin (`ScriptApp.requireAllScopes`), lalu centang **Pilih semua**. Kalau layar izin tidak muncul, hapus akses Tri Putri di myaccount.google.com/connections lalu jalankan setup lagi. Setelah itu New version.
+
 ### Superadmin lupa password atau HP hilang
 
 Jalankan fungsi **pulihkanSuperadmin** dari editor. Kode aktivasi baru muncul di Execution log.

@@ -164,6 +164,7 @@ function buatGas(opsi) {
   const LockService = { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) };
   const triggers = [];
   const ScriptApp = {
+    AuthMode: { FULL: 'FULL' }, mintaIzin: [], requireAllScopes: (mode) => { ScriptApp.mintaIzin.push(mode); },
     getProjectTriggers: () => triggers.slice(),
     deleteTrigger: (t) => { triggers.splice(triggers.indexOf(t), 1); },
     newTrigger: (fn) => {

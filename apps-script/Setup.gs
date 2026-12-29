@@ -5,6 +5,9 @@
  * Kode aktivasi hanya muncul di Execution log milik pemilik script.
  */
 function setup() {
+  // Layar izin Google bercentang (sejak 2025): izin yang tidak dicentang (misalnya "Kirim email atas nama Anda") membuat fitur itu gagal.
+  // Perintah ini menghentikan setup dan menampilkan lagi layar izin sampai SEMUA izin di appsscript.json disetujui.
+  if (typeof ScriptApp.requireAllScopes === 'function') ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   denganKunci_(function () {
     var p = props_();
     if (!p.getProperty('SECRET')) {
@@ -77,7 +80,7 @@ function setup() {
     }
     p.setProperty('SETUP_SKEMA', sidikSkema_()); // susunan kolom di Sheets sudah sesuai kode ini
     // Izin kirim email (email teknis dan rekap bulanan) harus tercantum di appsscript.json
-    try { MailApp.getRemainingDailyQuota(); } catch (e) { console.log('PERHATIAN: email belum bisa dikirim. ' + MANIFEST_EMAIL + ' (' + (e.message || e) + ')'); }
+    try { MailApp.getRemainingDailyQuota(); } catch (e) { console.log('PERHATIAN: email belum bisa dikirim. ' + saranEmail_(e) + ' (' + (e.message || e) + ')'); }
     console.log('Setup selesai. Folder Drive: ' + folder.getUrl());
   });
 }
