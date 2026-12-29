@@ -42,15 +42,20 @@
     var cara = A.pilihTombol('cara-bayar-rental', BAYAR, 'tunai'), jumlahBayar = A.uang({});
     var kolomCara = A.kolom('Dibayar dengan', cara), kolomJumlah = A.kolom('Jumlah yang sudah dibayar', jumlahBayar);
     var bagianBayar = h('section.bayar-pesan', h('h3', 'Pembayaran'), A.kolom('Status pembayaran', statusBayar), kolomCara, kolomJumlah);
-    var kolomTamu = A.kolom('Tamu (biaya masuk tagihan kamarnya)', tamu), bagianLuar = h('div.kolom-stok', A.kolom('Nama penyewa', nama),
+    // Tamu homestay biasanya bayar langsung; bisa juga ditagihkan ke kamar (dibayar bersama tagihan menginap)
+    var tagihan = A.pilihTombol('tagihan-rental', [['langsung', 'Bayar langsung'], ['kamar', 'Tagihkan ke kamar']], 'langsung', function () { atur(); });
+    var kolomTagihan = A.kolom('Cara bayar sewa', tagihan);
+    var kolomTamu = A.kolom('Tamu', tamu), bagianLuar = h('div.kolom-stok', A.kolom('Nama penyewa', nama),
       h('div.dua', A.kolom('Nomor HP / WA', hp), A.kolom('Asal / negara', asal)), !ubah && d.lokasi.length > 1 && kolomLokasiLuar);
     var ringkas = h('div.kotak-hasil', { 'aria-live': 'polite' }), motorTadi = v.motor || '';
     var patokan = function () { var m = d.motor.filter(function (x) { return x.id === motor.value; })[0]; return m ? m.harga : 0; };
     function atur() {
       if (motor.value !== motorTadi) { motorTadi = motor.value; harga.value = patokan() ? A.rp(patokan()).replace('Rp', '') : ''; }
       var luar = ubah ? !v.ditagihkanKamar : jenis.nilai() === 'luar';
-      kolomTamu.hidden = luar || ubah; tamu.required = !kolomTamu.hidden; bagianLuar.hidden = !luar; nama.required = luar;
-      bagianBayar.hidden = !luar || ubah;
+      var kamarTagih = !ubah && !luar && tagihan.nilai() === 'kamar'; // tamu homestay, ditagihkan ke kamar
+      kolomTamu.hidden = luar || ubah; tamu.required = !kolomTamu.hidden; kolomTagihan.hidden = luar || ubah;
+      bagianLuar.hidden = !luar || (ubah && !!v.tamuGrup); nama.required = !bagianLuar.hidden;
+      bagianBayar.hidden = ubah || kamarTagih;
       var khusus = !!motor.value && harga.nilai() !== patokan();
       kolomAlasan.hidden = !khusus; alasan.required = khusus;
       kolomHarga.querySelector('small').textContent = motor.value ? 'Harga normal ' + A.rp(patokan()) + '/hari. Boleh didiskon, tulis alasannya.' : 'Pilih motor dulu.';
@@ -60,21 +65,24 @@
       A.ganti(ringkas, n ? [h('div.baris-hasil', h('span', n + ' hari × ' + A.rp(harga.nilai())), h('b', A.rp(total))),
         h('div.baris-hasil', h('span', 'Ambil → rencana kembali'), h('b', tgl(mulai.value) + ' → ' + tgl(sampai.value))),
         !bagianBayar.hidden && sb !== 'belum' && h('div.baris-hasil', h('span', 'Sisa yang harus ditagih'), h('b' + (total - dibayar > 0 ? '.minus' : ''), total - dibayar > 0 ? A.rp(total - dibayar) : 'Lunas')),
-        !luar && h('p.redup', 'Ditagihkan ke kamar tamu; dibayar bersama tagihan menginap.')] : h('p.galat', 'Rencana kembali harus setelah tanggal ambil.'));
+        kamarTagih && h('p.redup', 'Ditagihkan ke kamar tamu; dibayar bersama tagihan menginap.'),
+        !ubah && !luar && !kamarTagih && h('p.redup', 'Dibayar langsung, terpisah dari tagihan kamar. Uang tunai masuk laci saat diterima.')] : h('p.galat', 'Rencana kembali harus setelah tanggal ambil.'));
     }
     [motor, mulai, sampai, tamu].forEach(function (x) { x.addEventListener('change', atur); });
     [harga, jumlahBayar].forEach(function (x) { x.addEventListener('input', atur); });
     mulai.addEventListener('change', function () { if (sampai.value <= mulai.value) sampai.value = geser(mulai.value, 1); atur(); });
     atur();
     var dlg = A.dialog(ubah ? 'Ubah rental' : 'Sewa motor', A.form([
-      A.kolom('Motor', motor), !ubah && A.kolom('Penyewa', jenis), kolomTamu, bagianLuar,
+      A.kolom('Motor', motor), !ubah && A.kolom('Penyewa', jenis), kolomTamu, kolomTagihan, bagianLuar,
       h('div.dua', A.kolom('Tanggal ambil', mulai), A.kolom('Rencana kembali', sampai)), kolomHarga, kolomAlasan, ringkas,
       A.kolom('Jaminan (boleh kosong)', jaminan), bagianBayar, A.kolom('Catatan (boleh kosong)', catatan)
     ], ubah ? 'Simpan perubahan' : 'Simpan sewa', function () {
       var luar = ubah ? !v.ditagihkanKamar : jenis.nilai() === 'luar', n = hariSewa(mulai.value, sampai.value), sb = statusBayar.nilai();
-      var bayar = luar && !ubah && sb !== 'belum' ? { jumlah: sb === 'lunas' ? n * harga.nilai() : jumlahBayar.nilai(), metode: cara.nilai() } : undefined;
+      var langsung = !ubah && (luar || tagihan.nilai() === 'langsung');
+      var bayar = langsung && sb !== 'belum' ? { jumlah: sb === 'lunas' ? n * harga.nilai() : jumlahBayar.nilai(), metode: cara.nilai() } : undefined;
       if (bayar && !bayar.jumlah) throw new Error('Isi jumlah yang sudah dibayar.');
-      return A.api('rentalSimpan', { id: v.id, motor: motor.value, grup: !luar && !ubah ? tamu.value : undefined, lokasi: luar && !ubah ? lokasiLuar.nilai() : undefined,
+      return A.api('rentalSimpan', { id: v.id, motor: motor.value, grup: !luar && !ubah ? tamu.value : undefined, tagihan: !luar && !ubah ? tagihan.nilai() : undefined,
+        lokasi: luar && !ubah ? lokasiLuar.nilai() : undefined,
         penyewa: nama.value, hp: hp.value, asal: asal.value,
         mulai: mulai.value, sampai: sampai.value, harga: harga.nilai(), alasanHarga: kolomAlasan.hidden ? '' : alasan.value, jaminan: jaminan.value, catatan: catatan.value, bayar: bayar })
         .then(function () { dlg.close(); A.pesan(ubah ? 'Rental diubah.' : 'Motor disewa.'); segarkan(); });
@@ -113,6 +121,7 @@
         h('p.hasil-kas.' + (v.status === 'selesai' ? 'pas' : st[1] === 'awas' ? 'kurang' : 'lebih'), st[0] + (sewa ? ' · kembali ' + A.tglPanjang(v.sampai) : '')),
         h('div.baris-hasil', h('span', 'Motor'), h('b', v.motorNama + ' · ' + v.plat)),
         h('div.baris-hasil', h('span', 'Penyewa'), h('b', v.penyewa + (v.kamar ? ' (kamar ' + v.kamar + ')' : ''))),
+        v.tamuGrup && h('p.redup', 'Tamu homestay, bayar langsung (terpisah dari tagihan kamar).'),
         v.hp && h('div.baris-hasil', h('span', 'HP'), A.tombolWa(v.hp, v.hp, function () { return ''; })),
         h('div.baris-hasil', h('span', 'Tanggal'), h('b', tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ' (' + v.hari + ' hari)')),
         h('div.baris-hasil', h('span', 'Harga per hari'), h('b', A.rp(v.harga) + (v.harga !== v.hargaNormal ? ' (normal ' + A.rp(v.hargaNormal) + ')' : ''))),
@@ -245,7 +254,8 @@
           return h('li.klik.tamu-baris', { tabindex: 0, role: 'button', onclick: function () { detail(v.id, d); }, onkeydown: function (e) { if (e.key === 'Enter') detail(v.id, d); } },
             h('span.avatar.hs', { 'aria-hidden': 'true' }, A.ikon('motor')),
             h('div.tamu-info', h('b', v.penyewa, h('span.asal-tamu', v.motorNama + ' · ' + v.plat)),
-              h('span.redup', tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ' · ' + v.hari + ' hari · ' + A.rp(v.total)), v.hp && h('span.redup', v.hp)),
+              h('span.redup', tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ' · ' + v.hari + ' hari · ' + A.rp(v.total)), v.hp && h('span.redup', v.hp),
+              (v.tamuGrup || v.ditagihkanKamar) && h('span.redup', v.ditagihkanKamar ? 'Tamu homestay · ditagihkan ke kamar' : 'Tamu homestay · bayar langsung')),
             h('div.kanan', h('span.tanda.' + st[1], st[0]), v.status === 'batal' ? null
               // Tamu homestay: dibayar lewat tagihan kamar, jadi yang ditampilkan status tagihan kamarnya
               : v.ditagihkanKamar ? (v.sisaKamar > 0 ? h('span.tanda.awas', 'Tagihan kamar sisa ' + A.rp(v.sisaKamar)) : h('span.tanda.baik', 'Tagihan kamar lunas'))

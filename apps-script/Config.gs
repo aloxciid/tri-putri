@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.23.6',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.24.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -75,7 +75,8 @@ var SKEMA = {
   Hs_Tambahan: ['id', 'grup', 'tanggal', 'jenis', 'nama', 'satuan', 'keterangan', 'jumlah', 'harga', 'total', 'arsip', 'oleh', 'olehNama', 'dibuat'],
   // Rental motor. grup: grup tamu homestay (ditagihkan ke kamar, diawali G) atau grup sendiri untuk penyewa luar (diawali M)
   Hs_Rental: ['id', 'grup', 'motor', 'motorNama', 'plat', 'lokasi', 'penyewa', 'hp', 'asal', 'jaminan', 'mulai', 'sampai', 'kembali', 'harga', 'hargaNormal',
-              'alasanHarga', 'biayaLain', 'ketBiayaLain', 'total', 'status', 'catatan', 'riwayat', 'arsip', 'oleh', 'olehNama', 'dibuat', 'diubah'],
+              'alasanHarga', 'biayaLain', 'ketBiayaLain', 'total', 'status', 'catatan', 'riwayat', 'arsip', 'oleh', 'olehNama', 'dibuat', 'diubah',
+              'tamu'], // tamu: grup tamu homestay yang menyewa dengan bayar langsung (hanya penanda; tagihannya tetap grup rental sendiri)
   Hs_Bayar: ['id', 'grup', 'tanggal', 'jumlah', 'metode', 'catatan', 'arsip', 'oleh', 'olehNama', 'dibuat', 'lokasi', 'tutup'],
 
   // Pengeluaran kas oleh staff dari laci lokasinya. lokasi: toko / gym. unit: gym / homestay.

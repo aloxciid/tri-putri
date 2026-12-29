@@ -130,4 +130,39 @@ cek('ganti motor: di hari pertama motornya saja yang diganti; di tengah sewa dip
   assert.strictEqual(ok(api('rentalPapan', {}, hs())).rental.filter((x) => x.status === 'sewa' && x.motor === M['Vario 125cc']).length, 0); // Vario kembali tersedia
   assert.strictEqual(ctx.periksaLog_(), '');
 });
+cek('tamu homestay bayar langsung (bawaan di aplikasi): grup rental sendiri, uang masuk laci, tagihan kamar tidak berubah, diingatkan di detail tamu', () => {
+  setJam('2027-07-08T09:00:00+08:00'); masuk();
+  const kamar = ok(api('hsAtur', {}, adm())).kamar.find((k) => k.nama === '101').id;
+  const tamu = ok(api('hsSimpan', { kamar, tamu: 'Hana', hp: '+81 90 1234', asal: 'Japan', checkin: '2027-07-08', checkout: '2027-07-11', langsungMasuk: true, bayar: { jumlah: 900000, metode: 'tf' } }, hs()));
+  const sebelum = ok(api('hsDetail', { grup: tamu.grup }, hs()));
+  assert.strictEqual(sebelum.sisa, 0);
+  const motor = ok(api('rentalPapan', {}, hs())).motor.find((x) => !ok(api('rentalPapan', {}, hs())).rental.some((v) => v.status === 'sewa' && v.motor === x.id)).id;
+  tolak(api('rentalSimpan', { motor, grup: tamu.grup, tagihan: 'gratis', mulai: '2027-07-08', sampai: '2027-07-10' }, hs()), '', /Cara bayar rental/);
+  const laciAwal = ok(api('tokoHariIni', {}, adm())).ringkasan.kas;
+  const r = ok(api('rentalSimpan', { motor, grup: tamu.grup, tagihan: 'langsung', mulai: '2027-07-08', sampai: '2027-07-10', bayar: { jumlah: 50000, metode: 'tunai' } }, hs()));
+  const v = tabel('Hs_Rental').find((x) => x.id === r.id);
+  assert.match(v.grup, /^M/); assert.strictEqual(v.tamu, tamu.grup);
+  assert.deepStrictEqual([v.penyewa, v.hp, v.asal, v.lokasi], ['Hana', '+81 90 1234', 'Japan', 'toko'], 'data penyewa diambil dari tamu');
+  // Uang muka tunai masuk laci toko (lokasi kamar tamu), tagihan kamar tetap lunas
+  assert.strictEqual(ok(api('tokoHariIni', {}, adm())).ringkasan.kas, laciAwal + 50000);
+  const det = ok(api('hsDetail', { grup: tamu.grup }, hs()));
+  assert.strictEqual(det.sisa, 0); assert.strictEqual(det.rental.length, 0);
+  assert.strictEqual(det.rentalLangsung.length, 1); assert.strictEqual(det.rentalLangsung[0].sisa, v.total - 50000); assert.strictEqual(det.rentalLangsung[0].status, 'sewa');
+  const pv = ok(api('rentalPapan', {}, hs())).rental.find((x) => x.id === r.id);
+  assert.strictEqual(pv.ditagihkanKamar, false); assert.strictEqual(pv.tamuGrup, tamu.grup); assert.strictEqual(pv.sisa, Number(v.total) - 50000);
+  // Pilihan "tagihkan ke kamar" tetap bisa: masuk tagihan menginap
+  const motor2 = ok(api('rentalPapan', {}, hs())).motor.find((x) => !ok(api('rentalPapan', {}, hs())).rental.some((y) => y.status === 'sewa' && y.motor === x.id)).id;
+  const r2 = ok(api('rentalSimpan', { motor: motor2, grup: tamu.grup, tagihan: 'kamar', mulai: '2027-07-08', sampai: '2027-07-09' }, hs()));
+  const v2 = tabel('Hs_Rental').find((x) => x.id === r2.id); assert.strictEqual(v2.grup, tamu.grup); assert.strictEqual(v2.tamu, '');
+  assert.strictEqual(ok(api('hsDetail', { grup: tamu.grup }, hs())).sisa, Number(v2.total));
+  // Motor kembali, sisa dibayar langsung: lunas dan tagihan kamar tidak tersentuh
+  setJam('2027-07-10T09:00:00+08:00'); masuk();
+  ok(api('rentalKembali', { id: r.id }, hs())); ok(api('rentalKembali', { id: r2.id }, hs()));
+  ok(api('rentalBayar', { id: r.id, jumlah: Number(v.total) - 50000, metode: 'tf' }, hs()));
+  const akhir = ok(api('hsDetail', { grup: tamu.grup }, hs()));
+  assert.strictEqual(akhir.rentalLangsung[0].sisa, 0); assert.strictEqual(akhir.sisa, Number(tabel('Hs_Rental').find((x) => x.id === r2.id).total), 'tagihan kamar = sewa motor kedua (kembali telat sehari: 2 hari)');
+  // Rental bayar langsung yang selesai dan lunas ikut diarsip sendiri (tidak menunggu tamu check-out)
+  assert.ok(tabel('Hs_Rental').find((x) => x.id === r.id).arsip);
+  assert.strictEqual(ctx.periksaLog_(), '');
+});
 console.log('\n' + n + ' pengujian rental lulus');

@@ -2,7 +2,8 @@
  * RENTAL MOTOR (bagian homestay, menu sendiri)
  * Daftar motor diatur admin di Pengaturan Homestay: nama, plat, harga per hari. Motor dipakai bersama:
  * bisa disewa tamu homestay lokasi toko maupun gym, dan diurus staff homestay mana pun.
- * Penyewa tamu homestay: biaya rental masuk tagihan kamarnya (grup tamu).
+ * Penyewa tamu homestay: biasanya bayar langsung (grup rental sendiri 'M...', kolom tamu = grup tamunya, uang masuk laci saat dibayar);
+ * bisa juga ditagihkan ke kamar (grup tamu: biaya masuk tagihan menginapnya).
  * Penyewa luar: rental punya grup sendiri ('M...'); pembayarannya masuk Hs_Bayar dan ikut tutup kasir lokasi itu.
  */
 
@@ -41,7 +42,7 @@ function publikRental_(r, bayar, hari, semua) {
   return { id: r.id, grup: r.grup, motor: r.motor, motorNama: r.motorNama, plat: r.plat, lokasi: r.lokasi, penyewa: r.penyewa, hp: r.hp, asal: r.asal,
     jaminan: r.jaminan, mulai: r.mulai, sampai: r.sampai, kembali: r.kembali, harga: Number(r.harga), hargaNormal: Number(r.hargaNormal), alasanHarga: r.alasanHarga,
     biayaLain: Number(r.biayaLain) || 0, ketBiayaLain: r.ketBiayaLain, hari: hariSewa_(r.mulai, r.kembali || r.sampai), total: total, status: r.status, catatan: r.catatan,
-    ditagihkanKamar: !luar, dibayar: dibayar, totalGrup: totalGrup, jumlahMotor: grup.length, sisa: luar ? totalGrup - dibayar : 0, telat: r.status === 'sewa' && r.sampai < hari, jatuhTempo: r.status === 'sewa' && r.sampai === hari,
+    ditagihkanKamar: !luar, tamuGrup: r.tamu || '', dibayar: dibayar, totalGrup: totalGrup, jumlahMotor: grup.length, sisa: luar ? totalGrup - dibayar : 0, telat: r.status === 'sewa' && r.sampai < hari, jatuhTempo: r.status === 'sewa' && r.sampai === hari,
     riwayat: (function () { try { return JSON.parse(r.riwayat || '[]'); } catch (e) { return []; } })(), olehNama: r.olehNama, dibuat: r.dibuat };
 }
 
@@ -96,10 +97,14 @@ function aksiRentalSimpan_(d, sesi) {
   r.jaminan = cekTeks_(d.jaminan, 'Jaminan', 60); r.catatan = cekTeks_(d.catatan, 'Catatan', 200);
   if (!lama) {
     if (d.grup) {
-      // Tamu homestay (lokasi mana pun): biaya masuk tagihan kamarnya; rental tercatat di lokasi tamu
+      // Tamu homestay (lokasi mana pun); rental tercatat di lokasi tamu
       var seg = bacaTabel_('Hs_Reservasi').filter(function (x) { return x.grup === String(d.grup) && (x.status === 'menginap' || x.status === 'pesan'); });
       if (!seg.length) throw tolak_('Tamu tidak ditemukan atau sudah check-out.');
-      r.grup = seg[0].grup; r.penyewa = seg[0].tamu; r.hp = seg[0].hp; r.asal = seg[0].asal; r.lokasi = lokasiGrup_(seg);
+      r.penyewa = seg[0].tamu; r.hp = seg[0].hp; r.asal = seg[0].asal; r.lokasi = lokasiGrup_(seg);
+      // tagihan 'kamar': masuk tagihan menginap. 'langsung': dibayar sendiri seperti penyewa luar, tetap ditandai milik tamu ini
+      var tagihan = cekPilihan_(d.tagihan || 'kamar', ['kamar', 'langsung'], 'Cara bayar rental');
+      if (tagihan === 'kamar') r.grup = seg[0].grup;
+      else { r.grup = 'M' + acakHex_().slice(0, 12); r.tamu = seg[0].grup; }
     } else {
       r.grup = 'M' + acakHex_().slice(0, 12);
       r.lokasi = _lokasiHs.length === 1 ? _lokasiHs[0] : cekPilihan_(d.lokasi || _lokasiHs[0], _lokasiHs, 'Lokasi');
@@ -121,7 +126,7 @@ function aksiRentalSimpan_(d, sesi) {
   if (bayarAwal) tambahBaris_('Hs_Bayar', [bayarAwal]);
   perbaruiArsip_(r.grup);
   catat_(sesi, lama ? 'RENTAL_UBAH' : 'RENTAL_SEWA', r.penyewa + ': ' + r.motorNama + ' ' + r.plat + ' ' + mulai + ' s.d. ' + sampai + ' @' + rp_(harga) +
-    (alasanHarga ? ' (patokan ' + rp_(patokan) + ': ' + alasanHarga + ')' : '') + (tamuRental_(r) ? ' (ditagihkan ke kamar)' : '') + (lama ? ' (sebelumnya ' + sebelum + ')' : '') +
+    (alasanHarga ? ' (patokan ' + rp_(patokan) + ': ' + alasanHarga + ')' : '') + (tamuRental_(r) ? ' (ditagihkan ke kamar)' : r.tamu ? ' (tamu homestay, bayar langsung)' : '') + (lama ? ' (sebelumnya ' + sebelum + ')' : '') +
     (bayarAwal ? ', dibayar ' + rp_(Number(bayarAwal.jumlah)) : ''));
   return { id: r.id, grup: r.grup };
 }

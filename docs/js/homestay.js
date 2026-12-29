@@ -299,7 +299,8 @@
             r.checkin > d.hariIni ? 'Check-in (mulai ' + tgl(r.checkin) + ')' : 'Check-in'));
           if (r.status === 'menginap') tombol.push(h('button.utama', { type: 'button', onclick: function () {
             var pesan = (d.sisa > 0 ? 'Masih ada sisa tagihan ' + A.rp(d.sisa) + '. ' : '') + (d.bonToko && d.bonToko.saldo > 0 ? 'Bon toko ' + A.rp(d.bonToko.saldo) + ' belum dilunasi. ' : '') + (r.checkout > d.hariIni ? 'Tamu pulang lebih awal: malamnya dihitung sampai hari ini. ' : '') +
-              (d.rental.some(function (v) { return v.status === 'sewa'; }) ? 'Motor sewaan belum dikembalikan. ' : '') + 'Kamar ' + r.kamarNama + ' akan menjadi kosong.';
+              (d.rental.concat(d.rentalLangsung || []).some(function (v) { return v.status === 'sewa'; }) ? 'Motor sewaan belum dikembalikan. ' : '') +
+              ((d.rentalLangsung || []).some(function (v) { return v.sisa > 0; }) ? 'Sewa motor (bayar langsung) belum lunas. ' : '') + 'Kamar ' + r.kamarNama + ' akan menjadi kosong.';
             // Lewat jam check-out di hari keluarnya: boleh dikenakan biaya late check-out (jarang, jadi tidak otomatis)
             var lewat = r.checkout < d.hariIni || (r.checkout === d.hariIni && jamWita() >= (d.jamCheckout || '11:00'));
             var biaya = A.uang({}), ketB = h('input', { maxlength: 80, placeholder: 'Misalnya: keluar jam 15.00' });
@@ -345,6 +346,13 @@
           d.rental.length > 0 && h('ul.daftar.catatan-daftar', d.rental.map(function (v) {
             return h('li.catatan', h('div', h('b', v.motorNama + ' · ' + v.plat), h('span.redup', tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ', ' + v.hari + ' hari × ' + A.rp(v.harga) +
               (v.status === 'sewa' ? ' · belum kembali' : v.status === 'batal' ? ' · batal' : ''))), h('div.kanan', h('b.nominal' + (v.status === 'batal' ? '.nol' : ''), A.rp(v.total))));
+          })),
+          // Motor yang disewa tamu ini dengan bayar langsung: tidak masuk tagihan kamar, hanya diingatkan
+          (d.rentalLangsung || []).length > 0 && h('h3', 'Rental motor (bayar langsung, terpisah)'),
+          (d.rentalLangsung || []).length > 0 && h('ul.daftar.catatan-daftar.rental-langsung', d.rentalLangsung.map(function (v) {
+            return h('li.catatan', h('div', h('b', v.motorNama + ' · ' + v.plat), h('span.redup', tgl(v.mulai) + ' – ' + tgl(v.kembali || v.sampai) + ', ' + v.hari + ' hari × ' + A.rp(v.harga) +
+              (v.status === 'sewa' ? ' · belum kembali' : ''))),
+              h('div.kanan', h('b.nominal', A.rp(v.total)), h('span.tanda.' + (v.sisa > 0 ? 'awas' : 'baik'), v.sisa > 0 ? 'sisa ' + A.rp(v.sisa) : 'lunas')));
           })),
           h('button', { type: 'button', onclick: function () { formTambahan(d, grup, muatUlang); } }, 'Tambah biaya'),
           h('h3', 'Pembayaran'),

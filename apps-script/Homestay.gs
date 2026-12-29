@@ -535,6 +535,13 @@ function aksiHsDetail_(d, sesi) {
       jumlah: Number(x.jumlah), harga: Number(x.harga), total: Number(x.total), olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
     bayar: g.bayar.map(function (x) { return { id: x.id, tanggal: x.tanggal, jumlah: Number(x.jumlah), metode: x.metode, catatan: x.catatan, olehNama: x.olehNama, bolehHapus: boleh(x), kembali: Number(x.jumlah) < 0, susulan: susulan_(x), dibuat: x.dibuat }; }),
     rental: g.rental.map(function (v) { return publikRental_(v, [], hari, g.rental); }), sewaMotor: g.sewaMotor,
+    // Motor yang disewa tamu ini dengan bayar langsung: bukan bagian tagihan kamar, tapi diingatkan saat check-out
+    rentalLangsung: (function () {
+      var semuaR = bacaTabel_('Hs_Rental'), milik = semuaR.filter(function (v) { return v.tamu === String(d.grup) && v.status !== 'batal'; });
+      if (!milik.length) return [];
+      var byr = bacaTabel_('Hs_Bayar');
+      return milik.map(function (v) { return publikRental_(v, byr, hari, semuaR); });
+    })(),
     kamar: g.kamar, tambahanTotal: g.tambahan, tagihan: g.tagihan, dibayar: g.dibayar, sisa: g.sisa, selesai: g.selesai, lokasi: lokasi,
     bonToko: bon ? { nama: bon.nama, saldo: Number(bon.saldo), riwayat: barisCocok_('Toko_Transaksi', 'nama', function (v) { return v === bon.nama; }).map(function (t) {
       return { tanggal: t.tanggal, jenis: t.jenis, nominal: Number(t.nominal), metode: t.metode, catatan: t.catatan };

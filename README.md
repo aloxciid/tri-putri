@@ -231,7 +231,7 @@ Menu sendiri (Homestay → Rental motor). Motor dipakai bersama: bisa disewa tam
 - **Daftar motor** (admin, Pengaturan Homestay → Rental motor): nama, plat, harga per hari, aktif. Motor yang sedang disewa tidak bisa dihapus atau dinonaktifkan.
 - **Ganti motor** di tengah sewa: di hari pertama motornya saja yang diganti; setelah itu sewa dipecah (hari sebelumnya di motor lama), tagihan dan pembayaran tetap satu. Harga lama dipakai kecuali dipilih harga motor baru.
 - Uang rental masuk laci staff yang menerimanya.
-- **Sewa**: penyewa tamu homestay (biaya masuk tagihan kamarnya) atau orang luar (tagihan sendiri, bisa DP/lunas saat sewa). Harga bisa didiskon dengan alasan. Jaminan dicatat jenisnya.
+- **Sewa**: penyewa tamu homestay atau orang luar. Tamu homestay biasanya **bayar langsung** (pilihan bawaan): tagihan sendiri seperti orang luar, nama/HP/asal diambil dari data tamu, bisa DP/lunas saat sewa, uang tunai masuk laci; motornya tampil di detail tamu ("Rental motor (bayar langsung, terpisah)") dan diingatkan saat check-out kalau belum kembali atau belum lunas. Bisa juga **Tagihkan ke kamar**: biaya masuk tagihan menginap. Harga bisa didiskon dengan alasan. Jaminan dicatat jenisnya.
 - **Papan motor**: tersedia, disewa, kembali hari ini/terlambat (merah). Perpanjang, ubah, batal (sebelum ada pembayaran).
 - **Motor kembali**: hari dihitung dari tanggal ambil sampai tanggal kembali (minimal 1 hari; terlambat otomatis bertambah), plus biaya lain (denda, kerusakan) dengan keterangan.
 - Uang tunai masuk laci lokasi motor dan ikut tutup kasir; pendapatan rental termasuk uang homestay dan tampil terpisah di Riwayat Homestay dan Laporan.
@@ -296,6 +296,7 @@ node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ra
 node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
 node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.000 hari, nomor kartu tidak dipakai ulang, batas sel
 node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
+node tests/e2e-rental-tamu.js       # rental tamu homestay: Bayar langsung (bawaan) atau Tagihkan ke kamar, tampil di detail tamu
 node tests/e2e-cetak.js             # cetak kwitansi dan formulir tamu F4/A4/A5: 1 halaman, tanpa halaman kosong di depan
 node tests/hari-pertama.test.js     # uji coba semua fitur -> Kosongkan data latihan -> hari pertama sungguhan -> arsip pertama
 node tests/bukaulang.test.js        # buka ulang tutup kasir berurutan, angka lama terisi, catatan hari ini tidak tercampur
