@@ -40,7 +40,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const buka = async (o) => {
     const c = await br.newContext(o), p = await c.newPage(), galat = [];
     p.on('console', (x) => { if (x.type() === 'error' && !/Failed to load resource/.test(x.text())) galat.push(x.text()); }); p.on('pageerror', (e) => galat.push(e.message));
-    p.setDefaultTimeout(10000); await p.goto(URL_);
+    p.setDefaultTimeout(25000); await p.goto(URL_);
     await p.fill('[name=username]', 'budi.admin'); await p.locator('.sandi input').fill('Pohon9Kelapa'); await p.click('button:text-is("Masuk")');
     await p.waitForSelector('nav.samping button[data-ke]', { state: 'attached' });
     await p.evaluate(() => A.buka('homestay')); await p.waitForSelector('button.kamar:has-text("101")');

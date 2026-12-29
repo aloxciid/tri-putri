@@ -152,7 +152,7 @@ cek('T-20', () => { const s13 = ctx.hitungTutup_(ctx.sampaiTanggal_(ctx.transaks
   tolak(api('tokoBukaUlang', { id: tabel('Toko_Tutup').find((t) => t.tanggal === '2027-06-10').id, alasan: 'x' }, A()));
   ok(api('konfirmasi', { kunci: SANDI['uji.admin'] }, A())); ok(api('tokoBukaUlang', { id: terakhir.id, alasan: 'cek ulang uji' }, A())); assert.ok(!tabel('Toko_Tutup').some((t) => t.id === terakhir.id));
   const h = ok(api('tokoHariIni', {}, A())); assert.strictEqual(h.terakhir, '2027-06-12'); },
-  'Buka ulang hanya untuk tutup kasir terakhir dan saat tidak ada catatan hari berjalan (kalau ada, ditolak dengan pesan yang jelas).');
+  'Buka ulang hanya untuk tutup kasir terakhir. Catatan hari berjalan tetap terbuka dan tidak ikut tercampur (lihat bukaulang.test.js).');
 cek('T-21', () => { const st = ok(api('tokoStok', {}, ST())).galon.find((g) => g.id === 'aqua').stok;
   tolak(api('tokoOpname', { hitung: [{ id: 'aqua', sistem: st, fisik: st - 1 }] }, ST()));
   ok(api('tokoOpname', { hitung: [{ id: 'aqua', sistem: st, fisik: st - 1 }], catatan: 'satu galon bocor' }, ST()));

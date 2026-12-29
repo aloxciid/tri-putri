@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.23.1',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.23.2',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -1313,6 +1313,7 @@ function aksiKosongkanLatihan_(d, sesi) {
   });
   setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });
   setAtur_('gym.terakhir', { tanggal: '', sisa: 0, id: '' });
+  setAtur_('toko.dibukaUlang', null); setAtur_('gym.dibukaUlang', null);
   props_().deleteProperty('NOTIF_MEMBER'); // lonceng latihan ikut bersih; member baru diingatkan dari awal
   props_().deleteProperty('GYM_NOMOR');    // nomor kartu member sungguhan mulai dari 0001
   var total = Object.keys(jumlah).reduce(function (a, t) { return a + jumlah[t]; }, 0);
@@ -1680,7 +1681,7 @@ function aksiTokoHariIni_(d, sesi) {
     pelanggan: pelangganAktual_(bacaTabel_('Toko_Pelanggan')).map(function (p) { return { id: p.id, nama: p.nama, saldo: Number(p.saldo) }; })
       .sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }),
     supplier: bacaTabel_('Toko_Supplier').map(function (s) { return s.nama; }).sort(),
-    admin: adminRole_(sesi)
+    admin: adminRole_(sesi), dibukaUlang: adminRole_(sesi) ? ambilAtur_('toko.dibukaUlang', null) : null
   };
 }
 
@@ -1908,6 +1909,7 @@ function aksiTokoTutup_(d, sesi) {
   stempelTutup_(ekstra, tutup.id);
   tambahBaris_('Toko_Tutup', [tutup]);
   setAtur_('toko.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: tutup.id, waktu: tutup.dibuat });
+  selesaiDibukaUlang_('toko', tanggal);
   tambahRekap_(tanggal.slice(0, 7), 'toko', deltaRekapToko_(tutup, rows), 1);
   catat_(sesi, 'TOKO_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(h.seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
   return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: h.seharusnya, fisik: fisik, setor: setor, penjualan: penjualan, waBos: ambilAtur_('toko.waBos', '') };
@@ -1933,11 +1935,13 @@ function aksiTokoBukaUlang_(d, sesi) {
   var alasan = cekTeks_(d.alasan, 'Alasan', 200, true), akhir = terakhirToko_();
   var k = bacaTabel_('Toko_Tutup').filter(function (x) { return x.id === akhir.id; })[0];
   if (!k || k.id !== String(d.id)) throw tolak_('Hanya tutup kasir terakhir yang bisa dibuka ulang.');
-  if (transaksiTerbuka_().length) throw tolak_('Masih ada catatan hari berjalan. Tutup kasir dulu, atau hapus catatan itu, sebelum membuka ulang.');
+  // Catatan yang masih terbuka (hari ini, atau tanggal sesudahnya yang tadi dibuka ulang) tidak ikut: tutup kasir hanya mengambil catatan
+  // sampai tanggal yang ditutup, dan yang dilepas di sini hanya catatan milik tutup kasir ini. Jadi buka ulang berurutan (27, lalu 26) bisa.
   var rows = terbukaSejak_(JSON.parse(k.sebelum || '{}') || {}, k.id); // catatan tutup ini: sesudah tutup kasir sebelumnya
   tambahRekap_(k.tanggal.slice(0, 7), 'toko', deltaRekapToko_(k, rows), -1);
   rows.forEach(function (t) { t.tutupId = ''; });
   ubahBanyak_('Toko_Transaksi', rows);
+  simpanDibukaUlang_('toko', k, sesi);
   lepasTutup_(k.id);
   hapusBaris_('Toko_Tutup', [k]);
   setAtur_('toko.terakhir', JSON.parse(k.sebelum || '{}'));
@@ -3782,7 +3786,7 @@ function aksiGymKasir_(d, sesi) {
   return { hariIni: hariIni_(), uangKemarin: Number(akhir.sisa) || 0, terakhir: akhir.tanggal, rincian: e.rincian, masuk: e.totalMasuk, keluar: e.keluar,
     sampai: sampai, sesudahnya: hitungBaris(semua) - hitungBaris(e),
     tertua: semua.kunjungan.concat(semua.jual).map(function (x) { return hariUsaha_(x.dibuat); }).filter(Boolean).sort()[0] || '',
-    kas: e.kas.map(function (k) { return publikKas_(k, sesi); }), kategoriKas: KAS_KATEGORI, barangGym: daftarMinumanGym_() };
+    kas: e.kas.map(function (k) { return publikKas_(k, sesi); }), kategoriKas: KAS_KATEGORI, barangGym: daftarMinumanGym_(), dibukaUlang: ambilAtur_('gym.dibukaUlang', null) };
 }
 
 function aksiGymTutup_(d, sesi) {
@@ -3801,6 +3805,7 @@ function aksiGymTutup_(d, sesi) {
   stempelTutup_(e, k.id);
   tambahBaris_('Gym_Tutup', [k]);
   setAtur_('gym.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: k.id });
+  selesaiDibukaUlang_('gym', tanggal);
   catat_(sesi, 'GYM_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
   return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: seharusnya, fisik: fisik, setor: setor, masuk: e.totalMasuk, waBos: ambilAtur_('toko.waBos', '') };
 }
@@ -3844,10 +3849,28 @@ function aksiGymRiwayatTutup_(d) {
   }).reverse() };
 }
 
+// ---------- Angka tutup kasir yang dibuka ulang ----------
+// Saat tutup kasir dibuka ulang, angkanya (penjualan & laba iPos, uang fisik, setor, catatan) disimpan per tanggal, supaya formulir tutup kasir
+// tanggal itu langsung terisi lagi dan admin cukup mengubah yang perlu. Dihapus begitu tanggal itu ditutup lagi.
+function simpanDibukaUlang_(laci, k, sesi) {
+  var kunci = laci + '.dibukaUlang', semua = ambilAtur_(kunci, null) || {};
+  semua[k.tanggal] = { penjualan: Number(k.penjualan) || 0, laba: Number(k.laba) || 0, fisik: Number(k.fisik) || 0, setor: Number(k.setor) || 0,
+    catatan: String(k.catatan || ''), ditutup: k.olehNama, dibuka: sesi.n, waktu: sekarangIso_() };
+  setAtur_(kunci, semua);
+}
+function selesaiDibukaUlang_(laci, tanggal) {
+  var kunci = laci + '.dibukaUlang', semua = ambilAtur_(kunci, null);
+  if (!semua) return;
+  var sisa = {};
+  Object.keys(semua).forEach(function (t) { if (t > tanggal) sisa[t] = semua[t]; }); // tanggal ini (dan yang lebih lama) sudah ditutup
+  setAtur_(kunci, Object.keys(sisa).length ? sisa : null);
+}
+
 function aksiGymBukaUlang_(d, sesi) {
   var alasan = cekTeks_(d.alasan, 'Alasan', 200, true), akhir = terakhirGym_();
   var k = bacaTabel_('Gym_Tutup').filter(function (x) { return x.id === akhir.id; })[0];
   if (!k || k.id !== String(d.id)) throw tolak_('Hanya tutup kasir terakhir yang bisa dibuka ulang.');
+  simpanDibukaUlang_('gym', k, sesi);
   lepasTutup_(k.id);
   hapusBaris_('Gym_Tutup', [k]);
   setAtur_('gym.terakhir', JSON.parse(k.sebelum || '{}'));

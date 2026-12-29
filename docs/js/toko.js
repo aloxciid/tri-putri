@@ -344,8 +344,8 @@
         A.ganti(infoSusulan, A.tandaMuat('Memuat catatan ' + A.tglPanjang(t) + '…'));
         return A.api('tokoHariIni', t < d.hariIni ? { sampai: t } : {}).then(function (x) {
           if (tanggal.value !== t) return;
-          d = x; memuat = false; A.kunciMuat(terkunci, false); hitung();
-          A.ganti(infoSusulan, t < d.hariIni && h('p.catatan-susulan', 'Tutup susulan ' + A.tglPanjang(t) + ': hanya catatan hari itu (termasuk yang dicatat sebelum jam 06.00 besoknya). ' +
+          d = x; memuat = false; A.kunciMuat(terkunci, false); isiLama(); hitung();
+          A.ganti(infoSusulan, infoLama, t < d.hariIni && h('p.catatan-susulan', 'Tutup susulan ' + A.tglPanjang(t) + ': hanya catatan hari itu (termasuk yang dicatat sebelum jam 06.00 besoknya). ' +
             (d.sesudahnya ? d.sesudahnya + ' catatan sesudahnya tetap terbuka untuk tutup kasir berikutnya. ' : '') + 'Isi penjualan iPos dan uang fisik untuk tanggal itu.'));
         }, function (e) {
           if (tanggal.value !== t) return;
@@ -368,6 +368,9 @@
       var catatanLabel = A.kolom('Catatan', catatan);
       var ringkasRincian = h('summary'), totalKeluar = function () { var k = (d.ringkasan || {}).keluar || {}; return Object.keys(k).reduce(function (a, x) { return a + Number(k[x]); }, 0); };
       [penjualan, laba, fisik, setor].forEach(function (i) { i.addEventListener('input', hitung); });
+      // Tanggal yang tadi dibuka ulang: angka tutup kasir sebelumnya langsung terisi lagi
+      var infoLama = null, isiLama = function () { infoLama = A.isiTutupLama(d.dibukaUlang, tanggal.value, { penjualan: penjualan, laba: laba, fisik: fisik, setor: setor, catatan: catatan }); };
+      isiLama(); if (infoLama) A.ganti(infoSusulan, infoLama);
       hitung();
       var langkah = function (no, judul, isi) { return h('div.langkah', h('h3', h('span.no-langkah', no), judul), isi); };
       var l1 = langkah('1', 'Angka dari iPos', h('div.dua', A.kolom('Total penjualan di iPos', penjualan), A.kolom('Laba di iPos', laba)));
@@ -526,7 +529,7 @@
         tabelRincian(r, r.uangKemarin, r.penjualan),
         h('h3', r.transaksi.length + ' catatan'), A.daftarCari({ data: r.transaksi, kelas: 'ul.daftar.catatan-daftar', per: 10, placeholder: 'Cari nama, bank, nominal',
           cari: teksCatatan, baris: function (t) { return barisCatatan(t, null); }, kosong: 'Tidak ada catatan.' }),
-        r.bisaBuka && A.form([h('p', 'Buka ulang kalau ada catatan yang perlu diperbaiki. Setelah diperbaiki, staff harus tutup kasir lagi.'),
+        r.bisaBuka && A.form([h('p', 'Buka ulang kalau ada catatan yang perlu diperbaiki. Setelah diperbaiki, tutup kasir tanggal ini lagi: angka iPos dan uang fisik yang tadi sudah terisi otomatis.'),
           A.kolom('Alasan', h('input', { name: 'alasan', required: true, maxlength: 200 }))], 'Buka ulang tutup kasir', function (f) {
           return A.api('tokoBukaUlang', { id: r.id, alasan: f.elements.alasan.value }).then(function () { d.close(); A.pesan('Tutup kasir dibuka ulang.'); segarkan(); });
         }, 'bahaya'));

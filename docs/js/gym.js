@@ -686,8 +686,8 @@
         A.ganti(infoSusulan, A.tandaMuat('Memuat catatan ' + A.tglPanjang(t) + '…'));
         A.api('gymKasir', t < d.hariIni ? { sampai: t } : {}).then(function (x) {
           if (tanggal.value !== t) return;
-          d = x; seharusnya = d.uangKemarin + d.masuk - d.keluar; memuat = false; A.kunciMuat(terkunci, false); hitung(); gambarRincian();
-          A.ganti(infoSusulan, t < d.hariIni && h('p.catatan-susulan', 'Tutup susulan ' + A.tglPanjang(t) + ': hanya catatan hari itu (termasuk sebelum jam 06.00 besoknya). ' +
+          d = x; seharusnya = d.uangKemarin + d.masuk - d.keluar; memuat = false; A.kunciMuat(terkunci, false); isiLama(); hitung(); gambarRincian();
+          A.ganti(infoSusulan, infoLama, t < d.hariIni && h('p.catatan-susulan', 'Tutup susulan ' + A.tglPanjang(t) + ': hanya catatan hari itu (termasuk sebelum jam 06.00 besoknya). ' +
             (d.sesudahnya ? d.sesudahnya + ' catatan sesudahnya tetap terbuka. ' : '') + 'Isi uang fisik untuk tanggal itu.'));
         }, function (e) {
           if (tanggal.value !== t) return;
@@ -695,6 +695,9 @@
         });
       };
       tanggal.addEventListener('change', function () { muatTanggal(true); });
+      // Tanggal yang tadi dibuka ulang: angka tutup kasir sebelumnya langsung terisi lagi
+      var infoLama = null, isiLama = function () { infoLama = A.isiTutupLama(d.dibukaUlang, tanggal.value, { fisik: fisik, setor: setor, catatan: catatan }); };
+      isiLama(); if (infoLama) A.ganti(infoSusulan, infoLama);
       hitung(); gambarRincian();
       var l1 = h('div.langkah', h('h3', h('span.no-langkah', '1'), 'Hitung uang di laci gym'), h('div.dua', A.kolom('Uang fisik di laci (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor)));
       var form = A.form([A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam (sampai jam 06.00) masuk ke tanggal sebelumnya.'), infoSusulan, l1,
@@ -797,7 +800,7 @@
             h('div.kanan', h('span.tanda.' + (k.selisih === 0 ? 'baik' : 'awas'), k.selisih === 0 ? 'Pas' : (k.selisih < 0 ? 'Kurang ' : 'Lebih ') + A.rp(Math.abs(k.selisih))),
               k.terakhir && h('button', { type: 'button', onclick: function () {
                 var alasan = h('input', { required: true, maxlength: 200 });
-                var dlg = A.dialog('Buka ulang tutup kasir gym?', A.form([h('p', 'Catatan tunai yang sudah dihitung kembali menunggu tutup kasir berikutnya.'), A.kolom('Alasan', alasan)], 'Buka ulang', function () {
+                var dlg = A.dialog('Buka ulang tutup kasir gym?', A.form([h('p', 'Catatan tunai yang sudah dihitung kembali menunggu tutup kasir. Setelah diperbaiki, tutup kasir tanggal ini lagi: uang fisik yang tadi sudah terisi otomatis.'), A.kolom('Alasan', alasan)], 'Buka ulang', function () {
                   return A.api('gymBukaUlang', { id: k.id, alasan: alasan.value }).then(function () { dlg.close(); A.pesan('Tutup kasir gym dibuka ulang.'); muat(bulan.value); });
                 }, 'bahaya'));
               } }, 'Buka ulang')));

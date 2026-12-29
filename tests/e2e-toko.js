@@ -248,7 +248,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await pc.reload(); await masuk(pc, 'budi.admin', 'Pohon9Kelapa'); await pc.waitForSelector('section.pengingat-tutup');
   assert.match(await pc.locator('section.pengingat-tutup').innerText(), /Kasir toko belum ditutup\s*belum pernah[^\n]*\s*\d+ hari/); await foto(pc, 't23-pengingat-tutup');
   await pc.locator('section.pengingat-tutup button.perhatian-baris').first().click(); await pc.waitForSelector('h1:text-is("Tutup Kasir Toko")');
-  await pc.waitForSelector('.catatan-susulan'); assert.match(await pc.locator('.catatan-susulan').innerText(), /Tutup susulan/); await foto(pc, 't24-tutup-susulan');
+  await pc.waitForSelector('.catatan-susulan:not(.isi-lama)'); assert.match(await pc.locator('.catatan-susulan:not(.isi-lama)').innerText(), /Tutup susulan/); await foto(pc, 't24-tutup-susulan');
   { // Ganti tanggal: selama data tanggal itu dimuat, isian dan tombol dikunci dan angka lama dikosongkan
     await pc.getByLabel('Total penjualan di iPos').fill('700000');
     let lepas; const tahan = new Promise((k) => { lepas = k; });

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.23.1', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.23.2', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -459,6 +459,21 @@
     if (nilai) { i.value = String(nilai); rapikan(); }
     i.nilai = function () { return Number(i.value.replace(/\D/g, '')) || 0; };
     return i;
+  };
+
+  /**
+   * Formulir tutup kasir untuk tanggal yang tadi dibuka ulang: isi lagi angka lamanya (hanya isian yang masih kosong).
+   * isian: { penjualan, laba, fisik, setor, catatan } (elemen input; yang tidak ada dilewati). Kembalikan keterangan untuk ditampilkan, atau null.
+   */
+  A.isiTutupLama = function (dibuka, tanggal, isian) {
+    var x = dibuka && dibuka[tanggal];
+    if (!x) return null;
+    var titik = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+    ['penjualan', 'laba', 'fisik', 'setor'].forEach(function (k) {
+      var i = isian[k]; if (i && (!i.value || (k === 'setor' && i.value === '0'))) i.value = titik(Number(x[k]) || 0);
+    });
+    if (isian.catatan && !isian.catatan.value && x.catatan) isian.catatan.value = x.catatan;
+    return h('p.catatan-susulan.isi-lama', 'Angka dari tutup kasir sebelumnya (ditutup ' + x.ditutup + ', dibuka ulang ' + x.dibuka + '). Periksa dan ubah kalau perlu, terutama uang fisik.');
   };
 
   /** Pilihan berbentuk tombol. daftar: [[nilai, label], ...]. */

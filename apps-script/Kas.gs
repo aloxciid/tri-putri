@@ -127,7 +127,7 @@ function aksiGymKasir_(d, sesi) {
   return { hariIni: hariIni_(), uangKemarin: Number(akhir.sisa) || 0, terakhir: akhir.tanggal, rincian: e.rincian, masuk: e.totalMasuk, keluar: e.keluar,
     sampai: sampai, sesudahnya: hitungBaris(semua) - hitungBaris(e),
     tertua: semua.kunjungan.concat(semua.jual).map(function (x) { return hariUsaha_(x.dibuat); }).filter(Boolean).sort()[0] || '',
-    kas: e.kas.map(function (k) { return publikKas_(k, sesi); }), kategoriKas: KAS_KATEGORI, barangGym: daftarMinumanGym_() };
+    kas: e.kas.map(function (k) { return publikKas_(k, sesi); }), kategoriKas: KAS_KATEGORI, barangGym: daftarMinumanGym_(), dibukaUlang: ambilAtur_('gym.dibukaUlang', null) };
 }
 
 function aksiGymTutup_(d, sesi) {
@@ -146,6 +146,7 @@ function aksiGymTutup_(d, sesi) {
   stempelTutup_(e, k.id);
   tambahBaris_('Gym_Tutup', [k]);
   setAtur_('gym.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: k.id });
+  selesaiDibukaUlang_('gym', tanggal);
   catat_(sesi, 'GYM_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
   return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: seharusnya, fisik: fisik, setor: setor, masuk: e.totalMasuk, waBos: ambilAtur_('toko.waBos', '') };
 }
@@ -189,10 +190,28 @@ function aksiGymRiwayatTutup_(d) {
   }).reverse() };
 }
 
+// ---------- Angka tutup kasir yang dibuka ulang ----------
+// Saat tutup kasir dibuka ulang, angkanya (penjualan & laba iPos, uang fisik, setor, catatan) disimpan per tanggal, supaya formulir tutup kasir
+// tanggal itu langsung terisi lagi dan admin cukup mengubah yang perlu. Dihapus begitu tanggal itu ditutup lagi.
+function simpanDibukaUlang_(laci, k, sesi) {
+  var kunci = laci + '.dibukaUlang', semua = ambilAtur_(kunci, null) || {};
+  semua[k.tanggal] = { penjualan: Number(k.penjualan) || 0, laba: Number(k.laba) || 0, fisik: Number(k.fisik) || 0, setor: Number(k.setor) || 0,
+    catatan: String(k.catatan || ''), ditutup: k.olehNama, dibuka: sesi.n, waktu: sekarangIso_() };
+  setAtur_(kunci, semua);
+}
+function selesaiDibukaUlang_(laci, tanggal) {
+  var kunci = laci + '.dibukaUlang', semua = ambilAtur_(kunci, null);
+  if (!semua) return;
+  var sisa = {};
+  Object.keys(semua).forEach(function (t) { if (t > tanggal) sisa[t] = semua[t]; }); // tanggal ini (dan yang lebih lama) sudah ditutup
+  setAtur_(kunci, Object.keys(sisa).length ? sisa : null);
+}
+
 function aksiGymBukaUlang_(d, sesi) {
   var alasan = cekTeks_(d.alasan, 'Alasan', 200, true), akhir = terakhirGym_();
   var k = bacaTabel_('Gym_Tutup').filter(function (x) { return x.id === akhir.id; })[0];
   if (!k || k.id !== String(d.id)) throw tolak_('Hanya tutup kasir terakhir yang bisa dibuka ulang.');
+  simpanDibukaUlang_('gym', k, sesi);
   lepasTutup_(k.id);
   hapusBaris_('Gym_Tutup', [k]);
   setAtur_('gym.terakhir', JSON.parse(k.sebelum || '{}'));

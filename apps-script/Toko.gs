@@ -150,7 +150,7 @@ function aksiTokoHariIni_(d, sesi) {
     pelanggan: pelangganAktual_(bacaTabel_('Toko_Pelanggan')).map(function (p) { return { id: p.id, nama: p.nama, saldo: Number(p.saldo) }; })
       .sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }),
     supplier: bacaTabel_('Toko_Supplier').map(function (s) { return s.nama; }).sort(),
-    admin: adminRole_(sesi)
+    admin: adminRole_(sesi), dibukaUlang: adminRole_(sesi) ? ambilAtur_('toko.dibukaUlang', null) : null
   };
 }
 
@@ -378,6 +378,7 @@ function aksiTokoTutup_(d, sesi) {
   stempelTutup_(ekstra, tutup.id);
   tambahBaris_('Toko_Tutup', [tutup]);
   setAtur_('toko.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: tutup.id, waktu: tutup.dibuat });
+  selesaiDibukaUlang_('toko', tanggal);
   tambahRekap_(tanggal.slice(0, 7), 'toko', deltaRekapToko_(tutup, rows), 1);
   catat_(sesi, 'TOKO_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(h.seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
   return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: h.seharusnya, fisik: fisik, setor: setor, penjualan: penjualan, waBos: ambilAtur_('toko.waBos', '') };
@@ -403,11 +404,13 @@ function aksiTokoBukaUlang_(d, sesi) {
   var alasan = cekTeks_(d.alasan, 'Alasan', 200, true), akhir = terakhirToko_();
   var k = bacaTabel_('Toko_Tutup').filter(function (x) { return x.id === akhir.id; })[0];
   if (!k || k.id !== String(d.id)) throw tolak_('Hanya tutup kasir terakhir yang bisa dibuka ulang.');
-  if (transaksiTerbuka_().length) throw tolak_('Masih ada catatan hari berjalan. Tutup kasir dulu, atau hapus catatan itu, sebelum membuka ulang.');
+  // Catatan yang masih terbuka (hari ini, atau tanggal sesudahnya yang tadi dibuka ulang) tidak ikut: tutup kasir hanya mengambil catatan
+  // sampai tanggal yang ditutup, dan yang dilepas di sini hanya catatan milik tutup kasir ini. Jadi buka ulang berurutan (27, lalu 26) bisa.
   var rows = terbukaSejak_(JSON.parse(k.sebelum || '{}') || {}, k.id); // catatan tutup ini: sesudah tutup kasir sebelumnya
   tambahRekap_(k.tanggal.slice(0, 7), 'toko', deltaRekapToko_(k, rows), -1);
   rows.forEach(function (t) { t.tutupId = ''; });
   ubahBanyak_('Toko_Transaksi', rows);
+  simpanDibukaUlang_('toko', k, sesi);
   lepasTutup_(k.id);
   hapusBaris_('Toko_Tutup', [k]);
   setAtur_('toko.terakhir', JSON.parse(k.sebelum || '{}'));

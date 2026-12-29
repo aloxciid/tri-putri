@@ -135,6 +135,12 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Lupa tutup kasir**: Beranda admin menampilkan kartu merah "Kasir toko/gym belum ditutup", dan setiap pagi jam 07.00 WITA admin mendapat pemberitahuan di lonceng. Halaman Tutup Kasir langsung membuka hari pertama yang terlewat; **tutup susulan** hanya memuat catatan hari itu (catatan sebelum jam 06.00 masuk hari sebelumnya, pelunasan gym belakangan masuk hari pelunasannya), sehingga tiap hari tetap ditutup terpisah. Memilih tanggal hari ini tetap memuat semua yang belum ditutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
+## Buka ulang tutup kasir
+
+- Admin membuka ulang tutup kasir **terakhir** dari Riwayat (toko: ketuk tutup kasirnya; gym: tab Tutup kasir), dengan alasan dan password.
+- Bisa berurutan ke belakang: buka ulang 27, lalu 26. Catatan yang masih terbuka (hari ini, atau tanggal yang tadi dibuka ulang) tidak ikut tercampur: tutup kasir hanya mengambil catatan sampai tanggal yang ditutup.
+- **Angka sebelumnya terisi otomatis**: saat menutup lagi tanggal itu, penjualan dan laba iPos, uang fisik, setoran, dan catatan sudah terisi dari tutup kasir sebelumnya (keterangan kuning di atas formulir). Cukup ubah yang perlu. Angka itu dibuang begitu tanggal itu ditutup lagi.
+
 ## Catat susulan dan jam closing
 
 - **Catat susulan**: setiap formulir catat (Catatan Toko, Kasir Gym, member, Kasir Minuman, bayar tamu homestay, bayar rental, Pengeluaran kas) punya **Tanggal catatan**. Bawaannya hari ini. Pilih hari sebelumnya untuk yang lupa dicatat, misalnya transfer kemarin.
@@ -280,6 +286,8 @@ node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ra
 node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
 node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.000 hari, nomor kartu tidak dipakai ulang, batas sel
 node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
+node tests/bukaulang.test.js        # buka ulang tutup kasir berurutan, angka lama terisi, catatan hari ini tidak tercampur
+node tests/e2e-bukaulang.js         # buka ulang tutup kasir toko dan gym di HP, formulir terisi otomatis
 
 # Uji rilis (jalankan sebelum memasang versi baru)
 node tests/smoke.js                 # SMOKE: semua halaman dan tab x 10 jenis akun x HP dan komputer, tanpa galat, halaman terlarang ditolak
