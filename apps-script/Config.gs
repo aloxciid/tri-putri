@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.23.5',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.23.6',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru

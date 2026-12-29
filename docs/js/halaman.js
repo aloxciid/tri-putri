@@ -412,7 +412,7 @@
           A.dialog('Data latihan sudah dikosongkan', h('div', h('p', x.total + ' baris dipindah ke file ' + x.file + ' (folder TRI PUTRI/Arsip/Latihan).'),
             h('p', h('b', 'Langkah berikutnya:')), h('ol',
               h('li', 'Stok Galon dan Stok Minuman: hitung ulang lalu isi lewat Opname.'),
-              h('li', 'Pengaturan Toko: isi uang kasir awal.'),
+              h('li', 'Pengaturan Toko: isi uang kasir awal. Pengaturan Gym (tab Jam closing): isi uang laci gym awal.'),
               h('li', 'Bon Pelanggan: tambah bon lama yang belum lunas.'),
               h('li', 'Gym: daftarkan ulang member yang masih aktif.'),
               h('li', 'Homestay: masukkan tamu yang sedang menginap dan pesanan yang sudah ada.'))));

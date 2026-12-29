@@ -75,6 +75,14 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     assert.strictEqual(await p.getByLabel('Uang fisik di laci (hasil hitung)').inputValue(), sg.toLocaleString('id-ID'));
     await p.screenshot({ path: path.join(OUT, 'bukaulang-gym.png'), fullPage: true });
   });
+  await cek('Pengaturan Gym: uang laci gym awal bisa diisi sebelum tutup kasir gym pertama', async () => {
+    await bukaHalaman(p, 'Pengaturan Gym'); await p.locator('.tab-bar button').filter({ hasText: 'Jam closing' }).first().click();
+    await p.locator('h3:text-is("Uang laci gym awal")').waitFor();
+    await p.getByLabel('Uang di laci gym saat mulai memakai aplikasi').fill('150000'); await p.click('button:text-is("Simpan uang laci awal")');
+    await p.waitForTimeout(300); await sandi();
+    await p.waitForFunction(() => /Tersimpan|disimpan/i.test(document.body.innerText));
+    assert.strictEqual(ok(api('gymAtur', {}, adm)).terakhir.sisa, 150000);
+  });
   assert.deepStrictEqual(galat, []);
   await br.close(); tutup();
   console.log(n + ' pengujian tampilan buka ulang tutup kasir lulus');

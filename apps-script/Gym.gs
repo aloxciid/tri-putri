@@ -522,7 +522,7 @@ function aksiGymRiwayat_(d, sesi) {
 
 // ---------- Pengaturan (admin) ----------
 
-function aksiGymAtur_() { return { paket: aturGym_('paket'), barang: aturGym_('barang'), kategori: GYM_KATEGORI, jamTutup: jamTutup_('gym') }; }
+function aksiGymAtur_() { return { paket: aturGym_('paket'), barang: aturGym_('barang'), kategori: GYM_KATEGORI, jamTutup: jamTutup_('gym'), terakhir: terakhirGym_() }; }
 
 /** Stok minuman gym bertambah/berkurang dari luar kasir minuman (minuman dari toko, atau dibeli dengan kas gym). */
 function ubahStokGym_(perubahan) {
@@ -551,6 +551,14 @@ function daftarMinumanGym_() {
 function aksiGymSimpanAtur_(d, sesi) {
   var ubah = [];
   if (d.jamTutup !== undefined) simpanJamTutup_('gym', d.jamTutup, ubah);
+  // Modal kembalian di laci gym saat mulai memakai aplikasi (sama seperti uang kasir awal toko): hanya sebelum tutup kasir gym pertama
+  if (d.uangAwal !== undefined && d.uangAwal !== '' && d.uangAwal !== null) {
+    var akhir = terakhirGym_();
+    if (akhir.id) throw tolak_('Uang laci awal hanya bisa diisi sebelum tutup kasir gym pertama.');
+    akhir.sisa = cekUang_(d.uangAwal, 'Uang laci awal', true);
+    setAtur_('gym.terakhir', akhir);
+    ubah.push('uang laci gym awal ' + rp_(akhir.sisa));
+  }
   if (d.paket) {
     if (!Array.isArray(d.paket) || !d.paket.length || d.paket.length > 20) throw tolak_('Daftar paket tidak valid.');
     var lama = aturGym_('paket');

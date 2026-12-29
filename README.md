@@ -139,6 +139,11 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Lupa tutup kasir**: Beranda admin menampilkan kartu merah "Kasir toko/gym belum ditutup", dan setiap pagi jam 07.00 WITA admin mendapat pemberitahuan di lonceng. Halaman Tutup Kasir langsung membuka hari pertama yang terlewat; **tutup susulan** hanya memuat catatan hari itu (catatan sebelum jam 06.00 masuk hari sebelumnya, pelunasan gym belakangan masuk hari pelunasannya), sehingga tiap hari tetap ditutup terpisah. Memilih tanggal hari ini tetap memuat semua yang belum ditutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
+## Uang laci awal
+
+- **Toko**: Pengaturan Toko → Kasir & WhatsApp → Uang kasir awal. **Gym**: Pengaturan Gym → Jam closing → Uang laci gym awal.
+- Isi modal kembalian yang sudah ada di laci saat mulai memakai aplikasi (atau setelah Kosongkan data latihan). Hanya bisa sebelum tutup kasir pertama laci itu, supaya tutup kasir pertama tidak tercatat "lebih".
+
 ## Buka ulang tutup kasir
 
 - Admin membuka ulang tutup kasir **terakhir** dari Riwayat (toko: ketuk tutup kasirnya; gym: tab Tutup kasir), dengan alasan dan password.
@@ -291,6 +296,7 @@ node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ra
 node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
 node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.000 hari, nomor kartu tidak dipakai ulang, batas sel
 node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
+node tests/hari-pertama.test.js     # uji coba semua fitur -> Kosongkan data latihan -> hari pertama sungguhan -> arsip pertama
 node tests/bukaulang.test.js        # buka ulang tutup kasir berurutan, angka lama terisi, catatan hari ini tidak tercampur
 node tests/e2e-bukaulang.js         # buka ulang tutup kasir toko dan gym di HP, formulir terisi otomatis
 

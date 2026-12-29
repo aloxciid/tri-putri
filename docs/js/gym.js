@@ -925,9 +925,15 @@
           })),
         (function () {
           var jt = h('input', { type: 'time', required: true, value: d.jamTutup || '22:00' });
+          var t = d.terakhir || {}, awal = A.uang({}, String(t.sisa || 0));
           return h('section.kartu', h('h2', 'Jam closing'),
             A.form([A.kolom('Gym tutup jam', jt, 'Lonceng mengingatkan admin 30 menit sebelumnya untuk tutup kasir gym (dilewati kalau kasir hari itu sudah ditutup).')],
-              'Simpan jam closing', function () { return simpan({ jamTutup: jt.value }); }));
+              'Simpan jam closing', function () { return simpan({ jamTutup: jt.value }); }),
+            h('h3', 'Uang laci gym awal'),
+            t.id ? h('div.info-awal', h('p', 'Sudah tidak bisa diubah karena tutup kasir gym pertama sudah dilakukan.'),
+                h('div.baris-ringkas', h('span', 'Sisa di laci untuk besok'), h('b', A.rp(t.sisa))))
+              : A.form([h('p.redup', 'Modal kembalian di laci gym sebelum aplikasi dipakai. Hanya bisa diisi sebelum tutup kasir gym pertama. Sekarang: ' + A.rp(t.sisa) + '.'),
+                A.kolom('Uang di laci gym saat mulai memakai aplikasi', awal)], 'Simpan uang laci awal', function () { return simpan({ uangAwal: awal.nilai() }); }));
         })(),
         h('section.kartu', h('h2', 'Minuman dan barang'),
           h('p.redup', 'Harga jual dipakai otomatis di kasir minuman. Modal = harga scan di iPos toko (bukan harga supplier), supaya laba toko tidak terhitung dua kali. Stok dihitung dalam satuan; barang yang juga dijual per box atau pack diberi kemasan.'),
