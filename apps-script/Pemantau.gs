@@ -11,7 +11,7 @@
 // ---------- Pengaturan sistem ----------
 var BATAS_BAWAAN = { kasMaks: 5000000, kamarMaks: 80, layananMaks: 40, extendMaks: 60, bonusAdmin: 31, bonusStaff: 2 };
 var BATAS_RENTANG = {
-  kasMaks: [100000, 1000000000, 'Pengeluaran kas paling banyak'], kamarMaks: [1, 500, 'Jumlah kamar paling banyak'],
+  kasMaks: [100000, 1000000000, 'Pengeluaran kas paling banyak'], kamarMaks: [1, 150, 'Jumlah kamar paling banyak'], // daftar kamar disimpan di satu sel Sheets (maks 50.000 karakter, ±200 kamar)
   layananMaks: [1, 200, 'Jumlah layanan homestay paling banyak'], extendMaks: [1, 365, 'Extend paling banyak (malam)'],
   bonusAdmin: [0, 365, 'Bonus member oleh admin paling banyak (hari)'], bonusStaff: [0, 365, 'Bonus member oleh staff paling banyak (hari)']
 };
@@ -110,6 +110,8 @@ function catatJalan_(fn, ok, pesan) {
 /** Jalankan isi pemicu: catat berhasil/gagal; kalau gagal, email teknis langsung dan galatnya diteruskan (Google juga mencatatnya). */
 function jalankanPemicu_(fn, kerja) {
   try {
+    // Pemicu juga menulis data: tunggu setup dijalankan kalau kode baru menambah kolom (email teknis dikirim)
+    if (!skemaSiap_()) cekSkemaSiap_();
     var h = kerja();
     catatJalan_(fn, true);
     return h;
@@ -168,6 +170,7 @@ function masalahTeknis_(lengkap) {
     if (telat.length) m.push({ kode: 'arsip_' + telat.join('_'), judul: 'Arsip bulanan terlambat',
       isi: 'Bulan ' + telat.join(', ') + ' seharusnya sudah diarsip tanggal ' + APP.TANGGAL_ARSIP + '. Buka aplikasi, menu Arsip & Backup, lalu tekan Arsipkan sekarang. Kalau gagal, lihat menu Eksekusi di Apps Script.' });
   } catch (e) { m.push({ kode: 'arsip_cek', judul: 'Arsip tidak bisa diperiksa', isi: String(e && e.message || e) }); }
+  if (!skemaSiap_()) m.push({ kode: 'setup', judul: 'Setup belum dijalankan setelah pembaruan', isi: 'Kode baru menambah kolom data tapi setup belum dijalankan, jadi penyimpanan ditolak. Buka editor Apps Script lalu jalankan fungsi setup.' });
   var dr = infoDrive_();
   if (dr && dr.batas && dr.persen >= 85) {
     m.push({ kode: dr.persen >= 95 ? 'drive_95' : 'drive_85', judul: dr.persen >= 95 ? 'Google Drive hampir penuh' : 'Google Drive mulai penuh',
@@ -282,4 +285,18 @@ function aksiDaftarRekap_() {
   var b = bacaTabel_('Arsip_Index').map(function (r) { return r.bulan; }), kini = bulanIni_();
   if (b.indexOf(kini) === -1) b.push(kini);
   return { bulan: b.sort() };
+}
+
+// ---------- Penjaga setup setelah pembaruan ----------
+// Kode baru yang menambah kolom butuh setup supaya kolom di Sheets ikut bertambah. Kalau setup lupa dijalankan, data yang disimpan bisa
+// masuk ke kolom yang salah. Setup mencatat sidik susunan kolom (SKEMA); selama sidiknya berbeda, penyimpanan ditolak dan email teknis dikirim.
+function sidikSkema_() {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(SKEMA))).slice(0, 16);
+}
+function skemaSiap_() { return props_().getProperty('SETUP_SKEMA') === sidikSkema_(); }
+function cekSkemaSiap_() {
+  if (skemaSiap_()) return;
+  kirimEmailTeknis_('Setup belum dijalankan setelah pembaruan', ['Kode aplikasi baru sudah dipasang dan menambah kolom data, tapi fungsi setup belum dijalankan. Sampai setup dijalankan, staff tidak bisa menyimpan catatan (melihat data tetap bisa).',
+    'Buka editor Apps Script, pilih fungsi setup, lalu klik Jalankan. Data tidak dihapus.'], 'setup_skema');
+  throw tolak_('Aplikasi baru diperbarui dan setup belum dijalankan pemiliknya, jadi data belum bisa disimpan. Kabari admin, lalu coba lagi setelah setup dijalankan.', 'SETUP');
 }

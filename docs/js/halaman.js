@@ -464,7 +464,8 @@
       [/Jumlah superadmin/, 'akun', 'Paling banyak 2 akun superadmin, supaya akses penuh tidak tersebar.', 'Periksa Kelola Akun dan nonaktifkan superadmin yang tidak dipakai.'],
       [/Pemicu otomatis/, 'otomatis', 'Arsip bulanan, backup mingguan, email rekap, dan pengingat terpasang dan berhasil berjalan sesuai jadwal.', 'Buka editor Apps Script, jalankan setup, lalu setujui izinnya. Rincian ada di menu Pengaturan Sistem.'],
       [/Arsip bulanan tepat/, 'otomatis', 'Bulan yang sudah lewat sudah dipindah ke file arsip tepat waktu.', 'Buka Arsip & Backup lalu tekan Arsipkan sekarang.'],
-      [/Ruang Google Drive/, 'drive', 'Ruang Google Drive akun pemilik masih cukup (di bawah 85%).', 'Kosongkan sampah Drive dan Gmail, hapus file yang tidak dipakai, atau tambah penyimpanan Google One.']
+      [/Ruang Google Drive/, 'drive', 'Ruang Google Drive akun pemilik masih cukup (di bawah 85%).', 'Kosongkan sampah Drive dan Gmail, hapus file yang tidak dipakai, atau tambah penyimpanan Google One.'],
+      [/Setup sesuai/, 'otomatis', 'Fungsi setup sudah dijalankan untuk kode yang terpasang, jadi kolom data di Sheets sesuai.', 'Buka editor Apps Script, pilih fungsi setup, lalu klik Jalankan.']
     ];
     var KELOMPOK = [['drive', 'Data di Google Drive', 'kotak'], ['utuh', 'Keutuhan data', 'perisai'], ['akun', 'Akun', 'akun'], ['otomatis', 'Berjalan otomatis', 'jam'], ['lain', 'Lainnya', 'atur']];
     return A.api('cekKeamanan').then(function (r) {

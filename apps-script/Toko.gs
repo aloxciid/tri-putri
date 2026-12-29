@@ -147,7 +147,7 @@ function aksiTokoHariIni_(d, sesi) {
     tertua: semua.map(function (t) { return hariUsaha_(t.dibuat); }).filter(Boolean).sort()[0] || '', // hari usaha catatan terbuka paling lama
     sesudahnya: semua.length - rows.length + (sampai ? ekstraLaci_('toko').tamu.length + ekstraLaci_('toko').kas.length - ekstra.tamu.length - ekstra.kas.length : 0),
     bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'),
-    pelanggan: bacaTabel_('Toko_Pelanggan').map(function (p) { return { id: p.id, nama: p.nama, saldo: Number(p.saldo) }; })
+    pelanggan: pelangganAktual_(bacaTabel_('Toko_Pelanggan')).map(function (p) { return { id: p.id, nama: p.nama, saldo: Number(p.saldo) }; })
       .sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }),
     supplier: bacaTabel_('Toko_Supplier').map(function (s) { return s.nama; }).sort(),
     admin: adminRole_(sesi)
@@ -477,14 +477,27 @@ function aksiTokoCari_(d) {
 
 // ---------- Bon pelanggan ----------
 
+/**
+ * Pelanggan bon yang ditampilkan: yang masih punya bon, atau ada catatan dalam 2 tahun terakhir. Pelanggan lama yang sudah lunas
+ * tetap tersimpan dan dikenali server lewat namanya kalau berbelanja bon lagi.
+ */
+function pelangganAktual_(daftar) {
+  var batas = geserHari_(hariIni_(), -730);
+  return daftar.filter(function (p) { return Number(p.saldo) > 0 || !p.diubah || String(p.diubah).slice(0, 10) >= batas; });
+}
+
 function aksiTokoBon_(d, sesi) {
   sesiToko_(sesi);
   var semua = bacaEkor_('Toko_Transaksi', function () { return false; }, null, 4000); // riwayat terbaru saja
+  // Riwayat dikelompokkan per nama sekali jalan (dulu: setiap pelanggan menyaring 4.000 catatan, makin lambat seiring pelanggan bertambah)
+  var perNama = {};
+  semua.forEach(function (t) { if (t.jenis === 'bon' || t.jenis === 'bayarbon') { var k = String(t.nama).toLowerCase(); (perNama[k] = perNama[k] || []).push(t); } });
+  var semuaP = bacaTabel_('Toko_Pelanggan'), tampil = pelangganAktual_(semuaP);
   return {
-    admin: adminRole_(sesi),
-    pelanggan: bacaTabel_('Toko_Pelanggan').map(function (p) {
-      var riwayat = semua.filter(function (t) { return (t.jenis === 'bon' || t.jenis === 'bayarbon') && t.nama.toLowerCase() === p.nama.toLowerCase(); })
-        .slice(-20).reverse().map(function (t) { return { tanggal: t.tanggal, jenis: t.jenis, nominal: Number(t.nominal), metode: t.metode, olehNama: t.olehNama }; });
+    admin: adminRole_(sesi), pelangganLama: semuaP.length - tampil.length,
+    pelanggan: tampil.map(function (p) {
+      var riwayat = (perNama[String(p.nama).toLowerCase()] || []).slice(-20).reverse()
+        .map(function (t) { return { tanggal: t.tanggal, jenis: t.jenis, nominal: Number(t.nominal), metode: t.metode, olehNama: t.olehNama }; });
       return { id: p.id, nama: p.nama, saldo: Number(p.saldo), diubah: p.diubah, riwayat: riwayat };
     }).sort(function (a, b) { return b.saldo - a.saldo || (a.nama < b.nama ? -1 : 1); })
   };

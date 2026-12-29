@@ -83,6 +83,23 @@
         h('div.baris-hasil', h('span', 'Lama'), h('b', lamaHari(mulai.value, akhir) + ' hari' + (b ? ' (termasuk bonus ' + b + ')' : ''))));
     }
     cari.addEventListener('change', pilihMember); cari.addEventListener('input', pilihMember);
+    // Member lama (habis lebih dari setahun) tidak ikut dikirim ke HP: dicari di server saat nama diketik, supaya tidak terdaftar dua kali
+    var daftarMember = h('datalist', { id: 'daftar-member' }, d.member.map(function (m) { return h('option', { value: label(m) }); }));
+    var sudahDicari = {}, tunda = 0;
+    function cariLama(q) {
+      q = String(q || '').trim();
+      if (q.length < 2 || sudahDicari[q.toLowerCase()]) return Promise.resolve();
+      sudahDicari[q.toLowerCase()] = true;
+      return A.api('gymCariMember', { q: q }).then(function (r) {
+        r.member.forEach(function (m) { if (!d.member.some(function (x) { return x.id === m.id; })) { d.member.push(m); daftarMember.append(h('option', { value: label(m) })); } });
+        pilihMember();
+      }, function () { delete sudahDicari[q.toLowerCase()]; });
+    }
+    cari.addEventListener('input', function () {
+      clearTimeout(tunda);
+      if (member || cari.value.trim().length < 3) return;
+      tunda = setTimeout(function () { cariLama(cari.value); }, 350);
+    });
     [paket, mulai].forEach(function (x) { x.addEventListener('change', hitung); }); bonus.addEventListener('input', hitung);
 
     var isian = [];
@@ -90,7 +107,7 @@
       isian.push(h('div.member-pilih', h('b', member ? member.nama : t.nama), member && member.hp && h('span.redup', member.hp)));
       mulai.value = t.mulai || (member && member.aktif ? geser(member.sampai, 1) : hari);
     } else {
-      isian.push(A.kolom('Nama member', cari), h('datalist', { id: 'daftar-member' }, d.member.map(function (m) { return h('option', { value: label(m) }); })), infoMember, kolomBaru);
+      isian.push(A.kolom('Nama member', cari), daftarMember, infoMember, kolomBaru);
       mulai.value = hari;
     }
     if (member && !t.id && member.aktif) isian.push(h('p.redup', 'Masih aktif ' + member.sisa + ' hari lagi. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.'));
@@ -103,12 +120,23 @@
 
     var dlg = A.dialog(t.id ? 'Ubah paket member' : member ? 'Perpanjang: ' + member.nama : 'Daftar member', A.form(isian, 'Simpan', function () {
       if (!member && !t.id && !cari.value.trim()) throw new Error('Isi nama member.');
+      // Member baru: pastikan namanya bukan member lama yang belum dimuat (kalau ada, data lamanya yang dipakai)
+      if (!member && !t.id) {
+        var nama0 = cari.value.trim();
+        return cariLama(nama0).then(function () {
+          if (member) throw new Error(member.nama + ' sudah terdaftar sebagai member' + (member.nomor ? ' No. ' + member.nomor : '') + '. Data member lama dipakai; periksa lalu tekan Simpan lagi.');
+          return simpanMember();
+        });
+      }
+      return simpanMember();
+    }));
+    function simpanMember() {
       var kirim = Object.assign({ id: t.id, memberId: member ? member.id : '', nama: member ? '' : cari.value.trim(), hp: hp.value, kategori: kat.nilai(), paket: paket.value,
         mulai: mulai.value, bonus: Number(bonus.value) || 0, bonusAlasan: alasan.value, catatan: catatan.value, tanggal: tglBayar ? tglBayar.nilai() : undefined }, kirimBayar(bayar.nilai()));
       return A.api('gymSimpan', kirim).then(function (r) {
         dlg.close(); A.pesan('Tersimpan. Berlaku sampai ' + tglPendek(r.sampai) + '.'); segarkan();
       });
-    }));
+    }
     dlg.classList.add('lebar');
   }
 
@@ -319,7 +347,7 @@
         h('div.baris-hasil', h('span', 'Nomor HP'), h('b', m.hp || '-'))),
       h('div.aksi-member',
         h('button.utama', { type: 'button', onclick: function () {
-          dlg.close(); A.tunggu(function () { return A.api('gymHariIni').then(function (x) { formMember(x, { member: x.member.filter(function (y) { return y.id === m.id; })[0] }); }); });
+          dlg.close(); A.tunggu(function () { return A.api('gymHariIni').then(function (x) { formMember(x, { member: x.member.filter(function (y) { return y.id === m.id; })[0] || m }); }); }); // member lama: tidak ada di daftar ringkas
         } }, 'Perpanjang'),
         h('button', { type: 'button', onclick: function () {
           kartuMember({ nama: m.nama, nomor: m.nomor, kategori: m.kategori, kategoriNama: m.kategoriNama, paket: akhir.paketNama, mulai: akhir.mulai, sampai: m.sampai, hp: m.hp });
@@ -353,6 +381,25 @@
       var awal = A.cariMemberAwal || ''; A.cariMemberAwal = '';
       var dariKartu = awal && d.member.filter(function (m) { return m.nomor === awal; })[0];
       if (dariKartu) { tab.querySelector('input[value="' + (!dariKartu.aktif ? 'habis' : dariKartu.sisa <= 3 ? 'segera' : 'aktif') + '"]').checked = true; setTimeout(function () { detailMember(dariKartu, d); }, 0); }
+      else if (awal) {
+        // Kartu member lama (habis lebih dari setahun): dicari di server
+        A.api('gymCariMember', { q: awal }).then(function (r) {
+          var bersih = function (x) { return String(x || '').replace(/^0+/, ''); }, m = r.member.filter(function (x) { return bersih(x.nomor) === bersih(awal); })[0];
+          if (m) detailMember(m, d); else A.pesan('Member No. ' + awal + ' tidak ditemukan.', true);
+        }, function (e) { A.pesan(e.message, true); });
+      }
+      // Member lama tidak dikirim ke HP (daftar tetap ringan bertahun-tahun); dicari di server lewat nama, nomor, atau HP
+      var kotakLama = null;
+      if (d.memberLama > 0) {
+        var qLama = h('input', { maxlength: 40, autocomplete: 'off', placeholder: 'Nama, nomor member, atau HP' }), hasilLama = h('div.hasil-lama', { 'aria-live': 'polite' });
+        kotakLama = h('section.member-lama', h('h2.subjudul', 'Member lama'),
+          h('p.redup', d.memberLama + ' member yang masa aktifnya habis lebih dari setahun tidak ditampilkan di atas. Cari di sini kalau mereka datang lagi.'),
+          A.form([A.kolom('Cari member lama', qLama)], 'Cari', function () {
+            return A.api('gymCariMember', { q: qLama.value }).then(function (r) {
+              A.ganti(hasilLama, r.member.length ? h('ul.daftar.member-daftar', r.member.map(item)) : h('p.redup', 'Tidak ada member yang cocok dengan "' + qLama.value.trim() + '".'));
+            });
+          }), hasilLama);
+      }
       var daftar = A.daftarCari({ data: d.member, per: 15, alat: tab, awal: awal, placeholder: 'Cari nama, nomor member, atau HP', cari: function (m) { return m.nama + ' ' + (m.nomor || '') + ' ' + (m.hp || '') + ' ' + (m.hp || '').replace(/\D/g, ''); },
         saring: function (m) { var t = tab.nilai(); return t === 'habis' ? !m.aktif : t === 'segera' ? m.aktif && m.sisa <= 3 : m.aktif; },
         baris: item, kosong: 'Tidak ada member di sini.' });
@@ -360,7 +407,7 @@
         h('div.member-atas', h('div.member-ringkas', h('b', String(aktif.length)), h('span', 'member aktif'), segera.length > 0 && h('span.tanda.awas', segera.length + ' hampir habis')),
           h('div.member-tombol', h('button.scan-kartu', { type: 'button', onclick: function () { A.buka('gymScan'); } }, A.ikon('pindai'), 'Scan kartu'),
             h('button.utama', { type: 'button', onclick: function () { A.tunggu(function () { return A.api('gymHariIni').then(function (x) { formMember(x); }); }); } }, '+ Daftar member baru'))),
-        daftar);
+        daftar, kotakLama);
     });
   } };
 
@@ -522,6 +569,10 @@
       (daftar ? Promise.resolve(daftar) : A.api('gymMember').then(function (d) { daftar = d; return d; })).then(function (d) {
         var bersih = function (x) { return String(x || '').replace(/^0+/, ''); };
         var m = d.member.filter(function (x) { return x.nomor && bersih(x.nomor) === bersih(nomor); })[0];
+        // Member lama (habis lebih dari setahun) tidak ada di daftar ringkas: tanya server
+        if (!m) return A.api('gymCariMember', { q: String(nomor) }).then(function (r) { return r.member.filter(function (x) { return x.nomor && bersih(x.nomor) === bersih(nomor); })[0]; });
+        return m;
+      }).then(function (m) {
         if (!m) {
           A.ganti(hasil, h('div.kartu-scan.kurang', h('p.hasil-kas.kurang', 'TIDAK DITEMUKAN'), h('p', 'Tidak ada member dengan No. ' + nomor + '.')), h('div.aksi-member', tombolLagi()));
           return;

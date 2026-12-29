@@ -193,6 +193,9 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Rekap toko** dihitung ulang dari tutup kasir dan catatan aslinya saat bulan diarsip. Kalau berbeda, angka dari catatan asli dipakai dan email teknis dikirim. **Hitung ulang rekap** (Arsip & Backup) menghitung ulang satu atau semua bulan dari catatan asli, misalnya setelah pembaruan yang mengubah cara menghitung.
 - **Batas angka** yang dulu tertanam di kode bisa diubah superadmin di Pengaturan Sistem: pengeluaran kas maksimal (bawaan Rp5.000.000), jumlah kamar (80), jumlah layanan homestay (40), extend per kali (60 malam), bonus member oleh admin (31 hari) dan staff (2 hari).
 - **Kosongkan data latihan** ikut membersihkan lonceng.
+- **Data yang terus bertambah tetap ringan**: Kasir Gym dan Daftar Member hanya memuat member aktif dan yang habis kurang dari setahun (6.000 member: 141 KB, sebelumnya 1 MB). Member lama dicari di server lewat nama, nomor, atau HP (kotak "Member lama", formulir daftar member, Scan kartu, tautan kartu). Daftar member baru dengan nama member lama memakai data lamanya, jadi tidak terdaftar dua kali. Halaman Bon hanya memuat pelanggan yang masih punya bon atau aktif dalam 2 tahun terakhir.
+- **Penjaga setup**: kalau kode baru menambah kolom tapi setup belum dijalankan, penyimpanan dan pemicu otomatis ditolak (membaca tetap bisa) dan email teknis dikirim, supaya data tidak masuk ke kolom yang salah. Semua pembaca membaca kolom menurut judulnya.
+- Batas jumlah kamar paling banyak 150, karena daftar kamar disimpan di satu sel Google Sheets (maksimal 50.000 karakter).
 - Aturan untuk versi berikutnya: jangan mengubah arti kunci rekap yang sudah ada (tambah kunci baru), lalu jalankan Hitung ulang rekap kalau rumus laporan berubah.
 
 ## Arsip lintas versi dan tahun
@@ -270,6 +273,8 @@ node tests/pemantau.test.js         # email teknis, pemicu macet/gagal, Drive, a
 node tests/e2e-sistem.js            # Pengaturan Sistem, Hitung ulang rekap, dan Cek Keamanan di browser
 node tests/susulan.test.js          # catat susulan semua jenis catatan, batas tanggal, urutan campur, dini hari, pengingat jam closing
 node tests/e2e-susulan.js           # catat susulan dan jam closing di HP
+node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ramai lupa tutup kasir, batas sel kamar, penjaga setup
+node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
 node tests/server.js         # coba di http://localhost:8080
 ```
 

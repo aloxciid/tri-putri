@@ -343,10 +343,20 @@ function alasanAdmin_(d, sesi, milikSendiriHariIni) {
 
 // ---------- Baca hemat (supaya tetap cepat walau tabel berisi puluhan ribu baris) ----------
 
-function keObjek_(nama, r, baris) {
+/**
+ * Letak tiap kolom SKEMA di sheet menurut JUDUL baris 1 (bukan urutan), dan lebar yang aman dibaca. Pembaca cepat (ekor tabel,
+ * cari id, cari per kolom) tetap benar walaupun kode baru menambah kolom sebelum setup dijalankan.
+ */
+function petaKolom_(sh, nama) {
+  var kolom = SKEMA[nama], lebar = Math.max(1, Math.min(sh.getMaxColumns(), sh.getLastColumn() || kolom.length));
+  var kepala = sh.getRange(1, 1, 1, lebar).getValues()[0].map(function (k) { return String(k).trim(); });
+  if (!kepala.join('')) return { lebar: Math.min(sh.getMaxColumns(), kolom.length), pos: kolom.map(function (k, j) { return j; }) };
+  return { lebar: lebar, pos: kolom.map(function (k) { return kepala.indexOf(k); }) };
+}
+function keObjek_(nama, r, baris, peta) {
   var o = { _row: baris }, isi = false;
   SKEMA[nama].forEach(function (k, j) {
-    var v = r[j];
+    var p = peta ? peta.pos[j] : j, v = p === -1 ? '' : r[p];
     if (v instanceof Date) v = Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm:ss");
     o[k] = v === null || v === undefined ? '' : String(v).replace(/^'/, '');
     if (o[k] !== '') isi = true;
@@ -360,15 +370,19 @@ function keObjek_(nama, r, baris) {
  * maks: batas jumlah baris yang dibaca (opsional). Hasil urut dari atas ke bawah.
  */
 function bacaEkor_(nama, lewat, ss, maks) {
-  var sh = sheet_(nama, ss), n = sh.getLastRow(), kolom = SKEMA[nama].length, hasil = [], potong = 400, selesai = false;
-  for (var akhir = n; akhir >= 2 && !selesai; akhir -= potong) {
+  var sh = sheet_(nama, ss), n = sh.getLastRow(), hasil = [], potong = 400, selesai = false;
+  var peta = n >= 2 ? petaKolom_(sh, nama) : null, kolom = peta ? peta.lebar : 1;
+  // Dibaca per potongan dari bawah; potongan berikutnya dimulai tepat di atas potongan sebelumnya (dulu: ukuran potongan dinaikkan
+  // sebelum mundur, sehingga sebagian baris terlewat begitu yang dibaca lebih dari 400 baris).
+  for (var akhir = n; akhir >= 2 && !selesai;) {
     var awal = Math.max(2, akhir - potong + 1), nilai = sh.getRange(awal, 1, akhir - awal + 1, kolom).getValues();
     for (var i = nilai.length - 1; i >= 0; i--) {
-      var o = keObjek_(nama, nilai[i], awal + i);
+      var o = keObjek_(nama, nilai[i], awal + i, peta);
       if (!o) continue;
       if (lewat(o) || (maks && hasil.length >= maks)) { selesai = true; break; }
       hasil.push(o);
     }
+    akhir = awal - 1;
     potong = Math.min(potong * 2, 4000);
   }
   return hasil.reverse();
@@ -382,14 +396,16 @@ function cariId_(nama, id, ss) {
   if (n < 2) return null;
   var sel = sh.getRange(2, 1, n - 1, 1).createTextFinder(id).matchEntireCell(true).matchCase(true).findNext();
   if (!sel) return null;
-  var baris = sel.getRow(), o = keObjek_(nama, sh.getRange(baris, 1, 1, SKEMA[nama].length).getValues()[0], baris);
+  var peta = petaKolom_(sh, nama), baris = sel.getRow(), o = keObjek_(nama, sh.getRange(baris, 1, 1, peta.lebar).getValues()[0], baris, peta);
   return o && o.id === id ? o : null;
 }
 
 /** Baris yang kolom tertentunya cocok. Hanya satu kolom yang dibaca penuh, lalu baris yang cocok saja. */
 function barisCocok_(nama, kolom, cocok, ss) {
-  var sh = sheet_(nama, ss), n = sh.getLastRow(), k = SKEMA[nama].indexOf(kolom) + 1, lebar = SKEMA[nama].length;
-  if (n < 2 || !k) return [];
+  var sh = sheet_(nama, ss), n = sh.getLastRow();
+  if (n < 2 || SKEMA[nama].indexOf(kolom) === -1) return [];
+  var peta = petaKolom_(sh, nama), k = peta.pos[SKEMA[nama].indexOf(kolom)] + 1, lebar = peta.lebar;
+  if (!k) return []; // kolom belum ada di sheet (setup belum dijalankan): tidak ada yang cocok
   var nomor = [];
   sh.getRange(2, k, n - 1, 1).getValues().forEach(function (r, i) { if (cocok(String(r[0]).replace(/^'/, ''))) nomor.push(i + 2); });
   if (nomor.length > 300) return bacaTabel_(nama, ss).filter(function (o) { return cocok(o[kolom]); }); // banyak: satu kali baca lebih cepat
@@ -397,7 +413,7 @@ function barisCocok_(nama, kolom, cocok, ss) {
   for (var i = 0; i < nomor.length;) {
     var awal = nomor[i], j = i;
     while (j + 1 < nomor.length && nomor[j + 1] === nomor[j] + 1) j++;
-    sh.getRange(awal, 1, nomor[j] - awal + 1, lebar).getValues().forEach(function (r, x) { var o = keObjek_(nama, r, awal + x); if (o) hasil.push(o); });
+    sh.getRange(awal, 1, nomor[j] - awal + 1, lebar).getValues().forEach(function (r, x) { var o = keObjek_(nama, r, awal + x, peta); if (o) hasil.push(o); });
     i = j + 1;
   }
   return hasil;

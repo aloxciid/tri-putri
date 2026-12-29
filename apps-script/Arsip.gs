@@ -249,5 +249,6 @@ function aksiCekKeamanan_() {
   cek('Pemicu otomatis terpasang dan berjalan', function () { return tek(['pasang_', 'macet_', 'galat_']); });
   cek('Arsip bulanan tepat waktu', function () { return tek(['arsip_']); });
   cek('Ruang Google Drive cukup', function () { return tek(['drive_']); });
+  cek('Setup sesuai versi kode', function () { return tek(['setup']); });
   return { hasil: hasil };
 }

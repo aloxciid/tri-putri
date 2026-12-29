@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.21.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.22.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -468,10 +468,20 @@ function alasanAdmin_(d, sesi, milikSendiriHariIni) {
 
 // ---------- Baca hemat (supaya tetap cepat walau tabel berisi puluhan ribu baris) ----------
 
-function keObjek_(nama, r, baris) {
+/**
+ * Letak tiap kolom SKEMA di sheet menurut JUDUL baris 1 (bukan urutan), dan lebar yang aman dibaca. Pembaca cepat (ekor tabel,
+ * cari id, cari per kolom) tetap benar walaupun kode baru menambah kolom sebelum setup dijalankan.
+ */
+function petaKolom_(sh, nama) {
+  var kolom = SKEMA[nama], lebar = Math.max(1, Math.min(sh.getMaxColumns(), sh.getLastColumn() || kolom.length));
+  var kepala = sh.getRange(1, 1, 1, lebar).getValues()[0].map(function (k) { return String(k).trim(); });
+  if (!kepala.join('')) return { lebar: Math.min(sh.getMaxColumns(), kolom.length), pos: kolom.map(function (k, j) { return j; }) };
+  return { lebar: lebar, pos: kolom.map(function (k) { return kepala.indexOf(k); }) };
+}
+function keObjek_(nama, r, baris, peta) {
   var o = { _row: baris }, isi = false;
   SKEMA[nama].forEach(function (k, j) {
-    var v = r[j];
+    var p = peta ? peta.pos[j] : j, v = p === -1 ? '' : r[p];
     if (v instanceof Date) v = Utilities.formatDate(v, tz_(), "yyyy-MM-dd'T'HH:mm:ss");
     o[k] = v === null || v === undefined ? '' : String(v).replace(/^'/, '');
     if (o[k] !== '') isi = true;
@@ -485,15 +495,19 @@ function keObjek_(nama, r, baris) {
  * maks: batas jumlah baris yang dibaca (opsional). Hasil urut dari atas ke bawah.
  */
 function bacaEkor_(nama, lewat, ss, maks) {
-  var sh = sheet_(nama, ss), n = sh.getLastRow(), kolom = SKEMA[nama].length, hasil = [], potong = 400, selesai = false;
-  for (var akhir = n; akhir >= 2 && !selesai; akhir -= potong) {
+  var sh = sheet_(nama, ss), n = sh.getLastRow(), hasil = [], potong = 400, selesai = false;
+  var peta = n >= 2 ? petaKolom_(sh, nama) : null, kolom = peta ? peta.lebar : 1;
+  // Dibaca per potongan dari bawah; potongan berikutnya dimulai tepat di atas potongan sebelumnya (dulu: ukuran potongan dinaikkan
+  // sebelum mundur, sehingga sebagian baris terlewat begitu yang dibaca lebih dari 400 baris).
+  for (var akhir = n; akhir >= 2 && !selesai;) {
     var awal = Math.max(2, akhir - potong + 1), nilai = sh.getRange(awal, 1, akhir - awal + 1, kolom).getValues();
     for (var i = nilai.length - 1; i >= 0; i--) {
-      var o = keObjek_(nama, nilai[i], awal + i);
+      var o = keObjek_(nama, nilai[i], awal + i, peta);
       if (!o) continue;
       if (lewat(o) || (maks && hasil.length >= maks)) { selesai = true; break; }
       hasil.push(o);
     }
+    akhir = awal - 1;
     potong = Math.min(potong * 2, 4000);
   }
   return hasil.reverse();
@@ -507,14 +521,16 @@ function cariId_(nama, id, ss) {
   if (n < 2) return null;
   var sel = sh.getRange(2, 1, n - 1, 1).createTextFinder(id).matchEntireCell(true).matchCase(true).findNext();
   if (!sel) return null;
-  var baris = sel.getRow(), o = keObjek_(nama, sh.getRange(baris, 1, 1, SKEMA[nama].length).getValues()[0], baris);
+  var peta = petaKolom_(sh, nama), baris = sel.getRow(), o = keObjek_(nama, sh.getRange(baris, 1, 1, peta.lebar).getValues()[0], baris, peta);
   return o && o.id === id ? o : null;
 }
 
 /** Baris yang kolom tertentunya cocok. Hanya satu kolom yang dibaca penuh, lalu baris yang cocok saja. */
 function barisCocok_(nama, kolom, cocok, ss) {
-  var sh = sheet_(nama, ss), n = sh.getLastRow(), k = SKEMA[nama].indexOf(kolom) + 1, lebar = SKEMA[nama].length;
-  if (n < 2 || !k) return [];
+  var sh = sheet_(nama, ss), n = sh.getLastRow();
+  if (n < 2 || SKEMA[nama].indexOf(kolom) === -1) return [];
+  var peta = petaKolom_(sh, nama), k = peta.pos[SKEMA[nama].indexOf(kolom)] + 1, lebar = peta.lebar;
+  if (!k) return []; // kolom belum ada di sheet (setup belum dijalankan): tidak ada yang cocok
   var nomor = [];
   sh.getRange(2, k, n - 1, 1).getValues().forEach(function (r, i) { if (cocok(String(r[0]).replace(/^'/, ''))) nomor.push(i + 2); });
   if (nomor.length > 300) return bacaTabel_(nama, ss).filter(function (o) { return cocok(o[kolom]); }); // banyak: satu kali baca lebih cepat
@@ -522,7 +538,7 @@ function barisCocok_(nama, kolom, cocok, ss) {
   for (var i = 0; i < nomor.length;) {
     var awal = nomor[i], j = i;
     while (j + 1 < nomor.length && nomor[j + 1] === nomor[j] + 1) j++;
-    sh.getRange(awal, 1, nomor[j] - awal + 1, lebar).getValues().forEach(function (r, x) { var o = keObjek_(nama, r, awal + x); if (o) hasil.push(o); });
+    sh.getRange(awal, 1, nomor[j] - awal + 1, lebar).getValues().forEach(function (r, x) { var o = keObjek_(nama, r, awal + x, peta); if (o) hasil.push(o); });
     i = j + 1;
   }
   return hasil;
@@ -1348,6 +1364,7 @@ function aksiCekKeamanan_() {
   cek('Pemicu otomatis terpasang dan berjalan', function () { return tek(['pasang_', 'macet_', 'galat_']); });
   cek('Arsip bulanan tepat waktu', function () { return tek(['arsip_']); });
   cek('Ruang Google Drive cukup', function () { return tek(['drive_']); });
+  cek('Setup sesuai versi kode', function () { return tek(['setup']); });
   return { hasil: hasil };
 }
 
@@ -1634,7 +1651,7 @@ function aksiTokoHariIni_(d, sesi) {
     tertua: semua.map(function (t) { return hariUsaha_(t.dibuat); }).filter(Boolean).sort()[0] || '', // hari usaha catatan terbuka paling lama
     sesudahnya: semua.length - rows.length + (sampai ? ekstraLaci_('toko').tamu.length + ekstraLaci_('toko').kas.length - ekstra.tamu.length - ekstra.kas.length : 0),
     bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'),
-    pelanggan: bacaTabel_('Toko_Pelanggan').map(function (p) { return { id: p.id, nama: p.nama, saldo: Number(p.saldo) }; })
+    pelanggan: pelangganAktual_(bacaTabel_('Toko_Pelanggan')).map(function (p) { return { id: p.id, nama: p.nama, saldo: Number(p.saldo) }; })
       .sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }),
     supplier: bacaTabel_('Toko_Supplier').map(function (s) { return s.nama; }).sort(),
     admin: adminRole_(sesi)
@@ -1964,14 +1981,27 @@ function aksiTokoCari_(d) {
 
 // ---------- Bon pelanggan ----------
 
+/**
+ * Pelanggan bon yang ditampilkan: yang masih punya bon, atau ada catatan dalam 2 tahun terakhir. Pelanggan lama yang sudah lunas
+ * tetap tersimpan dan dikenali server lewat namanya kalau berbelanja bon lagi.
+ */
+function pelangganAktual_(daftar) {
+  var batas = geserHari_(hariIni_(), -730);
+  return daftar.filter(function (p) { return Number(p.saldo) > 0 || !p.diubah || String(p.diubah).slice(0, 10) >= batas; });
+}
+
 function aksiTokoBon_(d, sesi) {
   sesiToko_(sesi);
   var semua = bacaEkor_('Toko_Transaksi', function () { return false; }, null, 4000); // riwayat terbaru saja
+  // Riwayat dikelompokkan per nama sekali jalan (dulu: setiap pelanggan menyaring 4.000 catatan, makin lambat seiring pelanggan bertambah)
+  var perNama = {};
+  semua.forEach(function (t) { if (t.jenis === 'bon' || t.jenis === 'bayarbon') { var k = String(t.nama).toLowerCase(); (perNama[k] = perNama[k] || []).push(t); } });
+  var semuaP = bacaTabel_('Toko_Pelanggan'), tampil = pelangganAktual_(semuaP);
   return {
-    admin: adminRole_(sesi),
-    pelanggan: bacaTabel_('Toko_Pelanggan').map(function (p) {
-      var riwayat = semua.filter(function (t) { return (t.jenis === 'bon' || t.jenis === 'bayarbon') && t.nama.toLowerCase() === p.nama.toLowerCase(); })
-        .slice(-20).reverse().map(function (t) { return { tanggal: t.tanggal, jenis: t.jenis, nominal: Number(t.nominal), metode: t.metode, olehNama: t.olehNama }; });
+    admin: adminRole_(sesi), pelangganLama: semuaP.length - tampil.length,
+    pelanggan: tampil.map(function (p) {
+      var riwayat = (perNama[String(p.nama).toLowerCase()] || []).slice(-20).reverse()
+        .map(function (t) { return { tanggal: t.tanggal, jenis: t.jenis, nominal: Number(t.nominal), metode: t.metode, olehNama: t.olehNama }; });
       return { id: p.id, nama: p.nama, saldo: Number(p.saldo), diubah: p.diubah, riwayat: riwayat };
     }).sort(function (a, b) { return b.saldo - a.saldo || (a.nama < b.nama ? -1 : 1); })
   };
@@ -2149,7 +2179,7 @@ function aksiGymHariIni_(d, sesi) {
     susulan: susulanK.map(function (k) { return { jenis: 'kunjungan', tanggal: k.tanggal, teks: k.nama + ' · ' + k.paketNama, jumlah: Number(k.harga), metode: k.metode, olehNama: k.olehNama, dibuat: k.dibuat }; })
       .concat(susulanJ.map(function (j) { return { jenis: 'minuman', tanggal: j.tanggal, teks: j.jumlah + ' ' + j.nama, jumlah: Number(j.total), metode: j.metode, olehNama: j.olehNama, dibuat: j.dibuat }; }))
       .sort(function (a, b) { return a.dibuat < b.dibuat ? 1 : -1; }),
-    member: bacaTabel_('Gym_Member').map(function (m) { return publikMember_(m, hari); }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; })
+    member: memberAktual_(bacaTabel_('Gym_Member'), hari).map(function (m) { return publikMember_(m, hari); }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; })
   };
 }
 
@@ -2174,6 +2204,39 @@ function pastikanTerakhir_(k) {
   // Baris selalu ditambah di bawah: cukup baca kolom memberId
   var lebihBaru = barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v === k.memberId; }).some(function (x) { return x.id !== k.id && x._row > k._row; });
   if (lebihBaru) throw tolak_('Member ini sudah diperpanjang lagi setelah catatan ini. Ubah atau hapus dulu perpanjangan yang terbaru.');
+}
+
+// ---------- Member lama ----------
+// Member tidak pernah dihapus, jadi daftarnya terus bertambah (6.000 member = ±1 MB). Yang dikirim ke HP hanya member aktif dan yang
+// habis kurang dari setahun; member lama dicari di server (nama, nomor, atau HP) lewat gymCariMember.
+var MEMBER_LAMA_HARI = 365;
+function memberAktual_(daftar, hari) {
+  var batas = geserHari_(hari, -MEMBER_LAMA_HARI);
+  return daftar.filter(function (m) { return !m.sampai || m.sampai >= batas; });
+}
+function aksiGymCariMember_(d, sesi) {
+  sesiGym_(sesi);
+  var q = String(d.q || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (q.length < 2) throw tolak_('Ketik minimal 2 huruf atau angka.');
+  if (q.length > 40) q = q.slice(0, 40);
+  var hari = hariIni_(), angka = q.replace(/\D/g, ''), tanpaNol = angka.replace(/^0+/, '');
+  // Urutan: nomor member yang persis sama, lalu nama yang cocok, lalu nomor HP yang memuat angkanya; di dalamnya yang terbaru dulu
+  var nilai = function (m) {
+    var nomor = String(m.nomor || '').replace(/^0+/, '');
+    if (tanpaNol && nomor === tanpaNol) return 3;
+    if (String(m.nama).toLowerCase().indexOf(q) !== -1) return 2;
+    if (angka.length >= 4 && String(m.hp || '').replace(/\D/g, '').indexOf(angka) !== -1) return 1;
+    return 0;
+  };
+  var cocok = bacaTabel_('Gym_Member').map(function (m) { return { m: m, n: nilai(m) }; }).filter(function (x) { return x.n > 0; })
+    .sort(function (a, b) { return (b.n - a.n) || (b.m.sampai || '').localeCompare(a.m.sampai || ''); }).slice(0, 20).map(function (x) { return x.m; });
+  var id = {}; cocok.forEach(function (m) { id[m.id] = true; });
+  var riwayat = cocok.length ? barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== '' && id[v]; }) : [];
+  return { member: cocok.map(function (m) {
+    var o = publikMember_(m, hari);
+    o.riwayat = riwayat.filter(function (k) { return k.memberId === m.id; }).reverse().map(function (k) { return publikKunjungan_(k, sesi, hari); });
+    return o;
+  }) };
 }
 
 function cariMember_(id) { return bacaTabel_('Gym_Member').filter(function (m) { return m.id === String(id); })[0] || null; }
@@ -2267,12 +2330,12 @@ function aksiGymLunas_(d, sesi) {
 
 function aksiGymMember_(d, sesi) {
   sesiGym_(sesi);
-  var hari = hariIni_(), daftar = bacaTabel_('Gym_Member'), id = {};
+  var hari = hariIni_(), semuaMember = bacaTabel_('Gym_Member'), daftar = memberAktual_(semuaMember, hari), id = {};
   daftar.forEach(function (m) { id[m.id] = true; });
   // Riwayat paket hanya dicari kalau ada member
   var semua = daftar.length ? barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== '' && id[v]; }) : [];
   return {
-    hariIni: hari,
+    hariIni: hari, memberLama: semuaMember.length - daftar.length, // habis lebih dari setahun: dicari lewat gymCariMember
     member: daftar.map(function (m) {
       var o = publikMember_(m, hari);
       o.riwayat = semua.filter(function (k) { return k.memberId === m.id; }).reverse().map(function (k) { return publikKunjungan_(k, sesi, hari); });
@@ -4157,7 +4220,7 @@ function laporanBulananIsi_() {
 // ---------- Pengaturan sistem ----------
 var BATAS_BAWAAN = { kasMaks: 5000000, kamarMaks: 80, layananMaks: 40, extendMaks: 60, bonusAdmin: 31, bonusStaff: 2 };
 var BATAS_RENTANG = {
-  kasMaks: [100000, 1000000000, 'Pengeluaran kas paling banyak'], kamarMaks: [1, 500, 'Jumlah kamar paling banyak'],
+  kasMaks: [100000, 1000000000, 'Pengeluaran kas paling banyak'], kamarMaks: [1, 150, 'Jumlah kamar paling banyak'], // daftar kamar disimpan di satu sel Sheets (maks 50.000 karakter, ±200 kamar)
   layananMaks: [1, 200, 'Jumlah layanan homestay paling banyak'], extendMaks: [1, 365, 'Extend paling banyak (malam)'],
   bonusAdmin: [0, 365, 'Bonus member oleh admin paling banyak (hari)'], bonusStaff: [0, 365, 'Bonus member oleh staff paling banyak (hari)']
 };
@@ -4256,6 +4319,8 @@ function catatJalan_(fn, ok, pesan) {
 /** Jalankan isi pemicu: catat berhasil/gagal; kalau gagal, email teknis langsung dan galatnya diteruskan (Google juga mencatatnya). */
 function jalankanPemicu_(fn, kerja) {
   try {
+    // Pemicu juga menulis data: tunggu setup dijalankan kalau kode baru menambah kolom (email teknis dikirim)
+    if (!skemaSiap_()) cekSkemaSiap_();
     var h = kerja();
     catatJalan_(fn, true);
     return h;
@@ -4314,6 +4379,7 @@ function masalahTeknis_(lengkap) {
     if (telat.length) m.push({ kode: 'arsip_' + telat.join('_'), judul: 'Arsip bulanan terlambat',
       isi: 'Bulan ' + telat.join(', ') + ' seharusnya sudah diarsip tanggal ' + APP.TANGGAL_ARSIP + '. Buka aplikasi, menu Arsip & Backup, lalu tekan Arsipkan sekarang. Kalau gagal, lihat menu Eksekusi di Apps Script.' });
   } catch (e) { m.push({ kode: 'arsip_cek', judul: 'Arsip tidak bisa diperiksa', isi: String(e && e.message || e) }); }
+  if (!skemaSiap_()) m.push({ kode: 'setup', judul: 'Setup belum dijalankan setelah pembaruan', isi: 'Kode baru menambah kolom data tapi setup belum dijalankan, jadi penyimpanan ditolak. Buka editor Apps Script lalu jalankan fungsi setup.' });
   var dr = infoDrive_();
   if (dr && dr.batas && dr.persen >= 85) {
     m.push({ kode: dr.persen >= 95 ? 'drive_95' : 'drive_85', judul: dr.persen >= 95 ? 'Google Drive hampir penuh' : 'Google Drive mulai penuh',
@@ -4428,6 +4494,20 @@ function aksiDaftarRekap_() {
   var b = bacaTabel_('Arsip_Index').map(function (r) { return r.bulan; }), kini = bulanIni_();
   if (b.indexOf(kini) === -1) b.push(kini);
   return { bulan: b.sort() };
+}
+
+// ---------- Penjaga setup setelah pembaruan ----------
+// Kode baru yang menambah kolom butuh setup supaya kolom di Sheets ikut bertambah. Kalau setup lupa dijalankan, data yang disimpan bisa
+// masuk ke kolom yang salah. Setup mencatat sidik susunan kolom (SKEMA); selama sidiknya berbeda, penyimpanan ditolak dan email teknis dikirim.
+function sidikSkema_() {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(SKEMA))).slice(0, 16);
+}
+function skemaSiap_() { return props_().getProperty('SETUP_SKEMA') === sidikSkema_(); }
+function cekSkemaSiap_() {
+  if (skemaSiap_()) return;
+  kirimEmailTeknis_('Setup belum dijalankan setelah pembaruan', ['Kode aplikasi baru sudah dipasang dan menambah kolom data, tapi fungsi setup belum dijalankan. Sampai setup dijalankan, staff tidak bisa menyimpan catatan (melihat data tetap bisa).',
+    'Buka editor Apps Script, pilih fungsi setup, lalu klik Jalankan. Data tidak dihapus.'], 'setup_skema');
+  throw tolak_('Aplikasi baru diperbarui dan setup belum dijalankan pemiliknya, jadi data belum bisa disimpan. Kabari admin, lalu coba lagi setelah setup dijalankan.', 'SETUP');
 }
 
 // ================= UjiBeban.gs =================
@@ -4602,6 +4682,7 @@ function setup() {
       catat_(SISTEM, 'SETUP', 'Superadmin pertama dibuat');
       tampilkanAktivasi_(u, kode);
     }
+    p.setProperty('SETUP_SKEMA', sidikSkema_()); // susunan kolom di Sheets sudah sesuai kode ini
     console.log('Setup selesai. Folder Drive: ' + folder.getUrl());
   });
 }
@@ -4689,6 +4770,7 @@ function rute_() {
     gymHapus:      { f: aksiGymHapus_, role: G, tulis: true, unit: 'gym' },
     gymLunas:      { f: aksiGymLunas_, role: G, tulis: true, unit: 'gym' },
     gymMember:     { f: aksiGymMember_, role: G, unit: 'gym' },
+    gymCariMember: { f: aksiGymCariMember_, role: G, unit: 'gym' },
     gymUbahMember: { f: aksiGymUbahMember_, role: G, tulis: true, unit: 'gym' },
     gymJual:       { f: aksiGymJual_, role: G, tulis: true, unit: 'gym' },
     gymHapusJual:  { f: aksiGymHapusJual_, role: G, tulis: true, unit: 'gym' },
@@ -4772,6 +4854,8 @@ function jalankan_(req, panjang) {
       sesi = cekSesi_(req.token);
       if (r.role !== '*' && !peranSesi_(sesi).some(function (p) { return r.role.indexOf(p) !== -1; })) throw tolak_('Anda tidak punya akses ke fitur ini.', 'AKSES');
       if (sesi.w && !r.dasar) throw tolak_('Pasang verifikasi 2 langkah dulu.', 'WAJIB_2FA');
+      // Kode baru menambah kolom tapi setup belum dijalankan: simpan ditolak supaya data tidak masuk kolom yang salah
+      if (r.tulis && !r.dasar) cekSkemaSiap_();
       // Admin yang dibatasi superadmin hanya membuka fitur usaha yang dipegangnya
       if (r.unit && sesi.r === 'admin' && unitSesi_(sesi).indexOf(r.unit) === -1) throw tolak_('Akun admin Anda tidak memegang usaha ini.', 'AKSES');
       batasLaju_(sesi._k);

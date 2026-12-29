@@ -61,6 +61,7 @@ function rute_() {
     gymHapus:      { f: aksiGymHapus_, role: G, tulis: true, unit: 'gym' },
     gymLunas:      { f: aksiGymLunas_, role: G, tulis: true, unit: 'gym' },
     gymMember:     { f: aksiGymMember_, role: G, unit: 'gym' },
+    gymCariMember: { f: aksiGymCariMember_, role: G, unit: 'gym' },
     gymUbahMember: { f: aksiGymUbahMember_, role: G, tulis: true, unit: 'gym' },
     gymJual:       { f: aksiGymJual_, role: G, tulis: true, unit: 'gym' },
     gymHapusJual:  { f: aksiGymHapusJual_, role: G, tulis: true, unit: 'gym' },
@@ -144,6 +145,8 @@ function jalankan_(req, panjang) {
       sesi = cekSesi_(req.token);
       if (r.role !== '*' && !peranSesi_(sesi).some(function (p) { return r.role.indexOf(p) !== -1; })) throw tolak_('Anda tidak punya akses ke fitur ini.', 'AKSES');
       if (sesi.w && !r.dasar) throw tolak_('Pasang verifikasi 2 langkah dulu.', 'WAJIB_2FA');
+      // Kode baru menambah kolom tapi setup belum dijalankan: simpan ditolak supaya data tidak masuk kolom yang salah
+      if (r.tulis && !r.dasar) cekSkemaSiap_();
       // Admin yang dibatasi superadmin hanya membuka fitur usaha yang dipegangnya
       if (r.unit && sesi.r === 'admin' && unitSesi_(sesi).indexOf(r.unit) === -1) throw tolak_('Akun admin Anda tidak memegang usaha ini.', 'AKSES');
       batasLaju_(sesi._k);

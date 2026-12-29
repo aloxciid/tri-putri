@@ -75,6 +75,7 @@ function setup() {
       catat_(SISTEM, 'SETUP', 'Superadmin pertama dibuat');
       tampilkanAktivasi_(u, kode);
     }
+    p.setProperty('SETUP_SKEMA', sidikSkema_()); // susunan kolom di Sheets sudah sesuai kode ini
     console.log('Setup selesai. Folder Drive: ' + folder.getUrl());
   });
 }

@@ -108,7 +108,7 @@ function aksiGymHariIni_(d, sesi) {
     susulan: susulanK.map(function (k) { return { jenis: 'kunjungan', tanggal: k.tanggal, teks: k.nama + ' · ' + k.paketNama, jumlah: Number(k.harga), metode: k.metode, olehNama: k.olehNama, dibuat: k.dibuat }; })
       .concat(susulanJ.map(function (j) { return { jenis: 'minuman', tanggal: j.tanggal, teks: j.jumlah + ' ' + j.nama, jumlah: Number(j.total), metode: j.metode, olehNama: j.olehNama, dibuat: j.dibuat }; }))
       .sort(function (a, b) { return a.dibuat < b.dibuat ? 1 : -1; }),
-    member: bacaTabel_('Gym_Member').map(function (m) { return publikMember_(m, hari); }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; })
+    member: memberAktual_(bacaTabel_('Gym_Member'), hari).map(function (m) { return publikMember_(m, hari); }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; })
   };
 }
 
@@ -133,6 +133,39 @@ function pastikanTerakhir_(k) {
   // Baris selalu ditambah di bawah: cukup baca kolom memberId
   var lebihBaru = barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v === k.memberId; }).some(function (x) { return x.id !== k.id && x._row > k._row; });
   if (lebihBaru) throw tolak_('Member ini sudah diperpanjang lagi setelah catatan ini. Ubah atau hapus dulu perpanjangan yang terbaru.');
+}
+
+// ---------- Member lama ----------
+// Member tidak pernah dihapus, jadi daftarnya terus bertambah (6.000 member = ±1 MB). Yang dikirim ke HP hanya member aktif dan yang
+// habis kurang dari setahun; member lama dicari di server (nama, nomor, atau HP) lewat gymCariMember.
+var MEMBER_LAMA_HARI = 365;
+function memberAktual_(daftar, hari) {
+  var batas = geserHari_(hari, -MEMBER_LAMA_HARI);
+  return daftar.filter(function (m) { return !m.sampai || m.sampai >= batas; });
+}
+function aksiGymCariMember_(d, sesi) {
+  sesiGym_(sesi);
+  var q = String(d.q || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (q.length < 2) throw tolak_('Ketik minimal 2 huruf atau angka.');
+  if (q.length > 40) q = q.slice(0, 40);
+  var hari = hariIni_(), angka = q.replace(/\D/g, ''), tanpaNol = angka.replace(/^0+/, '');
+  // Urutan: nomor member yang persis sama, lalu nama yang cocok, lalu nomor HP yang memuat angkanya; di dalamnya yang terbaru dulu
+  var nilai = function (m) {
+    var nomor = String(m.nomor || '').replace(/^0+/, '');
+    if (tanpaNol && nomor === tanpaNol) return 3;
+    if (String(m.nama).toLowerCase().indexOf(q) !== -1) return 2;
+    if (angka.length >= 4 && String(m.hp || '').replace(/\D/g, '').indexOf(angka) !== -1) return 1;
+    return 0;
+  };
+  var cocok = bacaTabel_('Gym_Member').map(function (m) { return { m: m, n: nilai(m) }; }).filter(function (x) { return x.n > 0; })
+    .sort(function (a, b) { return (b.n - a.n) || (b.m.sampai || '').localeCompare(a.m.sampai || ''); }).slice(0, 20).map(function (x) { return x.m; });
+  var id = {}; cocok.forEach(function (m) { id[m.id] = true; });
+  var riwayat = cocok.length ? barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== '' && id[v]; }) : [];
+  return { member: cocok.map(function (m) {
+    var o = publikMember_(m, hari);
+    o.riwayat = riwayat.filter(function (k) { return k.memberId === m.id; }).reverse().map(function (k) { return publikKunjungan_(k, sesi, hari); });
+    return o;
+  }) };
 }
 
 function cariMember_(id) { return bacaTabel_('Gym_Member').filter(function (m) { return m.id === String(id); })[0] || null; }
@@ -226,12 +259,12 @@ function aksiGymLunas_(d, sesi) {
 
 function aksiGymMember_(d, sesi) {
   sesiGym_(sesi);
-  var hari = hariIni_(), daftar = bacaTabel_('Gym_Member'), id = {};
+  var hari = hariIni_(), semuaMember = bacaTabel_('Gym_Member'), daftar = memberAktual_(semuaMember, hari), id = {};
   daftar.forEach(function (m) { id[m.id] = true; });
   // Riwayat paket hanya dicari kalau ada member
   var semua = daftar.length ? barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== '' && id[v]; }) : [];
   return {
-    hariIni: hari,
+    hariIni: hari, memberLama: semuaMember.length - daftar.length, // habis lebih dari setahun: dicari lewat gymCariMember
     member: daftar.map(function (m) {
       var o = publikMember_(m, hari);
       o.riwayat = semua.filter(function (k) { return k.memberId === m.id; }).reverse().map(function (k) { return publikKunjungan_(k, sesi, hari); });
