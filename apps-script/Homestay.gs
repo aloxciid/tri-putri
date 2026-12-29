@@ -204,6 +204,7 @@ function aksiHsSimpan_(d, sesi) {
   if (!kamar || kamar.aktif === false) throw tolak_('Pilih kamar.');
   var checkin = cekTanggal_(d.checkin, 'Tanggal check-in'), checkout = cekTanggal_(d.checkout, 'Tanggal check-out');
   if (checkout <= checkin) throw tolak_('Tanggal check-out harus setelah check-in.');
+  cekBukanArsip_(checkin, 'Tanggal check-in', lama ? lama.checkin : null);
   if (malam_(checkin, checkout) > 120) throw tolak_('Paling lama 120 malam dalam satu reservasi.');
   if (lama && lama.status === 'menginap' && (kamar.id !== lama.kamar || checkin !== lama.checkin)) {
     throw tolak_('Tamu sudah menginap: kamar dan tanggal check-in tidak bisa diubah. Pakai Extend untuk menambah malam atau pindah kamar.');

@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.23.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.23.1',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -216,7 +216,7 @@ function tanggalCatat_(d, laci, lama) {
   if (t > hari) throw tolak_('Tanggal catatan tidak boleh setelah hari ini.');
   var akhir = laciTerakhir_(laci), nama = laci === 'gym' ? 'gym' : 'toko';
   if (akhir && t <= akhir) throw tolak_('Kasir ' + nama + ' tanggal ' + tglPendek_(t) + ' sudah ditutup. Pilih tanggal sesudah ' + tglPendek_(akhir) + ', atau minta admin membuka ulang tutup kasir terakhir.');
-  if (bacaTabel_('Arsip_Index').some(function (x) { return x.bulan === t.slice(0, 7); })) throw tolak_('Bulan ' + t.slice(0, 7) + ' sudah diarsip, jadi tidak bisa dicatat susulan lagi.');
+  if (bulanDiarsip_(t)) throw tolak_('Bulan ' + t.slice(0, 7) + ' sudah diarsip, jadi tidak bisa dicatat susulan lagi.');
   return t;
 }
 /** Catatan susulan: tanggalnya lebih awal dari hari usaha saat dicatat. */
@@ -429,6 +429,14 @@ function bacaRekap_(bulan, unit) {
 }
 
 // ---------- Pemeriksa isian ----------
+
+/** Bulan tanggal ini sudah diarsip (datanya terkunci)? */
+function bulanDiarsip_(t) { return bacaTabel_('Arsip_Index').some(function (x) { return x.bulan === String(t).slice(0, 7); }); }
+/** Tanggal (check-in, ambil motor, dll.) tidak boleh jatuh di bulan yang sudah diarsip, kecuali tidak diubah dari sebelumnya. */
+function cekBukanArsip_(t, label, lama) {
+  if (t !== lama && bulanDiarsip_(t)) throw tolak_(label + ' ' + tglPendek_(t) + ' ada di bulan yang sudah diarsip (' + t.slice(0, 7) + '). Data bulan itu terkunci.');
+  return t;
+}
 
 function cekUang_(v, label, bolehNol) {
   var n = Number(v);
@@ -2869,6 +2877,7 @@ function aksiHsSimpan_(d, sesi) {
   if (!kamar || kamar.aktif === false) throw tolak_('Pilih kamar.');
   var checkin = cekTanggal_(d.checkin, 'Tanggal check-in'), checkout = cekTanggal_(d.checkout, 'Tanggal check-out');
   if (checkout <= checkin) throw tolak_('Tanggal check-out harus setelah check-in.');
+  cekBukanArsip_(checkin, 'Tanggal check-in', lama ? lama.checkin : null);
   if (malam_(checkin, checkout) > 120) throw tolak_('Paling lama 120 malam dalam satu reservasi.');
   if (lama && lama.status === 'menginap' && (kamar.id !== lama.kamar || checkin !== lama.checkin)) {
     throw tolak_('Tamu sudah menginap: kamar dan tanggal check-in tidak bisa diubah. Pakai Extend untuk menambah malam atau pindah kamar.');
@@ -3447,6 +3456,7 @@ function aksiRentalSimpan_(d, sesi) {
   if (semua.some(function (r) { return r.motor === m.id && r.status === 'sewa' && (!lama || r.id !== lama.id); })) throw tolak_(m.nama + ' ' + m.plat + ' sedang disewa. Pilih motor lain.');
   var mulai = cekTanggal_(d.mulai || hari, 'Tanggal ambil'), sampai = cekTanggal_(d.sampai, 'Rencana kembali');
   if (sampai <= mulai) throw tolak_('Rencana kembali harus setelah tanggal ambil.');
+  cekBukanArsip_(mulai, 'Tanggal ambil', lama ? lama.mulai : null);
   if (malam_(mulai, sampai) > 90) throw tolak_('Paling lama 90 hari dalam satu rental.');
   if (!lama && !adminRole_(sesi) && (mulai < geserHari_(hari, -1) || mulai > geserHari_(hari, 30))) throw tolak_('Tanggal ambil paling lama kemarin dan paling jauh 30 hari lagi.');
   // Harga motor dipakai sebagai patokan; boleh didiskon (atau dinaikkan) asal alasannya ditulis
@@ -3550,7 +3560,7 @@ function aksiRentalGanti_(d, sesi) {
   sesiRental_(sesi);
   var r = cariRental_(d.id), semua = bacaTabel_('Hs_Rental'), hari = hariIni_();
   if (r.status !== 'sewa') throw tolak_('Hanya rental yang sedang berjalan yang bisa ganti motor.');
-  var mulai = cekTanggal_(d.mulai || hari, 'Tanggal ganti');
+  var mulai = cekBukanArsip_(cekTanggal_(d.mulai || hari, 'Tanggal ganti'), 'Tanggal ganti');
   if (mulai < r.mulai || mulai >= r.sampai) throw tolak_('Tanggal ganti harus di antara ' + r.mulai + ' dan sehari sebelum ' + r.sampai + '.');
   var m = motorHs_().filter(function (x) { return x.id === String(d.motor) && x.aktif !== false; })[0];
   if (!m || m.id === r.motor) throw tolak_('Pilih motor pengganti.');

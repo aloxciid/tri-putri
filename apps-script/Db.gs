@@ -91,7 +91,7 @@ function tanggalCatat_(d, laci, lama) {
   if (t > hari) throw tolak_('Tanggal catatan tidak boleh setelah hari ini.');
   var akhir = laciTerakhir_(laci), nama = laci === 'gym' ? 'gym' : 'toko';
   if (akhir && t <= akhir) throw tolak_('Kasir ' + nama + ' tanggal ' + tglPendek_(t) + ' sudah ditutup. Pilih tanggal sesudah ' + tglPendek_(akhir) + ', atau minta admin membuka ulang tutup kasir terakhir.');
-  if (bacaTabel_('Arsip_Index').some(function (x) { return x.bulan === t.slice(0, 7); })) throw tolak_('Bulan ' + t.slice(0, 7) + ' sudah diarsip, jadi tidak bisa dicatat susulan lagi.');
+  if (bulanDiarsip_(t)) throw tolak_('Bulan ' + t.slice(0, 7) + ' sudah diarsip, jadi tidak bisa dicatat susulan lagi.');
   return t;
 }
 /** Catatan susulan: tanggalnya lebih awal dari hari usaha saat dicatat. */
@@ -304,6 +304,14 @@ function bacaRekap_(bulan, unit) {
 }
 
 // ---------- Pemeriksa isian ----------
+
+/** Bulan tanggal ini sudah diarsip (datanya terkunci)? */
+function bulanDiarsip_(t) { return bacaTabel_('Arsip_Index').some(function (x) { return x.bulan === String(t).slice(0, 7); }); }
+/** Tanggal (check-in, ambil motor, dll.) tidak boleh jatuh di bulan yang sudah diarsip, kecuali tidak diubah dari sebelumnya. */
+function cekBukanArsip_(t, label, lama) {
+  if (t !== lama && bulanDiarsip_(t)) throw tolak_(label + ' ' + tglPendek_(t) + ' ada di bulan yang sudah diarsip (' + t.slice(0, 7) + '). Data bulan itu terkunci.');
+  return t;
+}
 
 function cekUang_(v, label, bolehNol) {
   var n = Number(v);

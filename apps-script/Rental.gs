@@ -81,6 +81,7 @@ function aksiRentalSimpan_(d, sesi) {
   if (semua.some(function (r) { return r.motor === m.id && r.status === 'sewa' && (!lama || r.id !== lama.id); })) throw tolak_(m.nama + ' ' + m.plat + ' sedang disewa. Pilih motor lain.');
   var mulai = cekTanggal_(d.mulai || hari, 'Tanggal ambil'), sampai = cekTanggal_(d.sampai, 'Rencana kembali');
   if (sampai <= mulai) throw tolak_('Rencana kembali harus setelah tanggal ambil.');
+  cekBukanArsip_(mulai, 'Tanggal ambil', lama ? lama.mulai : null);
   if (malam_(mulai, sampai) > 90) throw tolak_('Paling lama 90 hari dalam satu rental.');
   if (!lama && !adminRole_(sesi) && (mulai < geserHari_(hari, -1) || mulai > geserHari_(hari, 30))) throw tolak_('Tanggal ambil paling lama kemarin dan paling jauh 30 hari lagi.');
   // Harga motor dipakai sebagai patokan; boleh didiskon (atau dinaikkan) asal alasannya ditulis
@@ -184,7 +185,7 @@ function aksiRentalGanti_(d, sesi) {
   sesiRental_(sesi);
   var r = cariRental_(d.id), semua = bacaTabel_('Hs_Rental'), hari = hariIni_();
   if (r.status !== 'sewa') throw tolak_('Hanya rental yang sedang berjalan yang bisa ganti motor.');
-  var mulai = cekTanggal_(d.mulai || hari, 'Tanggal ganti');
+  var mulai = cekBukanArsip_(cekTanggal_(d.mulai || hari, 'Tanggal ganti'), 'Tanggal ganti');
   if (mulai < r.mulai || mulai >= r.sampai) throw tolak_('Tanggal ganti harus di antara ' + r.mulai + ' dan sehari sebelum ' + r.sampai + '.');
   var m = motorHs_().filter(function (x) { return x.id === String(d.motor) && x.aktif !== false; })[0];
   if (!m || m.id === r.motor) throw tolak_('Pilih motor pengganti.');
