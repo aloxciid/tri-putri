@@ -480,6 +480,20 @@
     return h('p.catatan-susulan.isi-lama', 'Angka dari tutup kasir sebelumnya (ditutup ' + x.ditutup + ', dibuka ulang ' + x.dibuka + '). Periksa dan ubah kalau perlu, terutama uang fisik.');
   };
 
+  /**
+   * Ukuran kertas cetak untuk SELURUH dokumen selama mencetak (aturan @page tanpa nama, ditambahkan ke style.css lewat CSSOM karena CSP
+   * melarang <style>). Dulu ukuran ditempel ke lembar cetak saja (halaman bernama); Chrome lalu membuat halaman pertama ukuran bawaan
+   * yang KOSONG sebelum lembar itu. Kembalikan fungsi untuk melepas aturannya.
+   */
+  var KERTAS = { f4: '215mm 330mm', a4: '210mm 297mm', a5: '148mm 210mm' }, TEPI = { f4: '14mm', a4: '12mm', a5: '8mm' };
+  A.kertasCetak = function (kertas) {
+    var k = String(kertas || 'f4').toLowerCase(); if (!KERTAS[k]) k = 'f4';
+    var sh = [].slice.call(document.styleSheets).filter(function (s) { return s.href && /style\.css/.test(s.href); })[0];
+    if (!sh) return function () {};
+    var i = sh.insertRule('@page { size: ' + KERTAS[k] + '; margin: ' + TEPI[k] + '; }', sh.cssRules.length), aturan = sh.cssRules[i];
+    return function () { var j = [].indexOf.call(sh.cssRules, aturan); if (j !== -1) sh.deleteRule(j); };
+  };
+
   /** Pilihan berbentuk tombol. daftar: [[nilai, label], ...]. */
   A.pilihTombol = function (nama, daftar, terpilih, ubah) {
     var w = h('div.segmen', { role: 'radiogroup' }, daftar.map(function (x) {

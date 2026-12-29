@@ -203,10 +203,12 @@
     var lama = document.getElementById('cetak-formulir');
     if (lama) lama.remove();
     lembar.id = 'cetak-formulir';
-    lembar.classList.add('kertas-' + String(kertas || (d && d.kop && d.kop.kertas) || 'F4').toLowerCase());
+    var k = String(kertas || (d && d.kop && d.kop.kertas) || 'F4').toLowerCase();
+    lembar.classList.add('kertas-' + k);
     document.body.append(lembar);
     document.body.classList.add('mencetak');
-    var selesai = function () { document.body.classList.remove('mencetak'); lembar.remove(); window.removeEventListener('afterprint', selesai); };
+    var lepasKertas = A.kertasCetak(k); // ukuran kertas untuk seluruh dokumen, bukan hanya lembar ini (cegah halaman pertama kosong)
+    var selesai = function () { document.body.classList.remove('mencetak'); lembar.remove(); lepasKertas(); window.removeEventListener('afterprint', selesai); };
     window.addEventListener('afterprint', selesai);
     setTimeout(function () { window.print(); }, 150);
   }

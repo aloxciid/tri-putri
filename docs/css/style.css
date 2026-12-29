@@ -183,12 +183,9 @@ dialog::backdrop { background: rgba(20, 16, 8, .55); }
 .kw-ttd { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 20px; text-align: center; }
 .kw-ttd > div { display: grid; justify-items: center; gap: 6px; }
 .kw-ttd .garis-ttd { width: 180px; }
-/* Kertas F4 (215 x 330 mm) untuk formulir dan kwitansi */
-@page f4 { size: 215mm 330mm; margin: 14mm; }
-@page a4 { size: 210mm 297mm; margin: 12mm; }
-@page a5 { size: 148mm 210mm; margin: 8mm; }
+/* Ukuran kertas (F4 215 x 330 mm, A4, A5) dipasang untuk seluruh dokumen saat mencetak oleh A.kertasCetak (inti.js).
+   Jangan pakai halaman bernama (page: f4): Chrome membuat halaman pertama kosong sebelum lembar cetak. */
 @media print {
-  body.mencetak #cetak-formulir.kertas-f4 { page: f4; } body.mencetak #cetak-formulir.kertas-a4 { page: a4; } body.mencetak #cetak-formulir.kertas-a5 { page: a5; }
   body.mencetak #cetak-formulir.kertas-a5 { padding: 0; font-size: 11px; }
 }
 /* PDF: lembar ditata di luar layar selebar isi kertas (96 px/inci) */

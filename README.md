@@ -296,6 +296,7 @@ node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ra
 node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
 node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.000 hari, nomor kartu tidak dipakai ulang, batas sel
 node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
+node tests/e2e-cetak.js             # cetak kwitansi dan formulir tamu F4/A4/A5: 1 halaman, tanpa halaman kosong di depan
 node tests/hari-pertama.test.js     # uji coba semua fitur -> Kosongkan data latihan -> hari pertama sungguhan -> arsip pertama
 node tests/bukaulang.test.js        # buka ulang tutup kasir berurutan, angka lama terisi, catatan hari ini tidak tercampur
 node tests/e2e-bukaulang.js         # buka ulang tutup kasir toko dan gym di HP, formulir terisi otomatis
