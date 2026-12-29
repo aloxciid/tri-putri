@@ -264,5 +264,10 @@ function aksiCekKeamanan_() {
   cek('Arsip bulanan tepat waktu', function () { return tek(['arsip_']); });
   cek('Ruang Google Drive cukup', function () { return tek(['drive_']); });
   cek('Setup sesuai versi kode', function () { return tek(['setup']); });
+  cek('Email teknis bisa terkirim', function () {
+    var x = emailTerakhir_();
+    if (!emailTeknis_()) return 'Alamat email teknis belum diisi di Pengaturan Sistem.';
+    return x && !x.ok ? 'Email "' + x.j + '" ke ' + x.ke + ' gagal dikirim (' + waktuTeks_(x.w) + '): ' + x.e + '. ' + saranEmail_(x.e) : '';
+  });
   return { hasil: hasil };
 }

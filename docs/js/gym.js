@@ -658,6 +658,7 @@
       var bawaan = jamKini < 6 && (!min || kemarin >= min) ? kemarin : d.hariIni;
       if (min && min < bawaan) bawaan = min; // hari yang terlewat ditutup satu per satu
       if (!min && d.tertua && d.tertua < bawaan) bawaan = d.tertua;
+      bawaan = A.tanggalDibukaUlang(d.dibukaUlang, min, d.hariIni) || bawaan; // tanggal yang tadi dibuka ulang ditutup lagi lebih dulu
       var tanggal = h('input', { type: 'date', required: true, max: d.hariIni, min: min || undefined, value: bawaan });
       var fisik = A.uang({ required: true }), setor = A.uang({}, '0'), catatan = h('textarea', { maxlength: 300, rows: 3 }), labelCatatan = A.kolom('Catatan (boleh kosong)', catatan);
       var seharusnya = d.uangKemarin + d.masuk - d.keluar, hasil = h('div.kotak-hasil', { 'aria-live': 'polite' });

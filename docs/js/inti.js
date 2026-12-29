@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.23.2', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.23.3', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -465,6 +465,10 @@
    * Formulir tutup kasir untuk tanggal yang tadi dibuka ulang: isi lagi angka lamanya (hanya isian yang masih kosong).
    * isian: { penjualan, laba, fisik, setor, catatan } (elemen input; yang tidak ada dilewati). Kembalikan keterangan untuk ditampilkan, atau null.
    */
+  /** Tanggal paling awal yang dibuka ulang dan belum ditutup lagi (dipilih otomatis di formulir tutup kasir), atau ''. */
+  A.tanggalDibukaUlang = function (dibuka, min, hariIni) {
+    return Object.keys(dibuka || {}).sort().filter(function (t) { return (!min || t >= min) && t <= hariIni; })[0] || '';
+  };
   A.isiTutupLama = function (dibuka, tanggal, isian) {
     var x = dibuka && dibuka[tanggal];
     if (!x) return null;

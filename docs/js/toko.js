@@ -324,6 +324,7 @@
       // Ada hari yang terlewat: mulai dari hari pertama yang belum ditutup (tutup susulan satu per satu)
       if (min && min < bawaan) bawaan = min;
       if (!min && d.tertua && d.tertua < bawaan) bawaan = d.tertua; // belum pernah tutup kasir: mulai dari catatan paling lama
+      bawaan = A.tanggalDibukaUlang(d.dibukaUlang, min, d.hariIni) || bawaan; // tanggal yang tadi dibuka ulang ditutup lagi lebih dulu
       if (min && min > d.hariIni) return h('div.sempit', h('p.sapaan', 'Hari ini sudah tutup kasir'), h('p', 'Tutup kasir terakhir: ' + A.tglPanjang(d.terakhir) + '. Catatan baru akan masuk ke tutup kasir berikutnya.'));
       var tanggal = h('input', { type: 'date', required: true, value: bawaan, max: d.hariIni, min: min || undefined }), infoSusulan = h('div');
       var penjualan = A.uang({ required: true }), laba = A.uang({ required: true }), fisik = A.uang({ required: true }), setor = A.uang({}, '0');

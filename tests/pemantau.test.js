@@ -56,6 +56,32 @@ cek('kirim email uji ke alamat teknis; email teknis tidak pernah membuat pemberi
   assert.strictEqual(loncengTeknis().length, 0);
 });
 
+cek('email uji gagal (izin / kuota): pesan Google dan saran perbaikannya tampil, hasilnya tercatat di Pengaturan Sistem dan Cek Keamanan', () => {
+  const asli = ctx.MailApp.sendEmail;
+  ctx.MailApp.sendEmail = () => { throw new Error('You do not have permission to call MailApp.sendEmail. Required permissions: https://www.googleapis.com/auth/script.send_mail'); };
+  try {
+    const r = tolak(api('sistemUjiEmail', {}, sa), '', /Google menolak mengirim email: You do not have permission/);
+    assert.match(r.error, /Izin kirim email belum diberikan.*jalankan|Jalankan/);
+    const t = ok(api('sistemAtur', {}, sa)).emailTerakhir; assert.strictEqual(t.ok, false); assert.match(t.e, /permission/); assert.strictEqual(t.ke, 'teknis@contoh.test');
+    const c = ctx.aksiCekKeamanan_().hasil.find((x) => x.judul === 'Email teknis bisa terkirim'); assert.ok(!c.ok); assert.match(c.pesan, /gagal dikirim/);
+    // Email teknis otomatis yang gagal tidak dianggap terkirim: dicoba lagi pada pemeriksaan berikutnya
+    assert.strictEqual(ctx.kirimEmailTeknis_('Uji gagal', ['x'], 'uji_gagal'), false);
+    ctx.MailApp.sendEmail = () => { throw new Error('Service invoked too many times for one day: email.'); };
+    assert.match(tolak(api('sistemUjiEmail', {}, sa)).error, /Kuota email harian Google habis/);
+  } finally { ctx.MailApp.sendEmail = asli; }
+  const a = surat().length;
+  assert.strictEqual(ctx.kirimEmailTeknis_('Uji gagal', ['x'], 'uji_gagal'), true, 'dicoba lagi setelah Google bisa mengirim');
+  assert.strictEqual(suratBaru(a).length, 1);
+  assert.strictEqual(ctx.kirimEmailTeknis_('Uji gagal', ['x'], 'uji_gagal'), false, 'yang sudah terkirim tidak dikirim dua kali dalam 20 jam');
+  // Uji alamat yang baru diketik (belum disimpan); setelah berhasil, Cek Keamanan aman lagi
+  const r2 = ok(api('sistemUjiEmail', { ke: 'Baru@Contoh.test' }, sa)); assert.strictEqual(r2.ke, 'baru@contoh.test');
+  assert.strictEqual(surat()[surat().length - 1].to, 'baru@contoh.test');
+  assert.strictEqual(ok(api('sistemAtur', {}, sa)).emailTeknis, 'teknis@contoh.test', 'menguji tidak menyimpan alamatnya');
+  tolak(api('sistemUjiEmail', { ke: 'bukan email' }, sa), '', /Alamat email tidak valid/);
+  assert.ok(ctx.aksiCekKeamanan_().hasil.find((x) => x.judul === 'Email teknis bisa terkirim').ok);
+  assert.strictEqual(loncengTeknis().length, 0, 'tetap tidak lewat lonceng');
+});
+
 cek('batas angka: rentang divalidasi; kas, kamar, layanan, extend, dan bonus mengikuti pengaturan; profil membawa batasnya', () => {
   tolak(api('sistemSimpan', { batas: { kasMaks: 50000 } }, sa), '', /Pengeluaran kas paling banyak harus/);
   tolak(api('sistemSimpan', { batas: { bonusStaff: 40, bonusAdmin: 31 } }, sa), '', /tidak boleh lebih besar/);

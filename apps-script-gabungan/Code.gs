@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.23.2',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.23.3',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -1392,6 +1392,11 @@ function aksiCekKeamanan_() {
   cek('Arsip bulanan tepat waktu', function () { return tek(['arsip_']); });
   cek('Ruang Google Drive cukup', function () { return tek(['drive_']); });
   cek('Setup sesuai versi kode', function () { return tek(['setup']); });
+  cek('Email teknis bisa terkirim', function () {
+    var x = emailTerakhir_();
+    if (!emailTeknis_()) return 'Alamat email teknis belum diisi di Pengaturan Sistem.';
+    return x && !x.ok ? 'Email "' + x.j + '" ke ' + x.ke + ' gagal dikirim (' + waktuTeks_(x.w) + '): ' + x.e + '. ' + saranEmail_(x.e) : '';
+  });
   return { hasil: hasil };
 }
 
@@ -4372,7 +4377,7 @@ function cekEmail_(v) {
 }
 
 function aksiSistemAtur_() {
-  return { emailTeknis: String(ambilAtur_('sistem.emailTeknis', '') || ''), emailPemilik: emailPemilik_(), batas: semuaBatas_(), bawaan: BATAS_BAWAAN,
+  return { emailTeknis: String(ambilAtur_('sistem.emailTeknis', '') || ''), emailPemilik: emailPemilik_(), emailTerakhir: emailTerakhir_(), batas: semuaBatas_(), bawaan: BATAS_BAWAAN,
     rentang: BATAS_RENTANG, kesehatan: ringkasPemicu_(), drive: infoDrive_() };
 }
 function aksiSistemSimpan_(d, sesi) {
@@ -4400,11 +4405,19 @@ function aksiSistemSimpan_(d, sesi) {
   return aksiSistemAtur_();
 }
 function aksiSistemUjiEmail_(d, sesi) {
-  var ke = emailTeknis_();
+  // Alamat yang sedang diketik (belum disimpan) boleh diuji; kalau kosong, alamat yang tersimpan (atau pemilik akun)
+  var ke = cekEmail_(d.ke) || emailTeknis_();
   if (!ke) throw tolak_('Alamat email teknis belum diisi.');
-  kirimEmailTeknis_('Uji email teknis', ['Ini email uji dari aplikasi Tri Putri. Kalau email ini sampai, pemberitahuan teknis (Drive hampir penuh, backup atau arsip tidak jalan, dan sebagainya) akan dikirim ke alamat ini.'], null, true);
+  try {
+    kirimEmail_(ke, 'Uji email teknis', ['Ini email uji dari aplikasi Tri Putri. Kalau email ini sampai, pemberitahuan teknis (Drive hampir penuh, backup atau arsip tidak jalan, dan sebagainya) akan dikirim ke alamat ini.']);
+  } catch (e) {
+    catatEmail_(ke, 'Uji email teknis', e);
+    catat_(sesi, 'SISTEM_UJI_EMAIL', ke + ' GAGAL: ' + String(e.message || e).slice(0, 150));
+    throw tolak_('Google menolak mengirim email: ' + String(e.message || e).slice(0, 200) + '. ' + saranEmail_(e));
+  }
+  catatEmail_(ke, 'Uji email teknis', null);
   catat_(sesi, 'SISTEM_UJI_EMAIL', ke);
-  return { ke: ke };
+  return { ke: ke, sisaKuota: sisaKuotaEmail_() };
 }
 
 // ---------- Email teknis ----------
@@ -4412,24 +4425,47 @@ function aksiSistemUjiEmail_(d, sesi) {
 function kirimEmailTeknis_(judul, baris, kunci, paksa) {
   var ke = emailTeknis_();
   if (!ke) return false;
+  var catat = {};
   if (kunci && !paksa) {
-    var catat = {}; try { catat = JSON.parse(props_().getProperty('EMAIL_TEKNIS') || '{}'); } catch (e) { catat = {}; }
+    try { catat = JSON.parse(props_().getProperty('EMAIL_TEKNIS') || '{}'); } catch (e) { catat = {}; }
     if (catat[kunci] && Date.now() - catat[kunci] < 20 * 3600000) return false;
+  }
+  try { kirimEmail_(ke, judul, baris); catatEmail_(ke, judul, null); }
+  catch (e) { console.error(e); catatEmail_(ke, judul, e); return false; } // tidak bisa diemail: tampil di Pengaturan Sistem dan Cek Keamanan; dicoba lagi nanti
+  if (kunci && !paksa) {
+    // Baru dicatat setelah benar-benar terkirim. Simpan paling banyak 30 kunci terbaru (properti punya batas ukuran)
     catat[kunci] = Date.now();
-    // Simpan paling banyak 30 kunci terbaru (properti punya batas ukuran)
     var urut = Object.keys(catat).sort(function (a, b) { return catat[b] - catat[a]; }).slice(0, 30), kecil = {};
     urut.forEach(function (k) { kecil[k] = catat[k]; });
     props_().setProperty('EMAIL_TEKNIS', JSON.stringify(kecil));
   }
+  return true;
+}
+
+/** Kirim satu email teknis. Galat dari Google diteruskan (tidak ditelan). */
+function kirimEmail_(ke, judul, baris) {
   var html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1c1a15;max-width:640px">' +
     '<h2 style="margin:0 0 12px">' + escHtml_(judul) + '</h2>' +
     baris.map(function (p) { return '<p style="margin:0 0 10px">' + escHtml_(p) + '</p>'; }).join('') +
     '<p style="color:#67625a;font-size:13px;margin-top:18px">Email teknis otomatis dari aplikasi Tri Putri (' + waktuTeks_(Date.now()) + ' WITA). ' +
     'Alamat penerima diatur superadmin di menu Sistem, Pengaturan Sistem.</p></div>';
-  try {
-    MailApp.sendEmail({ to: ke, subject: '[Tri Putri teknis] ' + judul, htmlBody: html, body: judul + '\n\n' + baris.join('\n\n') });
-    return true;
-  } catch (e) { console.error(e); return false; }
+  MailApp.sendEmail({ to: ke, subject: '[Tri Putri teknis] ' + judul, htmlBody: html, body: judul + '\n\n' + baris.join('\n\n') });
+}
+/** Hasil email teknis terakhir (berhasil/gagal) disimpan, supaya kegagalan mengirim email tetap kelihatan di aplikasi. */
+function catatEmail_(ke, judul, galat) {
+  var x = { w: Date.now(), ke: ke, j: String(judul).slice(0, 80), ok: !galat };
+  if (galat) x.e = String(galat.message || galat).slice(0, 200);
+  props_().setProperty('EMAIL_TERAKHIR', JSON.stringify(x));
+}
+function emailTerakhir_() { try { return JSON.parse(props_().getProperty('EMAIL_TERAKHIR') || 'null'); } catch (e) { return null; } }
+function sisaKuotaEmail_() { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return null; } }
+/** Saran perbaikan menurut pesan galat Google. */
+function saranEmail_(e) {
+  var m = String((e && e.message) || e);
+  if (/permission|izin|authori[sz]|otorisasi|scope/i.test(m)) return 'Izin kirim email belum diberikan. Buka editor Apps Script, pilih fungsi setup, klik Jalankan, lalu setujui semua izin (termasuk "Kirim email atas nama Anda"). Setelah itu Deploy > Manage deployments > New version.';
+  if (/quota|kuota|too many|limit/i.test(m)) return 'Kuota email harian Google habis (akun Gmail biasa: 100 email per hari). Coba lagi besok.';
+  if (/invalid|tidak valid|recipient/i.test(m)) return 'Periksa lagi alamat emailnya.';
+  return 'Coba lagi beberapa menit lagi. Kalau tetap gagal, buka editor Apps Script > Executions untuk melihat rinciannya.';
 }
 
 // ---------- Catatan pemicu ----------

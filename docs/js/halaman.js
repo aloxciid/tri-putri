@@ -421,6 +421,13 @@
       }, 'bahaya'));
   }
 
+  /** Hasil email teknis terakhir: kegagalan mengirim email harus kelihatan di aplikasi (tidak bisa diberitahukan lewat email). */
+  function statusEmail(x) {
+    if (!x) return h('p.redup.status-email', 'Belum ada email teknis yang dikirim. Email hanya dikirim kalau ada masalah, atau saat Anda menekan Kirim email uji.');
+    return h('p.status-email' + (x.ok ? '.redup' : '.galat'), x.ok ? 'Email terakhir terkirim ' + A.waktuMs(x.w) + ': "' + x.j + '" ke ' + x.ke + '.'
+      : 'Email terakhir GAGAL ' + A.waktuMs(x.w) + ' ("' + x.j + '" ke ' + x.ke + '): ' + x.e);
+  }
+
   /** Pengaturan Sistem (superadmin): email teknis, keadaan pemicu otomatis dan Drive, batas angka yang dulu tertanam di kode. */
   P.sistem = { nama: 'Pengaturan Sistem', label: 'Pengaturan sistem', grup: 'Sistem', urut: 74, role: ['superadmin'], isi: function () {
     return A.api('sistemAtur').then(function (d) {
@@ -433,9 +440,15 @@
         }),
         h('button', { type: 'button', onclick: function (e) {
           var b = e.currentTarget; b.disabled = true;
-          A.api('sistemUjiEmail').then(function (x) { A.pesan('Email uji dikirim ke ' + x.ke + '. Periksa juga folder Spam.'); }, function (er) { A.pesan(er.message, true); })
-            .then(function () { b.disabled = false; });
-        } }, 'Kirim email uji'));
+          // Alamat yang sedang diketik ikut diuji walaupun belum disimpan
+          A.api('sistemUjiEmail', { ke: email.value.trim() }).then(function (x) {
+            A.dialog('Email uji terkirim', h('div', h('p', 'Google sudah menerima email uji ke ', h('b', x.ke), '. Biasanya sampai dalam 1–2 menit. Periksa kotak masuk, folder Spam, dan tab Promosi/Pembaruan.'),
+              email.value.trim() && email.value.trim().toLowerCase() !== d.emailTeknis && h('p.awas-teks', 'Alamat ini belum disimpan. Tekan Simpan email supaya pemberitahuan teknis dikirim ke sini.'),
+              x.sisaKuota !== null && x.sisaKuota !== undefined && h('p.redup', 'Sisa kuota email Google hari ini: ' + x.sisaKuota + '.')));
+            segarkan();
+          }, function (er) { A.dialog('Email uji gagal', h('p.galat', er.message)); segarkan(); }).then(function () { b.disabled = false; });
+        } }, 'Kirim email uji'),
+        statusEmail(d.emailTerakhir));
       var lama = function (ms) { return ms ? A.waktuMs(ms) : 'belum pernah'; };
       var bagianStatus = h('section.kartu-ringkas.sistem-status', h('h3', A.ikon('jam'), 'Berjalan otomatis'),
         h('ul.daftar.cek-daftar', d.kesehatan.map(function (p) {
@@ -480,7 +493,8 @@
       [/Pemicu otomatis/, 'otomatis', 'Arsip bulanan, backup mingguan, email rekap, dan pengingat terpasang dan berhasil berjalan sesuai jadwal.', 'Buka editor Apps Script, jalankan setup, lalu setujui izinnya. Rincian ada di menu Pengaturan Sistem.'],
       [/Arsip bulanan tepat/, 'otomatis', 'Bulan yang sudah lewat sudah dipindah ke file arsip tepat waktu.', 'Buka Arsip & Backup lalu tekan Arsipkan sekarang.'],
       [/Ruang Google Drive/, 'drive', 'Ruang Google Drive akun pemilik masih cukup (di bawah 85%).', 'Kosongkan sampah Drive dan Gmail, hapus file yang tidak dipakai, atau tambah penyimpanan Google One.'],
-      [/Setup sesuai/, 'otomatis', 'Fungsi setup sudah dijalankan untuk kode yang terpasang, jadi kolom data di Sheets sesuai.', 'Buka editor Apps Script, pilih fungsi setup, lalu klik Jalankan.']
+      [/Setup sesuai/, 'otomatis', 'Fungsi setup sudah dijalankan untuk kode yang terpasang, jadi kolom data di Sheets sesuai.', 'Buka editor Apps Script, pilih fungsi setup, lalu klik Jalankan.'],
+      [/Email teknis bisa/, 'perisai', 'Email teknis terakhir berhasil dikirim Google ke alamat di Pengaturan Sistem.', 'Buka Pengaturan Sistem, periksa alamatnya, lalu tekan Kirim email uji untuk melihat pesan dari Google.']
     ];
     var KELOMPOK = [['drive', 'Data di Google Drive', 'kotak'], ['utuh', 'Keutuhan data', 'perisai'], ['akun', 'Akun', 'akun'], ['otomatis', 'Berjalan otomatis', 'jam'], ['lain', 'Lainnya', 'atur']];
     return A.api('cekKeamanan').then(function (r) {

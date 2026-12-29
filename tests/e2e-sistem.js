@@ -48,8 +48,26 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     await p.getByLabel('Alamat email').fill('teknis@contoh.test'); await p.click('button:text-is("Simpan email")'); await konfirmasi();
     await p.waitForSelector('text=Email teknis disimpan.'); await siap();
     assert.strictEqual(await p.getByLabel('Alamat email').inputValue(), 'teknis@contoh.test');
-    const a = m.gas.surat.length; await p.click('button:text-is("Kirim email uji")'); await p.waitForSelector('text=Email uji dikirim ke teknis@contoh.test');
+    const a = m.gas.surat.length; await p.click('button:text-is("Kirim email uji")');
+    await p.locator('dialog:has-text("Email uji terkirim")').waitFor(); assert.match(await p.locator('dialog').last().innerText(), /teknis@contoh\.test[\s\S]*Spam/);
     assert.strictEqual(m.gas.surat.length, a + 1); assert.strictEqual(m.gas.surat[a].to, 'teknis@contoh.test');
+    await p.locator('dialog .dialog-kepala button').last().click(); await siap();
+    await p.locator('.status-email:has-text("Email terakhir terkirim")').waitFor();
+  });
+
+  await cek('email uji ditolak Google (izin belum diberikan): jendela menjelaskan pesan dan cara memperbaikinya; status merah di halaman', async () => {
+    const asli = m.ctx.MailApp.sendEmail;
+    m.ctx.MailApp.sendEmail = () => { throw new Error('You do not have permission to call MailApp.sendEmail'); };
+    try {
+      await p.click('button:text-is("Kirim email uji")');
+      await p.locator('dialog:has-text("Email uji gagal")').waitFor();
+      assert.match(await p.locator('dialog').last().innerText(), /Google menolak[\s\S]*fungsi setup/);
+      await p.screenshot({ path: path.join(OUT, 'sistem-email-gagal.png') });
+      await p.locator('dialog .dialog-kepala button').last().click(); await siap();
+      await p.locator('.status-email.galat:has-text("GAGAL")').waitFor();
+    } finally { m.ctx.MailApp.sendEmail = asli; }
+    await p.click('button:text-is("Kirim email uji")'); await p.locator('dialog:has-text("Email uji terkirim")').waitFor();
+    await p.locator('dialog .dialog-kepala button').last().click();
   });
 
   await cek('batas angka: ubah pengeluaran kas maksimal jadi Rp10.000.000; nilai tidak masuk akal ditolak', async () => {
