@@ -1469,3 +1469,11 @@ dialog.dialog-galeri { width: min(920px, calc(100vw - 24px)); }
 .lipat-susulan > summary { cursor: pointer; color: var(--emas2); font-weight: 600; padding: 6px 0; }
 .lipat-susulan[open] > summary { margin-bottom: 6px; }
 .daftar-susulan { margin-top: 18px; }
+
+/* Beranda: member gym */
+.member-beranda { margin-top: 16px; }
+.member-angka { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin: 2px 0 10px; }
+.member-angka b { font-size: 30px; line-height: 1; }
+.member-judul { margin: 0 0 4px; font-size: 14px; }
+.daftar.member-segera { margin: 0; }
+.daftar.member-segera li.member-baris { padding: 10px 0; }

@@ -79,6 +79,16 @@ function saringHariIni_(H, unit) {
   return x;
 }
 
+/** Beranda: jumlah member gym aktif dan yang masa aktifnya paling cepat berakhir (5 teratas). */
+function ringkasMember_(hari) {
+  var aktif = bacaTabel_('Gym_Member').map(function (m) { return publikMember_(m, hari); }).filter(function (m) { return m.aktif; })
+    .sort(function (a, b) { return a.sampai.localeCompare(b.sampai) || (a.nama < b.nama ? -1 : 1); });
+  return {
+    aktif: aktif.length, segera: aktif.filter(function (m) { return m.sisa <= 7; }).length,
+    terdekat: aktif.slice(0, 5).map(function (m) { return { nomor: m.nomor, nama: m.nama, kategoriNama: m.kategoriNama, sampai: m.sampai, sisa: m.sisa, hp: m.hp }; })
+  };
+}
+
 /** Keadaan hari ini di ketiga unit. */
 function laporanHariIni_() {
   var hari = hariIni_(), akhir = terakhirToko_(), buka = transaksiTerbuka_();
@@ -93,7 +103,8 @@ function laporanHariIni_() {
   return {
     tanggal: hari, tutup: keadaanTutup_(),
     toko: { terakhir: akhir.tanggal, catatan: buka.length, kas: (Number(akhir.sisa) || 0) + buka.reduce(function (a, t) { return a + efekKas_(t); }, 0) },
-    gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum'; }).reduce(function (a, x) { return a + Number(x.harga); }, 0) },
+    gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum'; }).reduce(function (a, x) { return a + Number(x.harga); }, 0),
+      member: ringkasMember_(hari) },
     homestay: { terisi: Object.keys(terisi).length, kamar: kamar.length, sisa: sisa,
       uang: bayar.filter(function (b) { return b.tanggal === hari; }).reduce(function (a, b) { return a + Number(b.jumlah); }, 0) }
   };

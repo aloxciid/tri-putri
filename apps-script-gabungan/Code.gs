@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.22.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.23.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -232,7 +232,12 @@ function amanSel_(v) {
 }
 
 function keBaris_(nama, o) {
-  return SKEMA[nama].map(function (k) { return amanSel_(o[k]); });
+  return SKEMA[nama].map(function (k) {
+    var s = amanSel_(o[k]);
+    // Satu sel Google Sheets maksimal 50.000 karakter; tanpa ini penyimpanan gagal dengan pesan yang tidak jelas
+    if (s.length > 50000) throw tolak_('Isian terlalu panjang untuk disimpan (' + nama + ', ' + k + ': ' + s.length + ' karakter, maksimal 50.000).');
+    return s;
+  });
 }
 
 function sheet_(nama, ss) {
@@ -1228,7 +1233,18 @@ function arsipkanSemua_(user) {
 }
 
 /** Pemicu tanggal 5. */
-function arsipOtomatis() { return jalankanPemicu_('arsipOtomatis', function () { return denganKunci_(function () { return arsipkanSemua_(SISTEM); }); }); }
+function arsipOtomatis() {
+  return jalankanPemicu_('arsipOtomatis', function () {
+    return denganKunci_(function () {
+      var h = arsipkanSemua_(SISTEM);
+      // Arsip sudah selesai; kalau penghapusan data lama gagal, cukup dilaporkan (dicoba lagi bulan depan)
+      try { hapusDataLama_(SISTEM); } catch (e) {
+        kirimEmailTeknis_('Hapus data lama gagal', ['Arsip bulanan sudah selesai, tapi penghapusan member gym dan pelanggan bon yang tidak aktif 1.000 hari gagal: ' + (e.message || e) + '.', 'Tidak ada data yang hilang. Akan dicoba lagi saat arsip bulan depan.'], 'hapus_lama');
+      }
+      return h;
+    });
+  });
+}
 
 /** Pemicu mingguan. */
 function backupMingguan() {
@@ -1290,6 +1306,7 @@ function aksiKosongkanLatihan_(d, sesi) {
   setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });
   setAtur_('gym.terakhir', { tanggal: '', sisa: 0, id: '' });
   props_().deleteProperty('NOTIF_MEMBER'); // lonceng latihan ikut bersih; member baru diingatkan dari awal
+  props_().deleteProperty('GYM_NOMOR');    // nomor kartu member sungguhan mulai dari 0001
   var total = Object.keys(jumlah).reduce(function (a, t) { return a + jumlah[t]; }, 0);
   catat_(sesi, 'KOSONGKAN_LATIHAN', total + ' baris dipindah ke ' + nama + ': ' + Object.keys(jumlah).map(function (t) { return t + ' ' + jumlah[t]; }).join(', ').slice(0, 220));
   return { total: total, jumlah: jumlah, file: nama };
@@ -1306,6 +1323,7 @@ function aksiDaftarArsip_() {
 
 function aksiArsipkan_(d, sesi) {
   var h = arsipkanSemua_(sesi);
+  if (h.length) hapusDataLama_(sesi);
   if (!h.length) throw tolak_('Belum ada bulan yang bisa diarsip.');
   return { hasil: h };
 }
@@ -2138,10 +2156,79 @@ function publikMember_(m, hariIni) {
   return { id: m.id, nomor: m.nomor || '', nama: m.nama, kategori: m.kategori, kategoriNama: GYM_KATEGORI[m.kategori] || m.kategori, hp: m.hp, sampai: m.sampai, sisa: Math.max(0, sisa), aktif: sisa > 0, catatan: m.catatan };
 }
 
-/** Nomor member pendek untuk kartu (0001, 0002, ...): urut, tidak dipakai ulang. */
+/**
+ * Nomor member pendek untuk kartu (0001, 0002, ...): urut, tidak dipakai ulang. Nomor terakhir juga disimpan (GYM_NOMOR), karena member
+ * lama bisa dihapus otomatis: tanpa itu, nomor member terbesar yang dihapus akan dipakai lagi dan kartu lamanya mengenai orang lain.
+ */
 function nomorMemberBaru_(daftar) {
-  var maks = (daftar || bacaTabel_('Gym_Member')).reduce(function (a, m) { return Math.max(a, Number(m.nomor) || 0); }, 0);
+  var maks = (daftar || bacaTabel_('Gym_Member')).reduce(function (a, m) { return Math.max(a, Number(m.nomor) || 0); }, Number(props_().getProperty('GYM_NOMOR')) || 0);
+  props_().setProperty('GYM_NOMOR', String(maks + 1));
   return ('000' + (maks + 1)).slice(-Math.max(4, String(maks + 1).length));
+}
+
+// ---------- Hapus otomatis member yang tidak aktif 1.000 hari ----------
+// Berjalan bersama arsip bulanan (tanggal 5). Yang dihapus: masa aktifnya habis (atau belum pernah punya paket dan didaftarkan) lebih dari
+// 1.000 hari lalu, dan tidak punya catatan lagi di database utama (misalnya paket yang belum dibayar). Sebelum dihapus, datanya disalin ke
+// sheet Gym_Member di file arsip bulan terbaru, jadi masih bisa dilihat pemilik di Google Drive. Nomor kartunya tidak dipakai ulang.
+// Pelanggan bon yang lunas diperlakukan sama (sheet Toko_Pelanggan di file arsip).
+var MEMBER_HAPUS_HARI = 1000;
+function memberUntukDihapus_(hari) {
+  var batas = geserHari_(hari, -MEMBER_HAPUS_HARI);
+  var calon = bacaTabel_('Gym_Member').filter(function (m) {
+    var akhir = m.sampai || String(m.dibuat).slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(akhir) && akhir < batas && String(m.dibuat).slice(0, 10) < batas;
+  });
+  if (!calon.length) return [];
+  var id = {}, dipakai = {};
+  calon.forEach(function (m) { id[m.id] = true; });
+  barisCocok_('Gym_Kunjungan', 'memberId', function (v) { return v !== '' && id[v]; }).forEach(function (k) { dipakai[k.memberId] = true; });
+  return calon.filter(function (m) { return !dipakai[m.id]; });
+}
+/**
+ * Pelanggan bon yang sudah lunas dan tidak ada catatan 1.000 hari (termasuk tagihan kamar tamu homestay yang sudah selesai). Kalau orang itu
+ * berbelanja bon lagi, dibuat pelanggan baru dengan namanya.
+ */
+function pelangganUntukDihapus_(hari) {
+  var batas = geserHari_(hari, -MEMBER_HAPUS_HARI);
+  var calon = bacaTabel_('Toko_Pelanggan').filter(function (p) { return Number(p.saldo) === 0 && /^\d{4}-\d{2}-\d{2}/.test(p.diubah) && String(p.diubah).slice(0, 10) < batas; });
+  if (!calon.length) return [];
+  var nama = {}, dipakai = {};
+  calon.forEach(function (p) { nama[String(p.nama).toLowerCase()] = true; });
+  barisCocok_('Toko_Transaksi', 'nama', function (v) { return nama[String(v).toLowerCase()]; }).forEach(function (t) { dipakai[String(t.nama).toLowerCase()] = true; });
+  return calon.filter(function (p) { return !dipakai[String(p.nama).toLowerCase()]; });
+}
+
+/** Salin baris ke file arsip (sheet bernama sama), pastikan salinannya sama persis, baru hapus dari database utama. */
+function pindahKeArsip_(tabel, rows, ss) {
+  if (!rows.length) return 0;
+  siapkanSheet_(ss, tabel);
+  var ada = {};
+  bacaTabel_(tabel, ss).forEach(function (x) { ada[x.id] = true; });
+  tambahBaris_(tabel, rows.filter(function (x) { return !ada[x.id]; }), ss);
+  SpreadsheetApp.flush();
+  var salinan = {};
+  bacaTabel_(tabel, ss).forEach(function (x) { salinan[x.id] = isiBaris_(tabel, x); });
+  rows.forEach(function (x) { if (salinan[x.id] !== isiBaris_(tabel, x)) throw new Error('Salinan ' + tabel + ' ' + x.nama + ' di arsip tidak sama. Data tidak dihapus.'); });
+  hapusBaris_(tabel, rows);
+  return rows.length;
+}
+
+/** Bersama arsip bulanan: hapus member gym dan pelanggan bon lunas yang tidak aktif 1.000 hari (salinannya di file arsip bulan terbaru). */
+function hapusDataLama_(user) {
+  var hari = hariIni_(), member = memberUntukDihapus_(hari), pelanggan = pelangganUntukDihapus_(hari);
+  if (!member.length && !pelanggan.length) return { member: 0, pelanggan: 0 };
+  var idx = bacaTabel_('Arsip_Index').sort(function (a, b) { return a.bulan < b.bulan ? 1 : -1; })[0];
+  if (!idx) return { member: 0, pelanggan: 0 }; // belum ada file arsip untuk menyimpan salinannya: tunggu arsip berikutnya
+  var ss = bukaSS_(idx.fileId), h = { member: 0, pelanggan: 0 };
+  if (member.length) {
+    // Nomor kartu terbesar dicatat dulu supaya tidak dipakai ulang
+    var maks = bacaTabel_('Gym_Member').reduce(function (a, m) { return Math.max(a, Number(m.nomor) || 0); }, Number(props_().getProperty('GYM_NOMOR')) || 0);
+    props_().setProperty('GYM_NOMOR', String(maks));
+    h.member = pindahKeArsip_('Gym_Member', member, ss);
+  }
+  h.pelanggan = pindahKeArsip_('Toko_Pelanggan', pelanggan, ss);
+  catat_(user, 'HAPUS_DATA_LAMA', 'Tidak aktif lebih dari ' + MEMBER_HAPUS_HARI + ' hari: ' + h.member + ' member gym, ' + h.pelanggan + ' pelanggan bon lunas. Salinannya di Arsip_' + idx.bulan);
+  return h;
 }
 
 /** Sekali (v2.11): member lama diberi nomor menurut urutan daftar. */
@@ -4102,6 +4189,16 @@ function saringHariIni_(H, unit) {
   return x;
 }
 
+/** Beranda: jumlah member gym aktif dan yang masa aktifnya paling cepat berakhir (5 teratas). */
+function ringkasMember_(hari) {
+  var aktif = bacaTabel_('Gym_Member').map(function (m) { return publikMember_(m, hari); }).filter(function (m) { return m.aktif; })
+    .sort(function (a, b) { return a.sampai.localeCompare(b.sampai) || (a.nama < b.nama ? -1 : 1); });
+  return {
+    aktif: aktif.length, segera: aktif.filter(function (m) { return m.sisa <= 7; }).length,
+    terdekat: aktif.slice(0, 5).map(function (m) { return { nomor: m.nomor, nama: m.nama, kategoriNama: m.kategoriNama, sampai: m.sampai, sisa: m.sisa, hp: m.hp }; })
+  };
+}
+
 /** Keadaan hari ini di ketiga unit. */
 function laporanHariIni_() {
   var hari = hariIni_(), akhir = terakhirToko_(), buka = transaksiTerbuka_();
@@ -4116,7 +4213,8 @@ function laporanHariIni_() {
   return {
     tanggal: hari, tutup: keadaanTutup_(),
     toko: { terakhir: akhir.tanggal, catatan: buka.length, kas: (Number(akhir.sisa) || 0) + buka.reduce(function (a, t) { return a + efekKas_(t); }, 0) },
-    gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum'; }).reduce(function (a, x) { return a + Number(x.harga); }, 0) },
+    gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum'; }).reduce(function (a, x) { return a + Number(x.harga); }, 0),
+      member: ringkasMember_(hari) },
     homestay: { terisi: Object.keys(terisi).length, kamar: kamar.length, sisa: sisa,
       uang: bayar.filter(function (b) { return b.tanggal === hari; }).reduce(function (a, b) { return a + Number(b.jumlah); }, 0) }
   };

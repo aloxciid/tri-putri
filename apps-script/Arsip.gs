@@ -113,7 +113,18 @@ function arsipkanSemua_(user) {
 }
 
 /** Pemicu tanggal 5. */
-function arsipOtomatis() { return jalankanPemicu_('arsipOtomatis', function () { return denganKunci_(function () { return arsipkanSemua_(SISTEM); }); }); }
+function arsipOtomatis() {
+  return jalankanPemicu_('arsipOtomatis', function () {
+    return denganKunci_(function () {
+      var h = arsipkanSemua_(SISTEM);
+      // Arsip sudah selesai; kalau penghapusan data lama gagal, cukup dilaporkan (dicoba lagi bulan depan)
+      try { hapusDataLama_(SISTEM); } catch (e) {
+        kirimEmailTeknis_('Hapus data lama gagal', ['Arsip bulanan sudah selesai, tapi penghapusan member gym dan pelanggan bon yang tidak aktif 1.000 hari gagal: ' + (e.message || e) + '.', 'Tidak ada data yang hilang. Akan dicoba lagi saat arsip bulan depan.'], 'hapus_lama');
+      }
+      return h;
+    });
+  });
+}
 
 /** Pemicu mingguan. */
 function backupMingguan() {
@@ -175,6 +186,7 @@ function aksiKosongkanLatihan_(d, sesi) {
   setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });
   setAtur_('gym.terakhir', { tanggal: '', sisa: 0, id: '' });
   props_().deleteProperty('NOTIF_MEMBER'); // lonceng latihan ikut bersih; member baru diingatkan dari awal
+  props_().deleteProperty('GYM_NOMOR');    // nomor kartu member sungguhan mulai dari 0001
   var total = Object.keys(jumlah).reduce(function (a, t) { return a + jumlah[t]; }, 0);
   catat_(sesi, 'KOSONGKAN_LATIHAN', total + ' baris dipindah ke ' + nama + ': ' + Object.keys(jumlah).map(function (t) { return t + ' ' + jumlah[t]; }).join(', ').slice(0, 220));
   return { total: total, jumlah: jumlah, file: nama };
@@ -191,6 +203,7 @@ function aksiDaftarArsip_() {
 
 function aksiArsipkan_(d, sesi) {
   var h = arsipkanSemua_(sesi);
+  if (h.length) hapusDataLama_(sesi);
   if (!h.length) throw tolak_('Belum ada bulan yang bisa diarsip.');
   return { hasil: h };
 }

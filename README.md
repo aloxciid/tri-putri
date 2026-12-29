@@ -195,6 +195,8 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Kosongkan data latihan** ikut membersihkan lonceng.
 - **Data yang terus bertambah tetap ringan**: Kasir Gym dan Daftar Member hanya memuat member aktif dan yang habis kurang dari setahun (6.000 member: 141 KB, sebelumnya 1 MB). Member lama dicari di server lewat nama, nomor, atau HP (kotak "Member lama", formulir daftar member, Scan kartu, tautan kartu). Daftar member baru dengan nama member lama memakai data lamanya, jadi tidak terdaftar dua kali. Halaman Bon hanya memuat pelanggan yang masih punya bon atau aktif dalam 2 tahun terakhir.
 - **Penjaga setup**: kalau kode baru menambah kolom tapi setup belum dijalankan, penyimpanan dan pemicu otomatis ditolak (membaca tetap bisa) dan email teknis dikirim, supaya data tidak masuk ke kolom yang salah. Semua pembaca membaca kolom menurut judulnya.
+- **Hapus otomatis data tidak aktif 1.000 hari** (bersama arsip bulanan tanggal 5): member gym yang masa aktifnya habis (atau yang didaftarkan tanpa paket) lebih dari 1.000 hari lalu, dan pelanggan bon yang sudah lunas dan tidak ada catatan lebih dari 1.000 hari. Yang masih punya catatan di database utama (paket belum dibayar, catatan toko yang belum diarsip) tidak dihapus. Sebelum dihapus, datanya disalin ke sheet `Gym_Member` / `Toko_Pelanggan` di file arsip bulan terbaru dan dicocokkan dulu; kalau salinannya tidak sama, tidak ada yang dihapus. Nomor kartu member yang dihapus tidak dipakai lagi. Tercatat di Log Aktivitas (`HAPUS_DATA_LAMA`).
+- Isian yang lebih dari 50.000 karakter (batas satu sel Google Sheets) ditolak dengan pesan yang jelas.
 - Batas jumlah kamar paling banyak 150, karena daftar kamar disimpan di satu sel Google Sheets (maksimal 50.000 karakter).
 - Aturan untuk versi berikutnya: jangan mengubah arti kunci rekap yang sudah ada (tambah kunci baru), lalu jalankan Hitung ulang rekap kalau rumus laporan berubah.
 
@@ -275,6 +277,8 @@ node tests/susulan.test.js          # catat susulan semua jenis catatan, batas t
 node tests/e2e-susulan.js           # catat susulan dan jam closing di HP
 node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ramai lupa tutup kasir, batas sel kamar, penjaga setup
 node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
+node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.000 hari, nomor kartu tidak dipakai ulang, batas sel
+node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
 node tests/server.js         # coba di http://localhost:8080
 ```
 

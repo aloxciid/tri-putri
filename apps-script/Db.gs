@@ -107,7 +107,12 @@ function amanSel_(v) {
 }
 
 function keBaris_(nama, o) {
-  return SKEMA[nama].map(function (k) { return amanSel_(o[k]); });
+  return SKEMA[nama].map(function (k) {
+    var s = amanSel_(o[k]);
+    // Satu sel Google Sheets maksimal 50.000 karakter; tanpa ini penyimpanan gagal dengan pesan yang tidak jelas
+    if (s.length > 50000) throw tolak_('Isian terlalu panjang untuk disimpan (' + nama + ', ' + k + ': ' + s.length + ' karakter, maksimal 50.000).');
+    return s;
+  });
 }
 
 function sheet_(nama, ss) {

@@ -69,6 +69,20 @@
       var kartuUnit = function (kelas, ikon, nama, ke, isi) {
         return h('section.unit-beranda.' + kelas, h('div.unit-kepala', h('h2', A.ikon(ikon), nama), boleh(ke) && h('button.polos.unit-buka', buka(ke), 'Buka ›')), h('div.metrik-grid', isi));
       };
+      // Member gym: jumlah aktif dan yang paling cepat berakhir (ketuk untuk membuka detail member)
+      var kartuMember = function (M) {
+        var bukaMember = function (m) { return boleh('gymMember') ? function () { A.cariMemberAwal = m.nomor; A.buka('gymMember'); } : null; };
+        return h('section.unit-beranda.gym.member-beranda',
+          h('div.unit-kepala', h('h2', A.ikon('orang'), 'Member gym'), boleh('gymMember') && h('button.polos.unit-buka', buka('gymMember'), 'Daftar member ›')),
+          h('div.member-angka', h('b', String(M.aktif)), h('span', 'member aktif'), M.segera > 0 && h('span.tanda.awas', M.segera + ' berakhir dalam 7 hari')),
+          M.terdekat.length ? [h('p.redup.member-judul', 'Paling cepat berakhir'),
+            h('ul.daftar.member-segera', M.terdekat.map(function (m) {
+              var f = bukaMember(m);
+              return h('li.member-baris' + (f ? '.klik' : ''), f ? { tabindex: 0, role: 'button', onclick: f, onkeydown: function (e) { if (e.key === 'Enter') f(); } } : {},
+                h('div.member-info', h('b', m.nama, m.nomor && h('span.no-member', 'No. ' + m.nomor)), h('span.redup', m.kategoriNama + ' · s.d. ' + tglPendek(m.sampai))),
+                h('span.tanda.' + (m.sisa <= 7 ? 'awas' : 'baik'), m.sisa === 1 ? 'hari terakhir' : 'sisa ' + m.sisa + ' hari'));
+            }))] : h('p.redup', 'Belum ada member aktif.'));
+      };
       var ubin = function (kelas, judul, nilai, ket, ke) {
         return h('button.ubin-laporan.' + kelas, buka(ke), h('span', judul), h('b' + (nilai < 0 ? '.rugi' : ''), A.rp(nilai)), h('small', ket));
       };
@@ -93,6 +107,7 @@
               h('span.metrik-ket', H.homestay.kamar ? persen + '% terisi' : 'belum ada kamar')),
             metrik('Uang masuk', A.rp(H.homestay.uang), 'hari ini', 'hsTamu'),
             metrik('Belum lunas', A.rp(H.homestay.sisa), H.homestay.sisa ? 'sisa tagihan' : 'semua lunas', 'hsTamu', H.homestay.sisa ? '.awas' : '')])),
+        ada('gym') && H.gym.member && kartuMember(H.gym.member),
         h('h2.subjudul', 'Rekap ' + A.namaBulan(b.lalu.bulan)),
         h('div.rekap-beranda',
           h('button.pahlawan.beranda-lalu', { type: 'button', onclick: function () { A.buka('laporan'); } },

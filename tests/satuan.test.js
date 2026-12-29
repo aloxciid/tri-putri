@@ -64,7 +64,8 @@ cek('nomor kartu member: urut untuk member baru, member lama diberi nomor oleh s
   assert.strictEqual(ok(api('gymSimpan', { memberId: anna.id, kategori: 'foreigner', paket: p.id, mulai: '2027-06-17', metode: 'tf' }, gym())).kartu.nomor, '0001');
   // Member lama (sebelum v2.11) tanpa nomor: setup memberi nomor berikutnya menurut urutan daftar
   const lama = tabel('Gym_Member').find((x) => x.nama === 'Budi'); lama.nomor = ''; ctx.ubahBaris_('Gym_Member', lama);
-  ctx.setup(); assert.strictEqual(tabel('Gym_Member').find((x) => x.nama === 'Budi').nomor, '0002');
+  // Nomor yang sudah pernah dikeluarkan (0002) tidak dipakai lagi, jadi member tanpa nomor mendapat nomor berikutnya
+  ctx.setup(); assert.strictEqual(tabel('Gym_Member').find((x) => x.nama === 'Budi').nomor, '0003');
   ctx.setup(); assert.strictEqual(tabel('Gym_Member').filter((x) => x.nomor).length, 2); // tidak berubah kalau dijalankan lagi
 });
 cek('ubah penjualan minuman: kurangi jumlah (stok kembali, juga per kemasan), ganti cara bayar, semua 0 = batal', () => {
