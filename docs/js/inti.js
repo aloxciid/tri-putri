@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.23.3', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.23.4', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */

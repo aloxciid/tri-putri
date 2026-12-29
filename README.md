@@ -30,6 +30,8 @@ Lebih mudah lewat laptop. Pakai akun Google yang akan menyimpan semua data, dan 
 
 Tempel ulang `Code.gs`, jalankan **setup** lagi (data tidak dihapus), lalu **Deploy > Manage deployments > Edit > Version: New version**. Jangan membuat deployment baru, karena URL-nya akan berubah.
 
+**Email tidak terkirim ("Specified permissions are not sufficient")**: isi `appsscript.json` di proyek Apps Script belum memuat izin kirim email. Ganti seluruh isinya dengan [`apps-script-gabungan/appsscript.json`](apps-script-gabungan/appsscript.json) (Project Settings > Show "appsscript.json"), simpan, jalankan **setup** dan setujui izin "Kirim email atas nama Anda", lalu New version. Setup juga menulis peringatan di Execution log kalau izin ini belum ada.
+
 ### Superadmin lupa password atau HP hilang
 
 Jalankan fungsi **pulihkanSuperadmin** dari editor. Kode aktivasi baru muncul di Execution log.

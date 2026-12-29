@@ -114,9 +114,14 @@ function catatEmail_(ke, judul, galat) {
 }
 function emailTerakhir_() { try { return JSON.parse(props_().getProperty('EMAIL_TERAKHIR') || 'null'); } catch (e) { return null; } }
 function sisaKuotaEmail_() { try { return MailApp.getRemainingDailyQuota(); } catch (e) { return null; } }
+var MANIFEST_EMAIL = 'File appsscript.json di proyek Apps Script belum memuat izin kirim email. Buka editor Apps Script > Project Settings (ikon gerigi) > centang Show "appsscript.json". ' +
+  'Kembali ke Editor, buka appsscript.json, ganti seluruh isinya dengan file apps-script-gabungan/appsscript.json dari GitHub, lalu Simpan. ' +
+  'Setelah itu pilih fungsi setup, klik Jalankan, setujui izin "Kirim email atas nama Anda", lalu Deploy > Manage deployments > New version.';
 /** Saran perbaikan menurut pesan galat Google. */
 function saranEmail_(e) {
   var m = String((e && e.message) || e);
+  // Daftar izin di appsscript.json tidak memuat izin kirim email: setup saja tidak cukup, file appsscript.json harus diganti dulu
+  if (/specified permissions are not sufficient|izin yang ditentukan tidak cukup/i.test(m)) return MANIFEST_EMAIL;
   if (/permission|izin|authori[sz]|otorisasi|scope/i.test(m)) return 'Izin kirim email belum diberikan. Buka editor Apps Script, pilih fungsi setup, klik Jalankan, lalu setujui semua izin (termasuk "Kirim email atas nama Anda"). Setelah itu Deploy > Manage deployments > New version.';
   if (/quota|kuota|too many|limit/i.test(m)) return 'Kuota email harian Google habis (akun Gmail biasa: 100 email per hari). Coba lagi besok.';
   if (/invalid|tidak valid|recipient/i.test(m)) return 'Periksa lagi alamat emailnya.';

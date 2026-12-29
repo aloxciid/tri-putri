@@ -76,6 +76,8 @@ function setup() {
       tampilkanAktivasi_(u, kode);
     }
     p.setProperty('SETUP_SKEMA', sidikSkema_()); // susunan kolom di Sheets sudah sesuai kode ini
+    // Izin kirim email (email teknis dan rekap bulanan) harus tercantum di appsscript.json
+    try { MailApp.getRemainingDailyQuota(); } catch (e) { console.log('PERHATIAN: email belum bisa dikirim. ' + MANIFEST_EMAIL + ' (' + (e.message || e) + ')'); }
     console.log('Setup selesai. Folder Drive: ' + folder.getUrl());
   });
 }

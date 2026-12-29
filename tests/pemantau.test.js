@@ -66,6 +66,15 @@ cek('email uji gagal (izin / kuota): pesan Google dan saran perbaikannya tampil,
     const c = ctx.aksiCekKeamanan_().hasil.find((x) => x.judul === 'Email teknis bisa terkirim'); assert.ok(!c.ok); assert.match(c.pesan, /gagal dikirim/);
     // Email teknis otomatis yang gagal tidak dianggap terkirim: dicoba lagi pada pemeriksaan berikutnya
     assert.strictEqual(ctx.kirimEmailTeknis_('Uji gagal', ['x'], 'uji_gagal'), false);
+    // Pesan yang dilihat pemilik di HP: daftar izin di appsscript.json kurang -> saran mengganti appsscript.json (setup saja tidak cukup)
+    ctx.MailApp.sendEmail = () => { throw new Error('Specified permissions are not sufficient to call MailApp.sendEmail. Required permissions: https://www.googleapis.com/auth/script.send_mail'); };
+    const rm = tolak(api('sistemUjiEmail', {}, sa)).error;
+    assert.match(rm, /appsscript\.json di proyek Apps Script belum memuat izin kirim email/); assert.match(rm, /Show "appsscript\.json"/); assert.match(rm, /apps-script-gabungan\/appsscript\.json/);
+    assert.match(ctx.aksiCekKeamanan_().hasil.find((x) => x.judul === 'Email teknis bisa terkirim').pesan, /ganti seluruh isinya/);
+    // Setup memberi peringatan di Execution log kalau izin email belum ada
+    const kuota = ctx.MailApp.getRemainingDailyQuota; ctx.MailApp.getRemainingDailyQuota = () => { throw new Error('Specified permissions are not sufficient to call MailApp.getRemainingDailyQuota.'); };
+    try { ctx.setup(); } finally { ctx.MailApp.getRemainingDailyQuota = kuota; }
+    assert.ok(gas.logs.some((l) => /PERHATIAN: email belum bisa dikirim\. File appsscript\.json/.test(l)), 'peringatan setup');
     ctx.MailApp.sendEmail = () => { throw new Error('Service invoked too many times for one day: email.'); };
     assert.match(tolak(api('sistemUjiEmail', {}, sa)).error, /Kuota email harian Google habis/);
   } finally { ctx.MailApp.sendEmail = asli; }

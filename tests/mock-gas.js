@@ -207,7 +207,7 @@ function buatGas(opsi) {
   };
   const Session = { getScriptTimeZone: () => TZ, getEffectiveUser: () => ({ getEmail: () => 'pemilik@contoh.test' }) };
   const surat = [];
-  const MailApp = { sendEmail: (o) => { surat.push(o); } };
+  const MailApp = { sendEmail: (o) => { surat.push(o); }, getRemainingDailyQuota: () => 100 - surat.length };
   const ContentService = { createTextOutput: (s) => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } };
   const MimeType = { PDF: 'application/pdf' };
   const logs = [];
