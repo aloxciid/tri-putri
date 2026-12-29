@@ -115,7 +115,7 @@ cek('pemeriksaan harian: normal tidak mengirim apa-apa; backup macet 10 hari -> 
   let a = surat().length;
   assert.deepStrictEqual(Array.from(ctx.cekKesehatanHarian_('pemicu')), []); assert.strictEqual(suratBaru(a).length, 0);
   // 10 hari: pengingat jam-an tetap jalan, backup tidak
-  for (let i = 0; i < 10; i++) { maju(24); ['pengingatCheckout', 'pengingatTutupKasir', 'laporanBulanan', 'arsipOtomatis'].forEach((f) => ctx.catatJalan_(f, true)); }
+  for (let i = 0; i < 10; i++) { maju(24); ['pengingatCheckout', 'pengingatTutupKasir', 'laporanBulanan', 'arsipOtomatis', 'pengingatClosing'].forEach((f) => ctx.catatJalan_(f, true)); }
   a = surat().length;
   const mm = ctx.cekKesehatanHarian_('pemicu');
   assert.deepStrictEqual(Array.from(mm, (x) => x.kode), ['macet_backupMingguan']);
@@ -123,14 +123,14 @@ cek('pemeriksaan harian: normal tidak mengirim apa-apa; backup macet 10 hari -> 
   // Kurang dari 20 jam: tidak diperiksa lagi
   maju(5); a = surat().length; assert.strictEqual(ctx.cekKesehatanHarian_('pemicu'), null); assert.strictEqual(suratBaru(a).length, 0);
   // Hari berikutnya: masalah sama, belum 3 hari -> tidak diemail lagi
-  maju(20); ctx.catatJalan_('pengingatCheckout', true); a = surat().length; ctx.cekKesehatanHarian_('pemicu'); assert.strictEqual(suratBaru(a).length, 0);
+  maju(20); ['pengingatCheckout', 'pengingatClosing'].forEach((f) => ctx.catatJalan_(f, true)); a = surat().length; ctx.cekKesehatanHarian_('pemicu'); assert.strictEqual(suratBaru(a).length, 0);
   // Lewat 3 hari: diingatkan lagi
-  maju(24 * 3); ['pengingatCheckout', 'pengingatTutupKasir'].forEach((f) => ctx.catatJalan_(f, true)); a = surat().length; ctx.cekKesehatanHarian_('pemicu');
+  maju(24 * 3); ['pengingatCheckout', 'pengingatTutupKasir', 'pengingatClosing'].forEach((f) => ctx.catatJalan_(f, true)); a = surat().length; ctx.cekKesehatanHarian_('pemicu');
   assert.strictEqual(suratBaru(a).length, 1);
   // Backup jalan lagi -> email "Semua kembali normal" sekali, lalu diam
-  ctx.backupMingguan(); maju(24); ['pengingatCheckout', 'pengingatTutupKasir'].forEach((f) => ctx.catatJalan_(f, true));
+  ctx.backupMingguan(); maju(24); ['pengingatCheckout', 'pengingatTutupKasir', 'pengingatClosing'].forEach((f) => ctx.catatJalan_(f, true));
   a = surat().length; ctx.cekKesehatanHarian_('pemicu'); s = suratBaru(a); assert.strictEqual(s.length, 1); assert.match(s[0].subject, /Semua kembali normal/);
-  maju(24); ['pengingatCheckout', 'pengingatTutupKasir'].forEach((f) => ctx.catatJalan_(f, true)); a = surat().length; ctx.cekKesehatanHarian_('pemicu'); assert.strictEqual(suratBaru(a).length, 0);
+  maju(24); ['pengingatCheckout', 'pengingatTutupKasir', 'pengingatClosing'].forEach((f) => ctx.catatJalan_(f, true)); a = surat().length; ctx.cekKesehatanHarian_('pemicu'); assert.strictEqual(suratBaru(a).length, 0);
   assert.strictEqual(loncengTeknis().length, 0, 'tidak ada pemberitahuan teknis di lonceng');
 });
 

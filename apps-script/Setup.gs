@@ -35,13 +35,14 @@ function setup() {
     ss.getSheets().forEach(function (sh) { if (!SKEMA[sh.getName()] && sh.getLastRow() === 0) ss.deleteSheet(sh); });
 
     ScriptApp.getProjectTriggers().forEach(function (t) {
-      if (['arsipOtomatis', 'backupMingguan', 'laporanBulanan', 'pengingatTutupKasir', 'pengingatCheckout'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
+      if (['arsipOtomatis', 'backupMingguan', 'laporanBulanan', 'pengingatTutupKasir', 'pengingatCheckout', 'pengingatClosing'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
     });
     ScriptApp.newTrigger('arsipOtomatis').timeBased().onMonthDay(APP.TANGGAL_ARSIP).atHour(2).create();
     ScriptApp.newTrigger('backupMingguan').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
     ScriptApp.newTrigger('laporanBulanan').timeBased().onMonthDay(1).atHour(8).create();
     ScriptApp.newTrigger('pengingatTutupKasir').timeBased().everyDays(1).atHour(7).create();
     ScriptApp.newTrigger('pengingatCheckout').timeBased().everyHours(1).create();
+    ScriptApp.newTrigger('pengingatClosing').timeBased().everyMinutes(15).create(); // lonceng 30 menit sebelum jam closing
     p.setProperty('PASANG_PEMICU', String(Date.now())); // acuan pemantau: pemicu yang belum pernah jalan sejak dipasang
 
     // Sekali saja (v2.6): Staff Gym tidak lagi otomatis memegang homestay gym. Supaya kerja hari ini tidak berubah,

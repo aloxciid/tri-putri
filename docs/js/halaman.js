@@ -114,7 +114,8 @@
       A.tandaiNotif();
       // Pemberitahuan usaha membuka halamannya: member hampir habis -> Daftar Member, stok habis -> halaman stok
       var tujuan = function (x) {
-        var k = /^Member hampir habis/.test(x.judul) ? 'gymMember' : /^Stok habis/.test(x.judul) ? (x.lokasi === 'unit:gym' ? 'gymStok' : 'tokoStok') : '';
+        var k = /^Member hampir habis/.test(x.judul) ? 'gymMember' : /^Stok habis/.test(x.judul) ? (x.lokasi === 'unit:gym' ? 'gymStok' : 'tokoStok')
+          : /^(Toko tutup jam|Kasir toko belum)/.test(x.judul) ? 'tokoTutup' : /^(Gym tutup jam|Kasir gym belum)/.test(x.judul) ? 'gymTutup' : /^Homestay tutup jam/.test(x.judul) ? 'hsTamu' : '';
         var p = k && A.halaman[k];
         return p && (!p.role || A.punya(p.role)) ? k : '';
       };
@@ -122,7 +123,7 @@
       var jenis = function (x) {
         if (/^Member hampir habis/.test(x.judul)) return 'member';
         if (/^Stok habis/.test(x.judul)) return 'stok';
-        if (/^Kasir|tutup kasir/i.test(x.judul)) return 'kasir';
+        if (/^Kasir|tutup kasir|^Homestay tutup jam/i.test(x.judul)) return 'kasir';
         return 'tamu';
       };
       var JENIS = { tamu: ['Tamu', 'kasur', 'hs'], stok: ['Stok', 'kotak', 'tk'], member: ['Member', 'orang', 'gy'], kasir: ['Kasir', 'kasir', 'um'] };

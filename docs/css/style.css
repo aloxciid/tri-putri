@@ -1461,3 +1461,11 @@ dialog.dialog-galeri { width: min(920px, calc(100vw - 24px)); }
 .halaman-sistem .ruang-drive { display: grid; gap: 6px; margin-top: 10px; }
 .rekap-ulang .hasil-rekap:empty { display: none; }
 .rekap-ulang .hasil-rekap ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* Catat susulan */
+.tanggal-catat.susulan input { border-color: #c98a1a; background: #fff8e8; }
+.tanggal-catat.susulan small { color: #8a5a00; font-weight: 600; }
+.tanda.susulan { background: #fdf0d2; color: #7a5200; justify-self: start; }
+.lipat-susulan > summary { cursor: pointer; color: var(--emas2); font-weight: 600; padding: 6px 0; }
+.lipat-susulan[open] > summary { margin-bottom: 6px; }
+.daftar-susulan { margin-top: 18px; }

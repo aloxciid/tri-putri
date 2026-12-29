@@ -445,8 +445,8 @@ function aksiHsTambahan_(d, sesi) {
 }
 
 /** Satu pembayaran tamu. Uang tunai masuk laci lokasi tamu dan ikut tutup kasirnya; transfer dan lewat aplikasi tidak. */
-function buatBayarHs_(grup, jumlah, metode, catatan, lokasi, sesi) {
-  return { id: 'B' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: grup, tanggal: hariIni_(), jumlah: String(jumlah), metode: metode, catatan: catatan || '',
+function buatBayarHs_(grup, jumlah, metode, catatan, lokasi, sesi, tanggal) {
+  return { id: 'B' + Date.now().toString(36) + acakHex_().slice(0, 6), grup: grup, tanggal: tanggal || hariIni_(), jumlah: String(jumlah), metode: metode, catatan: catatan || '',
     arsip: '', lokasi: lokasi, tutup: metode === 'tunai' ? '' : '-', oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() };
 }
 
@@ -470,7 +470,8 @@ function aksiHsBayar_(d, sesi) {
   if (bon) catatBayarBon_(bon, Number(bon.saldo), metode, sesi, 'Dilunasi bersama tagihan homestay');
   if (jumlah) {
     // Uang tunai masuk laci lokasi tamu ini, jadi ikut tutup kasir lokasi itu
-    tambahBaris_('Hs_Bayar', [buatBayarHs_(seg[0].grup, jumlah, metode, cekTeks_(d.catatan, 'Catatan', 120), lokasi, sesi)]);
+    // Catat susulan: bayaran yang lupa dicatat masuk tanggal (dan tutup kasir laci) yang dipilih
+    tambahBaris_('Hs_Bayar', [buatBayarHs_(seg[0].grup, jumlah, metode, cekTeks_(d.catatan, 'Catatan', 120), lokasi, sesi, tanggalCatat_(d, lokasi))]);
     catat_(sesi, 'HS_BAYAR', seg[0].tamu + ' ' + rp_(jumlah) + ' (' + ({ tunai: 'tunai', tf: 'transfer', ota: 'lewat aplikasi' })[metode] + ')');
   }
   perbaruiArsip_(seg[0].grup);
@@ -531,7 +532,7 @@ function aksiHsDetail_(d, sesi) {
     identitas: (g.seg.filter(function (r) { return r.identitas; }).pop() || {}).identitas || '', kop: aturHs_('kop'), jamCheckout: aturHs_('jamCheckout'),
     tambahan: g.tambah.map(function (x) { return { id: x.id, tanggal: x.tanggal, jenis: x.jenis, nama: x.nama || x.jenis, satuan: x.satuan || '', keterangan: x.keterangan,
       jumlah: Number(x.jumlah), harga: Number(x.harga), total: Number(x.total), olehNama: x.olehNama, bolehHapus: boleh(x) }; }),
-    bayar: g.bayar.map(function (x) { return { id: x.id, tanggal: x.tanggal, jumlah: Number(x.jumlah), metode: x.metode, catatan: x.catatan, olehNama: x.olehNama, bolehHapus: boleh(x), kembali: Number(x.jumlah) < 0 }; }),
+    bayar: g.bayar.map(function (x) { return { id: x.id, tanggal: x.tanggal, jumlah: Number(x.jumlah), metode: x.metode, catatan: x.catatan, olehNama: x.olehNama, bolehHapus: boleh(x), kembali: Number(x.jumlah) < 0, susulan: susulan_(x), dibuat: x.dibuat }; }),
     rental: g.rental.map(function (v) { return publikRental_(v, [], hari, g.rental); }), sewaMotor: g.sewaMotor,
     kamar: g.kamar, tambahanTotal: g.tambahan, tagihan: g.tagihan, dibayar: g.dibayar, sisa: g.sisa, selesai: g.selesai, lokasi: lokasi,
     bonToko: bon ? { nama: bon.nama, saldo: Number(bon.saldo), riwayat: barisCocok_('Toko_Transaksi', 'nama', function (v) { return v === bon.nama; }).map(function (t) {
@@ -619,7 +620,7 @@ function aksiHsRiwayat_(d, sesi) {
 
 // ---------- Pengaturan dan foto kamar (admin) ----------
 
-function aksiHsAtur_() { return { jamCheckout: aturHs_('jamCheckout'), kop: aturHs_('kop'), motor: motorSemua_(), lokasi: HS_LOKASI, kamar: aturHs_('kamar').map(function (k) { k.lokasi = lokasiKamar_(k); return k; }), layanan: aturHs_('layanan'), satuan: HS_SATUAN, sumber: aturHs_('sumber') }; }
+function aksiHsAtur_() { return { jamTutup: jamTutup_('homestay'), jamCheckout: aturHs_('jamCheckout'), kop: aturHs_('kop'), motor: motorSemua_(), lokasi: HS_LOKASI, kamar: aturHs_('kamar').map(function (k) { k.lokasi = lokasiKamar_(k); return k; }), layanan: aturHs_('layanan'), satuan: HS_SATUAN, sumber: aturHs_('sumber') }; }
 
 function aksiHsSimpanAtur_(d, sesi) {
   var ubah = [];
@@ -661,6 +662,7 @@ function aksiHsSimpanAtur_(d, sesi) {
     ubah.push('daftar layanan');
   }
   if (d.sumber) { setAtur_('homestay.sumber', cekDaftar_(d.sumber, 'sumber')); ubah.push('daftar sumber'); }
+  if (d.jamTutup !== undefined) simpanJamTutup_('homestay', d.jamTutup, ubah);
   if (d.jamCheckout !== undefined) {
     var j = String(d.jamCheckout);
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(j)) throw tolak_('Jam check-out tidak valid (contoh 11:00).');

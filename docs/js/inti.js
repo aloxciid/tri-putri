@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.20.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.21.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -347,7 +347,12 @@
     }).then(function (r) { return r.json(); }).catch(function (e) {
       throw e.kode ? e : galat('Jawaban server tidak terbaca. Coba lagi.', 'SERVER');
     }).then(function (j) {
-      if (j.ok) return j.data;
+      if (j.ok) {
+        // Tanggal tutup kasir terakhir tiap laci, untuk isian tanggal catat susulan
+        var s = j.data && (j.data.susulan || (j.data.user && j.data.user.susulan));
+        if (s && s.hariIni) A.susulan = s;
+        return j.data;
+      }
       if (j.kode === 'KONFIRMASI') return A.mintaSandi().then(function () { return A.api(aksi, data, reqId); });
       if (j.kode === 'ALASAN') return A.mintaAlasan(j.error).then(function (a) { return A.api(aksi, Object.assign({}, data, { alasan: a }), reqId); });
       if (j.kode === 'SESI' && A.user) { A.simpanToken(''); A.user = null; A.mulai(); A.pesan(j.error, true); }
@@ -371,6 +376,38 @@
     var selesai = function () { sibukBuka = false; lapisBuka.hidden = true; };
     return Promise.resolve().then(kerja).then(selesai, function (e) { selesai(); if (e && e.message) A.pesan(e.message, true); });
   };
+
+  /**
+   * Isian "Tanggal catatan" untuk catat susulan: bawaan hari ini; bisa dipilih hari sebelumnya yang kasir lacinya ('toko' / 'gym')
+   * belum ditutup. awal = tanggal catatan yang sedang diubah. .nilai() -> tanggal kalau diganti (undefined = tidak diganti).
+   */
+  A.isianTanggal = function (laci, awal) {
+    var s = A.susulan || (A.user && A.user.susulan) || {}, hari = s.hariIni || new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+    var geser = function (t, n) { return new Date(Date.parse(t + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); };
+    var i = h('input', { type: 'date', required: true, max: hari, value: awal || hari }), ket = h('small'), akhir = '';
+    var el = h('label.kolom.tanggal-catat', h('span', 'Tanggal catatan'), i, ket);
+    var atur = function () {
+      var susul = i.value && i.value < hari;
+      el.classList.toggle('susulan', !!susul);
+      ket.textContent = susul ? 'Catat susulan untuk ' + A.tglPanjang(i.value) + '. Masuk tutup kasir tanggal itu.'
+        : 'Hari ini. Ganti kalau mencatat yang lupa dicatat di hari sebelumnya' + (akhir ? ' (paling awal ' + A.tglPanjang(geser(akhir, 1)) + '; ' + A.tglPanjang(akhir) + ' sudah tutup kasir)' : '') + '.';
+    };
+    el.laci = function (l) {
+      akhir = (l === 'gym' ? s.gym : s.toko) || '';
+      if (akhir) i.min = geser(akhir, 1); else i.removeAttribute('min');
+      atur();
+    };
+    el.nilai = function () {
+      if (!i.value) throw new Error('Isi tanggal catatan.');
+      if (i.value > hari) throw new Error('Tanggal catatan tidak boleh setelah hari ini.');
+      return i.value === (awal || hari) ? undefined : i.value;
+    };
+    i.addEventListener('change', atur); i.addEventListener('input', atur);
+    el.laci(laci);
+    return el;
+  };
+  /** Tanda kecil di daftar untuk catatan susulan: tanggal catatannya. */
+  A.tandaSusulan = function (x) { return x && x.susulan && x.tanggal ? h('span.tanda.susulan', 'Susulan ' + A.tglPendek(x.tanggal)) : null; };
 
   A.mintaSandi = function () {
     return new Promise(function (ok, batal) {
@@ -457,6 +494,7 @@
     return HARI[d.getUTCDay()] + ', ' + Number(t.slice(8, 10)) + ' ' + A.namaBulan(t.slice(0, 7));
   };
   A.jam = function (iso) { return iso ? iso.slice(11, 16) : ''; };
+  A.tglPendek = function (t) { var B = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']; return t ? Number(t.slice(8, 10)) + ' ' + B[Number(t.slice(5, 7)) - 1] : ''; };
 
   // ---------- Foto ----------
   var keBase64 = function (blob) {

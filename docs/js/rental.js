@@ -207,10 +207,13 @@
   }
   function formBayar(v, selesai) {
     var jumlah = A.uang({ required: true }, v.sisa > 0 ? v.sisa : ''), metode = A.pilihTombol('bayar-rental', BAYAR, 'tunai'), catatan = h('input', { maxlength: 120 });
+    var tgl = A.isianTanggal(v.lokasi === 'gym' ? 'gym' : 'toko'); // catat susulan
     var dlg = A.dialog('Terima pembayaran rental', A.form([h('p', 'Sisa ' + A.rp(v.sisa) + '.'), A.kolom('Jumlah diterima', jumlah), A.kolom('Dibayar dengan', metode),
-      A.kolom('Catatan (boleh kosong)', catatan)], 'Simpan', function () {
+      A.kolom('Catatan (boleh kosong)', catatan), tgl], 'Simpan', function () {
       if (jumlah.nilai() > v.sisa) throw new Error('Jumlah melebihi sisa ' + A.rp(v.sisa) + '.');
-      return A.api('rentalBayar', { id: v.id, jumlah: jumlah.nilai(), metode: metode.nilai(), catatan: catatan.value }).then(function () { dlg.close(); A.pesan('Pembayaran dicatat.'); selesai(); });
+      var tanggal = tgl.nilai();
+      return A.api('rentalBayar', { id: v.id, jumlah: jumlah.nilai(), metode: metode.nilai(), catatan: catatan.value, tanggal: tanggal })
+        .then(function () { dlg.close(); A.pesan(tanggal ? 'Pembayaran dicatat susulan untuk ' + A.tglPanjang(tanggal) + '.' : 'Pembayaran dicatat.'); selesai(); });
     }));
   }
   function formBatal(v, selesai) {

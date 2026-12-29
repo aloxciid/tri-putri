@@ -166,6 +166,8 @@ function jalankan_(req, panjang) {
     if (r.ulang && !(sesi.s > Date.now())) throw tolak_('Masukkan password untuk melanjutkan.', 'KONFIRMASI');
 
     var hasil = { ok: true, data: r.f(data, sesi) };
+    // Halaman usaha membawa tanggal tutup kasir terakhir tiap laci, untuk isian tanggal catat susulan
+    if (r.unit && !r.tulis && hasil.data && typeof hasil.data === 'object' && !Array.isArray(hasil.data) && !hasil.data.susulan) hasil.data.susulan = infoSusulan_();
     if (kunciReq) {
       cache.put(kunciReq, JSON.stringify(r.rahasia ? { ok: false, error: 'Permintaan ini sudah diproses.' } : hasil), 900);
     }

@@ -224,7 +224,8 @@ function aksiRentalBayar_(d, sesi) {
   var semua = bacaTabel_('Hs_Rental'), p = publikRental_(Object.assign({}, r), bacaTabel_('Hs_Bayar'), hariIni_(), semua), jml = cekUang_(d.jumlah, 'Jumlah dibayar');
   if (p.sisa <= 0) throw tolak_('Sewa ' + r.penyewa + ' sudah lunas. Tidak perlu menerima pembayaran lagi.');
   if (jml > p.sisa) throw tolak_('Pembayaran ' + rp_(jml) + ' melebihi sisa sewa ' + rp_(p.sisa) + '.');
-  var b = buatBayarHs_(r.grup, jml, cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), cekTeks_(d.catatan, 'Catatan', 120), laciTerima_(sesi, r), sesi);
+  var laci = laciTerima_(sesi, r);
+  var b = buatBayarHs_(r.grup, jml, cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), cekTeks_(d.catatan, 'Catatan', 120), laci, sesi, tanggalCatat_(d, laci));
   tambahBaris_('Hs_Bayar', [b]);
   perbaruiArsip_(r.grup);
   catat_(sesi, 'RENTAL_BAYAR', r.penyewa + ' ' + rp_(Number(b.jumlah)) + ' (' + (b.metode === 'tf' ? 'transfer' : 'tunai') + ')');

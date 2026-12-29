@@ -57,7 +57,7 @@ function publikKunjungan_(k, sesi, hariIni) {
   return {
     id: k.id, tanggal: k.tanggal, nama: k.nama, kategori: k.kategori, kategoriNama: GYM_KATEGORI[k.kategori] || k.kategori, paket: k.paket, paketNama: k.paketNama,
     harga: Number(k.harga), metode: k.metode, status: k.status, mulai: k.mulai, sampai: k.sampai, bonus: Number(k.bonus) || 0, bonusAlasan: k.bonusAlasan,
-    memberId: k.memberId, catatan: k.catatan, olehNama: k.olehNama, dibuat: k.dibuat,
+    memberId: k.memberId, catatan: k.catatan, olehNama: k.olehNama, dibuat: k.dibuat, susulan: susulan_(k),
     bolehUbah: !!sesi && (!k.tutup || k.tutup === '-') && (adminRole_(sesi) || (k.oleh === sesi.u && k.tanggal === hariIni))
   };
 }
@@ -84,10 +84,13 @@ function migrasiNomorMember_() {
 
 function aksiGymHariIni_(d, sesi) {
   sesiGym_(sesi);
-  var hari = hariIni_(), sebelumHari = function (r) { return r.tanggal < hari; };
-  var hariIniK = bacaEkor_('Gym_Kunjungan', sebelumHari).filter(function (k) { return k.tanggal === hari; });
+  // Ekor tabel dibaca sampai baris yang DIBUAT sebelum hari ini (waktu dibuat selalu urut; tanggal catatan tidak, karena catat susulan)
+  var hari = hariIni_(), sebelumHari = function (r) { return String(r.dibuat).slice(0, 10) < hari; };
+  var ekorK = bacaEkor_('Gym_Kunjungan', sebelumHari), hariIniK = ekorK.filter(function (k) { return k.tanggal === hari; });
   var belum = barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum'; });
-  var jual = bacaEkor_('Gym_Penjualan', sebelumHari).filter(function (j) { return j.tanggal === hari; });
+  var ekorJ = bacaEkor_('Gym_Penjualan', sebelumHari), jual = ekorJ.filter(function (j) { return j.tanggal === hari; });
+  // Dicatat hari ini untuk tanggal sebelumnya (catat susulan): ditampilkan terpisah supaya staff tahu sudah tersimpan
+  var susulanK = ekorK.filter(function (k) { return k.tanggal < hari; }), susulanJ = ekorJ.filter(function (j) { return j.tanggal < hari; });
   var nota = {};
   jual.forEach(function (j) {
     var n = nota[j.nota] = nota[j.nota] || { nota: j.nota, metode: j.metode, total: 0, isi: [], olehNama: j.olehNama, dibuat: j.dibuat,
@@ -102,6 +105,9 @@ function aksiGymHariIni_(d, sesi) {
     kunjungan: hariIniK.map(function (k) { return publikKunjungan_(k, sesi, hari); }).reverse(),
     belum: belum.map(function (k) { return publikKunjungan_(k, sesi, hari); }),
     penjualan: Object.keys(nota).map(function (k) { return nota[k]; }).reverse(),
+    susulan: susulanK.map(function (k) { return { jenis: 'kunjungan', tanggal: k.tanggal, teks: k.nama + ' · ' + k.paketNama, jumlah: Number(k.harga), metode: k.metode, olehNama: k.olehNama, dibuat: k.dibuat }; })
+      .concat(susulanJ.map(function (j) { return { jenis: 'minuman', tanggal: j.tanggal, teks: j.jumlah + ' ' + j.nama, jumlah: Number(j.total), metode: j.metode, olehNama: j.olehNama, dibuat: j.dibuat }; }))
+      .sort(function (a, b) { return a.dibuat < b.dibuat ? 1 : -1; }),
     member: bacaTabel_('Gym_Member').map(function (m) { return publikMember_(m, hari); }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; })
   };
 }
@@ -141,13 +147,15 @@ function aksiGymSimpan_(d, sesi) {
   if (!p) throw tolak_('Pilih paket.');
   var status = cekPilihan_(d.status || 'lunas', ['lunas', 'belum'], 'Status bayar');
   var k = {
-    id: lama ? lama.id : 'K' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: lama ? lama.tanggal : hari, kategori: kategori,
+    id: lama ? lama.id : 'K' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: lama ? lama.tanggal : tanggalCatat_(d, 'gym'), kategori: kategori,
     paket: p.id, paketNama: p.nama, harga: String(Number(p.harga[kategori]) || 0), status: status,
     metode: status === 'lunas' ? cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar') : '',
-    dibayar: status === 'lunas' ? (lama && lama.dibayar ? lama.dibayar : hari) : '', bonus: '0', bonusAlasan: '', memberId: '', sebelum: '',
+    dibayar: '', bonus: '0', bonusAlasan: '', memberId: '', sebelum: '',
     catatan: cekTeks_(d.catatan, 'Catatan', 200), oleh: lama ? lama.oleh : sesi.u, olehNama: lama ? lama.olehNama : sesi.n,
     dibuat: lama ? lama.dibuat : sekarangIso_(), diubah: lama ? sekarangIso_() : ''
   };
+  // Lunas: dibayar pada tanggal catatannya (catat susulan ikut tutup kasir tanggal itu)
+  k.dibayar = status === 'lunas' ? (lama && lama.dibayar ? lama.dibayar : k.tanggal) : '';
   k.tutup = status === 'lunas' && k.metode === 'tunai' ? '' : '-'; // '' = uang tunai yang menunggu tutup kasir gym
   if (!Number(k.harga)) throw tolak_('Harga paket ini untuk ' + GYM_KATEGORI[kategori] + ' belum diatur.');
   var member = null, memberBaru = null;
@@ -251,7 +259,7 @@ function aksiGymJual_(d, sesi) {
   sesiGym_(sesi);
   if (!Array.isArray(d.isi) || !d.isi.length || d.isi.length > 30) throw tolak_('Keranjang kosong.');
   var metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), daftar = aturGym_('barang'), nota = 'N' + Date.now().toString(36) + acakHex_().slice(0, 6);
-  var kini = sekarangIso_(), hari = hariIni_(), baris = [], kurang = {};
+  var kini = sekarangIso_(), hari = tanggalCatat_(d, 'gym'), baris = [], kurang = {}; // hari = tanggal catatan (bisa susulan)
   d.isi.forEach(function (x) {
     var b = daftar.filter(function (y) { return y.id === String(x.id); })[0];
     if (!b) throw tolak_('Barang tidak ada.');
@@ -412,7 +420,7 @@ function aksiGymRiwayat_(d, sesi) {
 
 // ---------- Pengaturan (admin) ----------
 
-function aksiGymAtur_() { return { paket: aturGym_('paket'), barang: aturGym_('barang'), kategori: GYM_KATEGORI }; }
+function aksiGymAtur_() { return { paket: aturGym_('paket'), barang: aturGym_('barang'), kategori: GYM_KATEGORI, jamTutup: jamTutup_('gym') }; }
 
 /** Stok minuman gym bertambah/berkurang dari luar kasir minuman (minuman dari toko, atau dibeli dengan kas gym). */
 function ubahStokGym_(perubahan) {
@@ -440,6 +448,7 @@ function daftarMinumanGym_() {
 
 function aksiGymSimpanAtur_(d, sesi) {
   var ubah = [];
+  if (d.jamTutup !== undefined) simpanJamTutup_('gym', d.jamTutup, ubah);
   if (d.paket) {
     if (!Array.isArray(d.paket) || !d.paket.length || d.paket.length > 20) throw tolak_('Daftar paket tidak valid.');
     var lama = aturGym_('paket');

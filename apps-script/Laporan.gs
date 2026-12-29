@@ -82,7 +82,7 @@ function saringHariIni_(H, unit) {
 /** Keadaan hari ini di ketiga unit. */
 function laporanHariIni_() {
   var hari = hariIni_(), akhir = terakhirToko_(), buka = transaksiTerbuka_();
-  var lewat = function (x) { return x.tanggal < hari; };
+  var lewat = function (x) { return String(x.dibuat).slice(0, 10) < hari; }; // waktu dibuat urut; tanggal catatan tidak (catat susulan)
   var k = bacaEkor_('Gym_Kunjungan', lewat).filter(function (x) { return x.tanggal === hari; }), j = bacaEkor_('Gym_Penjualan', lewat).filter(function (x) { return x.tanggal === hari; });
   var g = rekapGym_(k, j), res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar'), rental = bacaTabel_('Hs_Rental');
   var kamar = aturHs_('kamar').filter(function (x) { return x.aktif !== false; }), terisi = {}, sisa = 0, grup = {};

@@ -142,9 +142,12 @@
     }
     f.catatan = h('input', { maxlength: 200, value: t.catatan || '' });
     isian.push(A.kolom('Catatan (boleh kosong)', f.catatan));
+    // Catat susulan: transfer atau catatan lain yang lupa dicatat kemarin (hari yang belum tutup kasir)
+    var tgl = A.isianTanggal('toko', t.tanggal);
+    isian.unshift(tgl);
 
     var d = A.dialog((t.id ? 'Ubah: ' : '') + NAMA[jenis], A.form(isian, 'Simpan', function () {
-      var kirim = { id: t.id, jenis: jenis, catatan: f.catatan.value };
+      var kirim = { id: t.id, jenis: jenis, catatan: f.catatan.value, tanggal: tgl.nilai() };
       Object.keys(f).forEach(function (k) {
         if (['catatan', 'nota', 'bukti', 'gratisCek', 'siapa'].indexOf(k) !== -1) return;
         var el = f[k];
@@ -162,7 +165,7 @@
       }
       return A.api('tokoSimpan', kirim).then(selesai);
     }));
-    function selesai() { d.close(); A.pesan('Tersimpan.'); segarkan(); }
+    function selesai() { d.close(); A.pesan(tgl.nilai() ? 'Tersimpan sebagai catatan susulan ' + A.tglPanjang(tgl.nilai()) + '.' : 'Tersimpan.'); segarkan(); }
     return d;
   }
 
@@ -179,7 +182,7 @@
       t.metode === 'tf' && t.efek === 0 ? 'lewat transfer' : '', t.cara === 'tagihan' ? 'nota tagihan' : ''].filter(Boolean).join(' · ');
     return h('li.catatan',
       h('div', h('b', t.jenisNama), rinci && h('span', rinci), t.catatan && h('span.redup', t.catatan),
-        h('span.redup', (A.jam(t.dibuat) ? A.jam(t.dibuat) + ' · ' : '') + t.olehNama),
+        h('span.redup', (A.jam(t.dibuat) ? A.jam(t.dibuat) + ' · ' : '') + t.olehNama), A.tandaSusulan(t),
         (t.foto1 || t.foto2) && h('span.foto-tautan',
           t.foto1 && h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(t.foto1, 'Nota ' + t.nama); } }, 'Lihat nota'),
           t.foto2 && h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(t.foto2, 'Bukti transfer ' + t.nama); } }, 'Bukti TF'))),
@@ -225,14 +228,16 @@
       unit.querySelector('input[value=' + (gym && (!hs || opsi.unit === 'gym') ? 'gym' : 'homestay') + ']').checked = true;
     };
     aturUnit(lok || lokasi.nilai() || 'toko');
+    var tgl = A.isianTanggal(lok || lokasi.nilai() || 'toko'); // catat susulan untuk laci yang dipilih
+    lokasi.addEventListener('change', function () { tgl.laci(lokasi.nilai()); });
     var dlg = A.dialog('Pengeluaran kas', A.form([
       h('p.redup', 'Uang diambil dari laci lokasi ini dan mengurangi hitungan tutup kasir. Barang yang diambil dari toko tidak dicatat di sini, tapi di Catatan Toko (Breakfast, Minuman untuk gym, atau Barang pakai gym).'),
-      !lok && A.kolom('Lokasi laci', lokasi), kolomUnit, A.kolom('Jenis', kategori), kolomStok, A.kolom('Keterangan', ket), A.kolom('Jumlah uang', jumlah), foto
+      !lok && A.kolom('Lokasi laci', lokasi), kolomUnit, A.kolom('Jenis', kategori), kolomStok, A.kolom('Keterangan', ket), A.kolom('Jumlah uang', jumlah), foto, tgl
     ], 'Simpan', function () {
       return foto.ambil().then(function (b64) {
         var stok = kategori.value === STOK;
         return A.api('kasSimpan', { lokasi: lok || lokasi.nilai(), unit: stok ? 'gym' : unit.nilai(), kategori: kategori.value, keterangan: ket.value, jumlah: jumlah.nilai(), foto: b64 || undefined,
-          item: stok ? item.value : undefined, qty: stok ? Number(qty.value) : undefined });
+          item: stok ? item.value : undefined, qty: stok ? Number(qty.value) : undefined, tanggal: tgl.nilai() });
       }).then(function () { dlg.close(); A.pesan('Pengeluaran dicatat.'); A.buka(A.kini); });
     }));
   };
@@ -241,7 +246,7 @@
   A.daftarKas = function (kas) {
     return h('ul.daftar.catatan-daftar', kas.map(function (k) {
       return h('li.catatan', h('div', h('b', 'Pengeluaran kas · ' + k.kategori), h('span', (k.keterangan ? k.keterangan + ' · ' : '') + 'untuk ' + k.unit),
-        h('span.redup', A.jam(k.dibuat) + ' · ' + k.olehNama), k.foto && h('span.foto-tautan', h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(k.foto, 'Nota ' + k.kategori); } }, 'Lihat nota'))),
+        h('span.redup', A.jam(k.dibuat) + ' · ' + k.olehNama), A.tandaSusulan(k), k.foto && h('span.foto-tautan', h('button.polos', { type: 'button', onclick: function () { A.lihatFoto(k.foto, 'Nota ' + k.kategori); } }, 'Lihat nota'))),
         h('div.kanan', h('b.nominal.minus', '−' + A.rp(k.jumlah)), k.bolehUbah && h('div.aksi', h('button', { type: 'button', onclick: function () {
           A.yakin('Hapus pengeluaran?', k.kategori + ' · ' + A.rp(k.jumlah), 'Hapus', true).then(function (ya) {
             if (ya) A.api('kasHapus', { id: k.id }).then(function () { A.pesan('Dihapus.'); A.buka(A.kini); }, function (e) { A.pesan(e.message, true); });
@@ -636,6 +641,11 @@
             A.form([nontunai.el], 'Simpan daftar penjualan', function () { return simpan({ nontunai: nontunai.nilai() }); }))),
         h('section.kartu',
           h('h2', 'Kasir dan WhatsApp'),
+          (function () {
+            var jt = h('input', { type: 'time', required: true, value: d.jamTutup || '21:00' });
+            return h('div.sub-atur', h('h3', 'Jam closing'),
+              A.form([A.kolom('Toko tutup jam', jt, 'Lonceng mengingatkan admin 30 menit sebelumnya untuk tutup kasir (dilewati kalau kasir hari itu sudah ditutup).')], 'Simpan jam closing', function () { return simpan({ jamTutup: jt.value }); }));
+          })(),
           h('div.sub-atur', h('h3', 'WhatsApp bos'),
             A.form([A.kolom('Nomor yang dikabari setelah tutup kasir', wa, 'Setelah tutup kasir, admin menekan tombol Kabari bos; WhatsApp terbuka dengan ringkasannya.'),
               h('button.wa.coba-wa', { type: 'button', onclick: function () {

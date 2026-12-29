@@ -135,6 +135,15 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Lupa tutup kasir**: Beranda admin menampilkan kartu merah "Kasir toko/gym belum ditutup", dan setiap pagi jam 07.00 WITA admin mendapat pemberitahuan di lonceng. Halaman Tutup Kasir langsung membuka hari pertama yang terlewat; **tutup susulan** hanya memuat catatan hari itu (catatan sebelum jam 06.00 masuk hari sebelumnya, pelunasan gym belakangan masuk hari pelunasannya), sehingga tiap hari tetap ditutup terpisah. Memilih tanggal hari ini tetap memuat semua yang belum ditutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
+## Catat susulan dan jam closing
+
+- **Catat susulan**: setiap formulir catat (Catatan Toko, Kasir Gym, member, Kasir Minuman, bayar tamu homestay, bayar rental, Pengeluaran kas) punya **Tanggal catatan**. Bawaannya hari ini. Pilih hari sebelumnya untuk yang lupa dicatat, misalnya transfer kemarin.
+- Boleh tanggal mana pun yang **kasir lacinya belum ditutup** (laci toko atau laci gym, sesuai lokasinya) dan bulannya belum diarsip. Tanggal yang sudah tutup kasir ditolak; admin bisa membuka ulang tutup kasir terakhir dulu.
+- Catatan susulan masuk **tutup kasir tanggal yang dipilih**, bukan hari ini, dan diberi tanda **Susulan** (tanggalnya) di daftar. Kasir Gym menampilkan "Dicatat susulan hari ini". Di Kasir Minuman, tanggal ada di lipatan "Penjualan hari sebelumnya?".
+- Catatan biasa tetap seperti sebelumnya: yang dicatat sebelum jam 06.00 masuk hari usaha kemarin.
+- **Jam closing** (Pengaturan Toko → Kasir & WhatsApp, Pengaturan Gym → Jam closing, Pengaturan Homestay → Reservasi dan cetak): bawaan toko 21.00, gym 22.00, homestay 00.00.
+- **30 menit sebelum jam closing**, admin yang memegang usaha itu mendapat lonceng: toko dan gym "tutup kasir" (dilewati kalau kasir hari itu sudah ditutup), homestay kalau masih ada tamu yang belum check-in atau belum check-out. Lonceng membuka halaman Tutup Kasir atau Daftar Tamu.
+
 ## Check-out lebih awal dan batal setelah bayar
 
 - Saat tamu pulang lebih awal, tagihan dihitung ulang sesuai malam yang dipakai dan kamarnya langsung kosong.
@@ -259,6 +268,8 @@ node tests/e2e-kembali.js           # uang tamu lebih di browser: jendela check-
 node tests/arsip-tahun.test.js      # arsip versi lama dibaca versi baru (kolom bertambah), sidik tetap, pergantian tahun
 node tests/pemantau.test.js         # email teknis, pemicu macet/gagal, Drive, arsip terlambat, backup bulanan, batas angka, hitung ulang rekap
 node tests/e2e-sistem.js            # Pengaturan Sistem, Hitung ulang rekap, dan Cek Keamanan di browser
+node tests/susulan.test.js          # catat susulan semua jenis catatan, batas tanggal, urutan campur, dini hari, pengingat jam closing
+node tests/e2e-susulan.js           # catat susulan dan jam closing di HP
 node tests/server.js         # coba di http://localhost:8080
 ```
 

@@ -35,10 +35,12 @@
     var harga = h('p.total');
     function hitung() { harga.textContent = p.nama + ' · ' + A.rp(p.harga[kat ? kat.nilai() : kategori]); }
     hitung();
-    var dlg = A.dialog(t.id ? 'Ubah tamu harian' : 'Tamu harian', A.form([harga, A.kolom('Kategori', kat), A.kolom('Pembayaran', bayar),
+    var tgl = !t.id && A.isianTanggal('gym'); // catat susulan (tamu kemarin yang lupa dicatat)
+    var dlg = A.dialog(t.id ? 'Ubah tamu harian' : 'Tamu harian', A.form([tgl, harga, A.kolom('Kategori', kat), A.kolom('Pembayaran', bayar),
       A.kolom('Nama (boleh kosong)', nama), A.kolom('Catatan (boleh kosong)', catatan)], 'Simpan', function () {
-      return A.api('gymSimpan', Object.assign({ id: t.id, paket: p.id, kategori: kat.nilai(), nama: nama.value, catatan: catatan.value }, kirimBayar(bayar.nilai())))
-        .then(function () { dlg.close(); A.pesan('Tersimpan.'); segarkan(); });
+      var tanggal = tgl ? tgl.nilai() : undefined;
+      return A.api('gymSimpan', Object.assign({ id: t.id, paket: p.id, kategori: kat.nilai(), nama: nama.value, catatan: catatan.value, tanggal: tanggal }, kirimBayar(bayar.nilai())))
+        .then(function () { dlg.close(); A.pesan(tanggal ? 'Tersimpan sebagai catatan susulan ' + A.tglPanjang(tanggal) + '.' : 'Tersimpan.'); segarkan(); });
     }));
   }
 
@@ -95,12 +97,14 @@
     isian.push(A.kolom('Kategori', kat), A.kolom('Paket', paket), A.kolom('Tanggal mulai', mulai),
       A.kolom('Bonus hari', bonus, ADMIN_ROLE() ? 'Admin bisa memberi sampai ' + maksBonus + ' hari.' : 'Staff paling banyak ' + maksBonus + ' hari. Lebih dari itu minta admin.'), kolomAlasan,
       ringkas, A.kolom('Pembayaran', bayar), A.kolom('Catatan (boleh kosong)', catatan));
+    var tglBayar = !t.id && A.isianTanggal('gym'); // tanggal pembayaran (catat susulan); masa aktif tetap dari Tanggal mulai
+    if (tglBayar) { tglBayar.querySelector('span').textContent = 'Tanggal pembayaran'; isian.push(tglBayar); }
     hitung();
 
     var dlg = A.dialog(t.id ? 'Ubah paket member' : member ? 'Perpanjang: ' + member.nama : 'Daftar member', A.form(isian, 'Simpan', function () {
       if (!member && !t.id && !cari.value.trim()) throw new Error('Isi nama member.');
       var kirim = Object.assign({ id: t.id, memberId: member ? member.id : '', nama: member ? '' : cari.value.trim(), hp: hp.value, kategori: kat.nilai(), paket: paket.value,
-        mulai: mulai.value, bonus: Number(bonus.value) || 0, bonusAlasan: alasan.value, catatan: catatan.value }, kirimBayar(bayar.nilai()));
+        mulai: mulai.value, bonus: Number(bonus.value) || 0, bonusAlasan: alasan.value, catatan: catatan.value, tanggal: tglBayar ? tglBayar.nilai() : undefined }, kirimBayar(bayar.nilai()));
       return A.api('gymSimpan', kirim).then(function (r) {
         dlg.close(); A.pesan('Tersimpan. Berlaku sampai ' + tglPendek(r.sampai) + '.'); segarkan();
       });
@@ -288,7 +292,14 @@
         h('div.judul-dengan-aksi', h('h2.subjudul', 'Catatan hari ini (' + d.kunjungan.length + ')'),
           h('button', { type: 'button', onclick: function () { A.formKas({ lokasi: 'gym', unit: 'gym', barangGym: d.barang.filter(function (b) { return b.pakaiStok !== false; }) }); } }, 'Pengeluaran kas')),
         A.daftarCari({ data: d.kunjungan, kelas: 'ul.daftar.catatan-daftar', per: 15, cari: teksKunjungan, placeholder: 'Cari nama, paket, nominal',
-          kosong: 'Belum ada tamu hari ini.', baris: function (t) { return barisKunjungan(t, d); } }));
+          kosong: 'Belum ada tamu hari ini.', baris: function (t) { return barisKunjungan(t, d); } }),
+        // Dicatat hari ini untuk tanggal sebelumnya: masuk tutup kasir tanggal itu, bukan hari ini
+        (d.susulan || []).length > 0 && h('section.daftar-susulan', h('h2.subjudul', 'Dicatat susulan hari ini (' + d.susulan.length + ')'),
+          h('p.redup', 'Masuk tutup kasir gym tanggal masing-masing, tidak dihitung di pendapatan hari ini.'),
+          h('ul.daftar.catatan-daftar', d.susulan.map(function (x) {
+            return h('li.catatan', h('div', h('b', x.teks), h('span.redup', (x.jenis === 'minuman' ? 'Minuman' : 'Tamu/member') + ' · ' + A.jam(x.dibuat) + ' · ' + x.olehNama),
+              h('span.tanda.susulan', 'Susulan ' + A.tglPendek(x.tanggal))), h('div.kanan', h('b.nominal', A.rp(x.jumlah)), h('span.redup', x.metode === 'tf' ? 'transfer/QRIS' : x.metode === 'tunai' ? 'tunai' : 'belum bayar')));
+          }))));
     });
   } };
 
@@ -416,10 +427,14 @@
         if (cocok.length === 1) { tambahKe(cocok[0]); cari.select(); }
       });
       gambar();
-      kartuKasir = h('section.kartu.kasir-kartu', h('h2', 'Keranjang'), isiKeranjang, A.form([A.kolom('Dibayar dengan', bayar)], 'Bayar', function () {
+      // Penjualan yang lupa dicatat di hari sebelumnya (kasir gym hari itu belum ditutup): dilipat supaya kasir harian tetap ringkas
+      var tglJual = A.isianTanggal('gym');
+      var lipatTgl = h('details.lipat-susulan', h('summary', 'Penjualan hari sebelumnya? Catat susulan'), tglJual);
+      kartuKasir = h('section.kartu.kasir-kartu', h('h2', 'Keranjang'), isiKeranjang, A.form([A.kolom('Dibayar dengan', bayar), lipatTgl], 'Bayar', function () {
           var isi = JUAL.filter(function (x) { return keranjang[x.kunci] > 0; }).map(function (x) { return { id: x.b.id, jumlah: keranjang[x.kunci], kemasan: !!x.k }; });
           if (!isi.length) throw new Error('Keranjang masih kosong.');
-          return A.api('gymJual', { isi: isi, metode: bayar.nilai() }).then(function (r) { A.pesan('Terjual ' + A.rp(r.total) + '.'); segarkan(); });
+          var tanggal = tglJual.nilai();
+          return A.api('gymJual', { isi: isi, metode: bayar.nilai(), tanggal: tanggal }).then(function (r) { A.pesan('Terjual ' + A.rp(r.total) + (tanggal ? ' (catatan susulan ' + A.tglPanjang(tanggal) + ')' : '') + '.'); segarkan(); });
         }));
       // Bilah disembunyikan saat kartu keranjang sudah terlihat
       // (batas bawah dikurangi tinggi menu bawah dan bilah ini, supaya kartu yang baru mengintip tidak dihitung)
@@ -853,6 +868,12 @@
               return { id: o.id, nama: o.nama.value, jenis: o.jenis.value, n: Number(o.n.value), harga: hg };
             }) });
           })),
+        (function () {
+          var jt = h('input', { type: 'time', required: true, value: d.jamTutup || '22:00' });
+          return h('section.kartu', h('h2', 'Jam closing'),
+            A.form([A.kolom('Gym tutup jam', jt, 'Lonceng mengingatkan admin 30 menit sebelumnya untuk tutup kasir gym (dilewati kalau kasir hari itu sudah ditutup).')],
+              'Simpan jam closing', function () { return simpan({ jamTutup: jt.value }); }));
+        })(),
         h('section.kartu', h('h2', 'Minuman dan barang'),
           h('p.redup', 'Harga jual dipakai otomatis di kasir minuman. Modal = harga scan di iPos toko (bukan harga supplier), supaya laba toko tidak terhitung dua kali. Stok dihitung dalam satuan; barang yang juga dijual per box atau pack diberi kemasan.'),
           (habis || tanpaModal) ? h('p.peringatan-stok', [habis && habis + ' barang stoknya habis', tanpaModal && tanpaModal + ' barang belum ada harga modal (laba minuman jadi kurang tepat)'].filter(Boolean).join('. ') + '.') : null,

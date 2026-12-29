@@ -64,10 +64,38 @@ function hariUsaha_(iso) {
   return jam < JAM_GANTI_HARI ? geserHari_(tgl, -1) : tgl;
 }
 /** Catatan yang ikut tutup kasir tanggal ini: hari usahanya sampai tanggal itu (tanpa tanggal: semua). */
+/**
+ * Hari kasir sebuah catatan: hari usaha saat dibuat (dibuat sebelum jam 06.00 = hari sebelumnya), KECUALI catatan susulan
+ * (tanggal yang dipilih lebih awal dari hari usaha saat dibuat): ikut tutup kasir tanggal yang dipilih.
+ */
+function tanggalKas_(y) { return susulan_(y) ? y.tanggal : hariUsaha_(y.dibuat) || y.tanggal; }
 function sampaiTanggal_(rows, sampai, fn) {
   if (!sampai) return rows;
-  return rows.filter(function (x) { var t = (fn || function (y) { return hariUsaha_(y.dibuat); })(x); return !t || t <= sampai; });
+  return rows.filter(function (x) { var t = (fn || tanggalKas_)(x); return !t || t <= sampai; });
 }
+
+// ---------- Catat susulan ----------
+/** Tanggal tutup kasir terakhir sebuah laci (toko atau gym). */
+function laciTerakhir_(laci) { return laci === 'gym' ? terakhirGym_().tanggal || '' : terakhirToko_().tanggal || ''; }
+/** Untuk formulir: hari ini dan tutup kasir terakhir tiap laci (tanggal susulan paling awal = sehari sesudahnya). */
+function infoSusulan_() { return { hariIni: hariIni_(), toko: laciTerakhir_('toko'), gym: laciTerakhir_('gym') }; }
+/**
+ * Tanggal catatan: hari ini (bawaan), atau tanggal lalu yang kasir lacinya belum ditutup (catat susulan, misalnya transfer kemarin
+ * yang lupa dicatat). lama = tanggal catatan yang sedang diubah.
+ */
+function tanggalCatat_(d, laci, lama) {
+  var hari = hariIni_(), awal = lama || hari;
+  if (d.tanggal === undefined || d.tanggal === null || d.tanggal === '') return awal;
+  var t = cekTanggal_(d.tanggal, 'Tanggal catatan');
+  if (t === awal) return t;
+  if (t > hari) throw tolak_('Tanggal catatan tidak boleh setelah hari ini.');
+  var akhir = laciTerakhir_(laci), nama = laci === 'gym' ? 'gym' : 'toko';
+  if (akhir && t <= akhir) throw tolak_('Kasir ' + nama + ' tanggal ' + tglPendek_(t) + ' sudah ditutup. Pilih tanggal sesudah ' + tglPendek_(akhir) + ', atau minta admin membuka ulang tutup kasir terakhir.');
+  if (bacaTabel_('Arsip_Index').some(function (x) { return x.bulan === t.slice(0, 7); })) throw tolak_('Bulan ' + t.slice(0, 7) + ' sudah diarsip, jadi tidak bisa dicatat susulan lagi.');
+  return t;
+}
+/** Catatan susulan: tanggalnya lebih awal dari hari usaha saat dicatat. */
+function susulan_(x) { return !!(x.tanggal && x.dibuat && x.tanggal < hariUsaha_(x.dibuat)); }
 
 /**
  * Cegah "formula injection": teks yang diawali = + - @ diberi tanda petik,
@@ -294,7 +322,9 @@ function cekPilihan_(v, daftar, label) {
 
 function cekTanggal_(v, label) {
   var s = String(v || '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(Date.parse(s + 'T00:00:00Z'))) throw tolak_(label + ' tidak valid.');
+  // Tanggal yang tidak ada di kalender (30 Februari, 31 April) juga ditolak: dibandingkan dengan hasil bacanya kembali
+  var t = Date.parse(s + 'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(t) || new Date(t).toISOString().slice(0, 10) !== s) throw tolak_(label + ' tidak valid.');
   return s;
 }
 

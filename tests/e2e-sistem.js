@@ -32,9 +32,9 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     assert.strictEqual(await p.locator('nav.samping button[data-ke="sistem"]').count(), 1);
   });
 
-  await cek('Pengaturan Sistem: status 5 pemicu, ruang Drive, isian email dengan petunjuk email pemilik', async () => {
+  await cek('Pengaturan Sistem: status 6 pemicu, ruang Drive, isian email dengan petunjuk email pemilik', async () => {
     await ke('sistem'); await p.locator('.sistem-email').waitFor();
-    assert.strictEqual(await p.locator('.sistem-status li.cek-baris').count(), 5);
+    assert.strictEqual(await p.locator('.sistem-status li.cek-baris').count(), 6);
     assert.strictEqual(await p.locator('.sistem-status li.cek-baris.gagal').count(), 0);
     assert.match(await p.locator('.ruang-drive').innerText(), /40% terpakai[\s\S]*6 dari 15 GB/);
     assert.strictEqual(await p.getByLabel('Alamat email').getAttribute('placeholder'), 'pemilik@contoh.test');

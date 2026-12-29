@@ -98,7 +98,8 @@ var PEMICU = [
   ['backupMingguan', 'Backup mingguan', 9 * 24],
   ['laporanBulanan', 'Email rekap bulanan', 33 * 24],
   ['pengingatTutupKasir', 'Pengingat tutup kasir', 50],
-  ['pengingatCheckout', 'Pengingat check-out dan member', 4]
+  ['pengingatCheckout', 'Pengingat check-out dan member', 4],
+  ['pengingatClosing', 'Pengingat jam closing', 3]
 ];
 function bacaJalan_(fn) { try { return JSON.parse(props_().getProperty('JALAN_' + fn) || '{}'); } catch (e) { return {}; } }
 function catatJalan_(fn, ok, pesan) {

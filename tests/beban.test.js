@@ -34,6 +34,8 @@ cek('dengan 45.000 baris, layar harian hanya membaca bagian bawah tabel', () => 
   const hari = '2027-05-20', blok = [];
   for (let i = 0; i < 30000; i++) blok.push({ id: 'T' + i.toString(36) + 'x', tanggal: '2027-05-' + String(1 + Math.floor(i / 1600)).padStart(2, '0'), jenis: 'transfer', nominal: '10000', admin: '0', gratis: 'x', bank: 'BRI', metode: 'tunai', tutupId: 'Klama', oleh: 'x', olehNama: 'x', dibuat: '2027-05-01T10:00:00' });
   ctx.tambahBaris_('Toko_Transaksi', blok);
+  // Catatan yang sudah ditutup berarti ada tutup kasir terakhirnya (seperti pemakaian nyata)
+  ctx.setAtur_('toko.terakhir', { tanggal: '2027-05-19', sisa: 0, id: 'Tutup-uji', waktu: '2027-05-19T22:00:00' });
   for (let i = 0; i < 40; i++) ok(api('tokoSimpan', { jenis: 'transfer', nominal: 10000, bank: 'BRI', admin: 1000 }, staf));
   const kb = [];
   for (let i = 0; i < 13000; i++) kb.push({ id: 'K' + i.toString(36) + 'x', tanggal: '2027-05-' + String(1 + Math.floor(i / 700)).padStart(2, '0'), nama: 'Tamu', kategori: 'local', paket: '1x', harga: '15000', status: i === 5 ? 'belum' : 'lunas', metode: 'tunai', oleh: 'x', olehNama: 'x' });

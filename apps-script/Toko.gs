@@ -102,13 +102,30 @@ function sesiToko_(sesi) {
 function terakhirToko_() { return ambilAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' }); }
 
 /** Catatan yang belum ditutup selalu ada di ekor tabel (tutup kasir mengunci semua yang di atasnya). */
-function transaksiTerbuka_() { return bacaEkor_('Toko_Transaksi', function (t) { return t.tutupId !== ''; }); }
+/**
+ * Catatan yang belum ditutup kasir. Dengan catat susulan, catatan terbuka bisa berada di atas catatan yang sudah ditutup (misalnya
+ * catatan hari ini, lalu susulan kemarin, lalu kasir kemarin ditutup), jadi ekor tabel tidak dipotong di catatan tertutup pertama.
+ * Dipotong di catatan yang DIBUAT sebelum tutup kasir terakhir dilakukan DAN hari usahanya sudah ditutup: catatan seperti itu (dan
+ * semua di atasnya, karena waktu dibuat selalu urut) pasti ikut tutup kasir itu. Catatan dini hari sesudah tutup kasir tetap terbaca.
+ */
+function transaksiTerbuka_() { return terbukaSejak_(terakhirToko_(), ''); }
+function waktuTutup_(akhir) {
+  if (!akhir || !akhir.id) return '';
+  if (akhir.waktu) return akhir.waktu;
+  var k = cariId_('Toko_Tutup', akhir.id); // data lama tanpa waktu; tutup yang sudah diarsip: baca seluruh ekor (aman, lebih lambat)
+  return k ? k.dibuat : '';
+}
+function terbukaSejak_(akhir, tutupId) {
+  var tgl = (akhir && akhir.tanggal) || '', waktu = waktuTutup_(akhir);
+  return bacaEkor_('Toko_Transaksi', function (t) { return !!tgl && !!waktu && String(t.dibuat) < waktu && hariUsaha_(t.dibuat) <= tgl; })
+    .filter(function (t) { return t.tutupId === tutupId; });
+}
 
 function publikTransaksi_(t, sesi) {
   return {
     id: t.id, jenis: t.jenis, jenisNama: TOKO_JENIS[t.jenis], nama: t.nama, bank: t.bank, nominal: Number(t.nominal),
     admin: Number(t.admin) || 0, gratis: t.gratis, metode: t.metode, cara: t.cara, item: t.item, jumlah: Number(t.jumlah) || 0,
-    foto1: t.foto1, foto2: t.foto2, catatan: t.catatan, olehNama: t.olehNama, dibuat: t.dibuat, efek: efekKas_(t),
+    foto1: t.foto1, foto2: t.foto2, catatan: t.catatan, olehNama: t.olehNama, dibuat: t.dibuat, efek: efekKas_(t), tanggal: t.tanggal, susulan: susulan_(t),
     bolehUbah: !!sesi && t.tutupId === '' && (adminRole_(sesi) || t.oleh === sesi.u)
   };
 }
@@ -221,7 +238,7 @@ function aksiTokoSimpan_(d, sesi) {
     if (lama.jenis !== jenis) throw tolak_('Jenis catatan tidak bisa diubah. Hapus lalu buat baru.');
   }
   var t = {
-    id: lama ? lama.id : 'T' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: lama ? lama.tanggal : hariIni_(), jenis: jenis,
+    id: lama ? lama.id : 'T' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: tanggalCatat_(d, 'toko', lama ? lama.tanggal : ''), jenis: jenis,
     nama: '', bank: '', nominal: '0', admin: '0', gratis: '', metode: 'tunai', cara: '', item: '', jumlah: '', foto1: lama ? lama.foto1 : '',
     foto2: lama ? lama.foto2 : '', catatan: cekTeks_(d.catatan, 'Catatan', 200), tutupId: '',
     oleh: lama ? lama.oleh : sesi.u, olehNama: lama ? lama.olehNama : sesi.n, dibuat: lama ? lama.dibuat : sekarangIso_(), diubah: lama ? sekarangIso_() : ''
@@ -360,7 +377,7 @@ function aksiTokoTutup_(d, sesi) {
   ubahBanyak_('Toko_Transaksi', rows);
   stempelTutup_(ekstra, tutup.id);
   tambahBaris_('Toko_Tutup', [tutup]);
-  setAtur_('toko.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: tutup.id });
+  setAtur_('toko.terakhir', { tanggal: tanggal, sisa: fisik - setor, id: tutup.id, waktu: tutup.dibuat });
   tambahRekap_(tanggal.slice(0, 7), 'toko', deltaRekapToko_(tutup, rows), 1);
   catat_(sesi, 'TOKO_TUTUP_KASIR', tanggal + ': seharusnya ' + rp_(h.seharusnya) + ', fisik ' + rp_(fisik) + ', selisih ' + rp_(selisih));
   return { selisih: selisih, sisa: fisik - setor, tanggal: tanggal, seharusnya: h.seharusnya, fisik: fisik, setor: setor, penjualan: penjualan, waBos: ambilAtur_('toko.waBos', '') };
@@ -387,7 +404,7 @@ function aksiTokoBukaUlang_(d, sesi) {
   var k = bacaTabel_('Toko_Tutup').filter(function (x) { return x.id === akhir.id; })[0];
   if (!k || k.id !== String(d.id)) throw tolak_('Hanya tutup kasir terakhir yang bisa dibuka ulang.');
   if (transaksiTerbuka_().length) throw tolak_('Masih ada catatan hari berjalan. Tutup kasir dulu, atau hapus catatan itu, sebelum membuka ulang.');
-  var rows = bacaEkor_('Toko_Transaksi', function (t) { return t.tutupId !== k.id; });
+  var rows = terbukaSejak_(JSON.parse(k.sebelum || '{}') || {}, k.id); // catatan tutup ini: sesudah tutup kasir sebelumnya
   tambahRekap_(k.tanggal.slice(0, 7), 'toko', deltaRekapToko_(k, rows), -1);
   rows.forEach(function (t) { t.tutupId = ''; });
   ubahBanyak_('Toko_Transaksi', rows);
@@ -498,7 +515,7 @@ function aksiTokoOpname_(d, sesi) { sesiToko_(sesi); return opnameStok_(OPNAME_T
 // ---------- Pengaturan toko (admin) ----------
 
 function aksiTokoAtur_() {
-  return { bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'), terakhir: terakhirToko_(), waBos: ambilAtur_('toko.waBos', '') };
+  return { bank: aturToko_('bank'), nontunai: aturToko_('nontunai'), galon: aturToko_('galon'), terakhir: terakhirToko_(), waBos: ambilAtur_('toko.waBos', ''), jamTutup: jamTutup_('toko') };
 }
 
 function cekDaftar_(v, label) {
@@ -516,6 +533,7 @@ function aksiTokoSimpanAtur_(d, sesi) {
   var ubah = [];
   if (d.bank) { setAtur_('toko.bank', cekDaftar_(d.bank, 'bank')); ubah.push('daftar bank'); }
   if (d.nontunai) { setAtur_('toko.nontunai', cekDaftar_(d.nontunai, 'penjualan TF')); ubah.push('daftar penjualan TF'); }
+  if (d.jamTutup !== undefined) simpanJamTutup_('toko', d.jamTutup, ubah);
   if (d.waBos !== undefined) {
     var wa = cekTeks_(d.waBos, 'Nomor WhatsApp bos', 20);
     if (wa && !/^[0-9+ ()-]{8,20}$/.test(wa)) throw tolak_('Nomor WhatsApp bos tidak valid.');
