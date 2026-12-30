@@ -163,7 +163,7 @@
   };
   // Halaman pengaturan ditampilkan bertab (satu bagian per tab)
   var HALAMAN_TAB = { tokoAtur: 1, gymAtur: 1, hsAtur: 1 };
-  var TAB_PENDEK = { 'Check-out, formulir, dan kwitansi': 'Check-out & cetak', 'Penjualan TF / QRIS': 'Penjualan TF/QRIS', 'Minuman dan barang': 'Minuman & barang', 'Paket dan harga': 'Paket & harga', 'Kasir dan WhatsApp': 'Kasir & WhatsApp', 'Motor dan layanan': 'Motor & layanan', 'Reservasi dan cetak': 'Reservasi & cetak' };
+  var TAB_PENDEK = { 'Mitra kerja sama': 'Mitra', 'Check-out, formulir, dan kwitansi': 'Check-out & cetak', 'Penjualan TF / QRIS': 'Penjualan TF/QRIS', 'Minuman dan barang': 'Minuman & barang', 'Paket dan harga': 'Paket & harga', 'Kasir dan WhatsApp': 'Kasir & WhatsApp', 'Motor dan layanan': 'Motor & layanan', 'Reservasi dan cetak': 'Reservasi & cetak' };
   var susunanDipasang = false;
   function pasangSusunan() {
     if (susunanDipasang) return; susunanDipasang = true;

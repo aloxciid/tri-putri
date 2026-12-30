@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.26.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.27.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -693,15 +693,24 @@
       muat(i); muat(i + 1); muat(i - 1);
     }
     var halus = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    // Geser lewat tombol/panah: foto tujuan diingat, supaya tekanan berikutnya saat foto masih bergeser tetap maju dari foto tujuan
+    // (bukan dari posisi geser yang belum sampai). Geseran jari/mouse membatalkan tujuan ini.
+    var tujuan = null, lepasTujuan = 0;
     function ke(i) {
       i = Math.max(0, Math.min(n - 1, i));
-      jalur.scrollTo({ left: i * jalur.clientWidth, behavior: halus ? 'smooth' : 'auto' });
+      tujuan = i * jalur.clientWidth;
+      clearTimeout(lepasTujuan); lepasTujuan = setTimeout(function () { tujuan = null; }, 1500);
+      jalur.scrollTo({ left: tujuan, behavior: halus ? 'smooth' : 'auto' });
       tampil(i);
     }
+    ['pointerdown', 'touchstart', 'wheel'].forEach(function (ev) { jalur.addEventListener(ev, function () { tujuan = null; }, { passive: true }); });
     var tunda = 0;
     jalur.addEventListener('scroll', function () {
       clearTimeout(tunda);
-      tunda = setTimeout(function () { var i = Math.round(jalur.scrollLeft / Math.max(1, jalur.clientWidth)); if (i !== idx) tampil(i); }, 80);
+      tunda = setTimeout(function () {
+        if (tujuan !== null) { if (Math.abs(jalur.scrollLeft - tujuan) > 2) return; tujuan = null; } // masih bergeser ke foto tujuan
+        var i = Math.round(jalur.scrollLeft / Math.max(1, jalur.clientWidth)); if (i !== idx) tampil(i);
+      }, 80);
     });
     // Panah keyboard selama penampil ini yang paling atas (juga setelah tombol di ujung mati dan fokusnya hilang)
     var panah = function (e) {

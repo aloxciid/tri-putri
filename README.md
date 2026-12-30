@@ -203,6 +203,16 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - Uang laci, tutup kasir, dan laporan memakai harga yang benar-benar dibayar. Daftar catatan menandai "Harga khusus" dengan alasannya.
 - Kolom baru (hargaNormal, alasanHarga): jalankan setup setelah memasang.
 
+## Gym: mitra kerja sama
+
+Kerja sama dengan usaha lain (hostel, sasana, perusahaan, dll.), tidak terikat ke satu mitra. Diatur admin di **Pengaturan Gym > Mitra**; setiap mitra punya nama, kontak, ringkasan isi perjanjian, status aktif, dan salah satu atau kedua pola berikut.
+
+- **Tamu mitra** (contoh: hostel membayar Rp40.000 per tamunya per hari): di Kasir Gym muncul tombol per mitra. Staff mengisi nama tamu (wajib) dan catatan bukti (nomor kamar/voucher). Tarif mengikuti perjanjian, tidak masuk laci, tidak dihitung pendapatan, dan tidak muncul di "Belum bayar". Di halaman **Mitra Gym** (admin) admin melihat daftar tagihannya, mengirim tagihan lewat WhatsApp atau mengunduh daftarnya, lalu **Terima pembayaran** (sampai tanggal tertentu, tunai/transfer). Saat itu kunjungannya menjadi lunas: tunai ikut tutup kasir gym hari itu, transfer tidak masuk laci. Kunjungan yang sudah dibayar mitra terkunci (tidak bisa diubah/dihapus).
+- **Paket bersama** (contoh: gym + akses sasana tinju): muncul di pilihan paket saat daftar/perpanjang member, dengan harga paket bersama (boleh harga khusus dengan alasan) dan masa aktif dari paket member yang dipilih. Pelanggan membayar kita seperti biasa; **bagian mitra** dicatat sebagai utang kita ke mitra dan mengurangi laba gym di Laporan Gabungan. Di halaman Mitra Gym admin mencatat **Bayar ke mitra** (di luar laci).
+- Rekap: Riwayat Gym dan Laporan Gabungan menampilkan tagihan mitra yang belum dibayar, pendapatan yang dibayar mitra, dan bagian mitra. Beranda admin menampilkan "Tagihan mitra gym".
+- Mitra yang sudah punya catatan tidak bisa dihapus, cukup dimatikan "Aktif". Tagihan mitra yang belum dibayar tidak ikut diarsip; buku mitra (Gym_Mitra) tidak diarsip.
+- Kolom/tabel baru (Gym_Kunjungan: mitra, mitraNama, paketMitra, bagianMitra; tabel Gym_Mitra): jalankan setup setelah memasang.
+
 ## Gym: satuan, kemasan, dan kartu member
 
 - **Scan kartu member** (tombol Scan kartu di Daftar Member): kamera HP membaca QR di kartu dan langsung menampilkan status member (aktif/sisa hari atau sudah habis). Android memakai pembaca QR bawaan browser; iPhone memakai jsQR (Apache-2.0, `docs/js/jsqr.js`) yang dimuat dari aplikasi sendiri hanya saat halaman ini dibuka. Kalau kamera tidak diizinkan, nomor member bisa diketik.
@@ -319,6 +329,8 @@ node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.00
 node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
 node tests/admin-hs-lokasi.test.js   # admin homestay satu lokasi: papan, tamu, kas, pengaturan, riwayat, beranda, laporan, lonceng
 node tests/e2e-admin-hs-lokasi.js    # admin Gym + Homestay lokasi gym di HP
+node tests/mitra.test.js             # mitra gym: tamu mitra, paket bersama, tagihan, bayar, arsip
+node tests/e2e-mitra.js              # mitra gym di HP
 node tests/e2e-sibuk.js             # server diperlambat, tombol diketuk dua kali: satu permintaan; lonceng latar tidak menahan
 node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
 node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)

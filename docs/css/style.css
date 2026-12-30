@@ -1524,3 +1524,32 @@ dialog.dialog-galeri { width: min(920px, calc(100vw - 24px)); }
 .keranjang-baris > span { display: grid; gap: 2px; }
 .harga-satuan { justify-self: start; min-height: 30px; padding: 2px 8px; border: 1px dashed var(--garis); border-radius: 6px; background: none; color: var(--redup, #67625a); font-size: 13px; font-weight: 600; }
 .keranjang-baris.khusus .harga-satuan { border-color: #c79a2e; color: #7a5600; background: #fff8e6; }
+
+/* ---------- Mitra gym (kerja sama usaha lain) ---------- */
+.tanda-mitra { color: #1f5f86; font-size: 13px; font-weight: 600; }
+.nominal.tagih { color: #1f5f86; }
+.tamu-mitra { margin-top: 10px; }
+.tamu-mitra > p { margin: 0 0 6px; }
+.tamu-mitra .tombol-tamu { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.tamu-mitra .tombol-tamu button span { overflow-wrap: anywhere; }
+.mitra-atur { display: grid; gap: 12px; }
+.mitra-kartu { margin: 0; padding: 12px; border: 1px solid var(--garis); border-radius: 10px; min-width: 0; }
+.mitra-kartu h3 { margin: 14px 0 4px; font-size: 15px; }
+.mitra-kepala { display: flex; gap: 10px; align-items: flex-end; }
+.mitra-kepala > .kolom { flex: 1; min-width: 0; }
+.mitra-kepala > .centang, .mitra-kepala > .hapus-baris { flex: none; margin-bottom: 6px; }
+.bundel-atur { display: grid; gap: 8px; margin: 8px 0; }
+.bundel-baris { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border: 1px dashed var(--garis); border-radius: 8px; position: relative; }
+.bundel-baris > .hapus-baris { position: absolute; top: 4px; right: 4px; }
+.bundel-baris > .kolom:first-child { grid-column: 1 / -1; padding-right: 36px; }
+section.mitra-kartu { padding: 16px; }
+.mitra-kartu.nonaktif { opacity: .75; }
+.mitra-kartu h2 .tanda { margin-left: 8px; font-size: 12px; vertical-align: middle; }
+.mitra-bagian { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--garis); }
+.mitra-bagian h3 { margin: 0 0 6px; font-size: 15px; }
+.aksi-mitra { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.aksi-mitra > * { flex: 1 1 140px; }
+.daftar-polos { margin: 0 0 8px; padding-left: 18px; color: var(--redup); }
+.mitra-riwayat { margin-top: 10px; }
+.mitra > .mitra-kartu + .mitra-kartu, .mitra > .ringkas-kas + .mitra-kartu { margin-top: 12px; }
+@media (max-width: 420px) { .bundel-baris { grid-template-columns: 1fr; } }

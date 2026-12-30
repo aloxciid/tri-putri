@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.26.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.27.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -60,13 +60,16 @@ var SKEMA = {
   // Gym. status: lunas / belum. metode: tunai / tf. Paket satu hari tidak membuat member.
   Gym_Kunjungan: ['id', 'tanggal', 'nama', 'kategori', 'paket', 'paketNama', 'harga', 'metode', 'status', 'dibayar', 'mulai', 'sampai',
                   'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah', 'tutup',
-                  'hargaNormal', 'alasanHarga'], // harga khusus: harga paket saat itu dan alasannya (kosong = harga normal)
+                  'hargaNormal', 'alasanHarga', // harga khusus: harga paket saat itu dan alasannya (kosong = harga normal)
+                  'mitra', 'mitraNama', 'paketMitra', 'bagianMitra'], // mitra gym: tamu mitra (status 'mitra', dibayar mitra) atau paket bersama (bagian mitra)
   Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah', 'nomor'],
   // modal: harga modal per botol saat terjual ('' = modal belum diisi waktu itu; dihitung pakai modal sekarang)
   Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup', 'modal', 'isi',
                   'hargaNormal', 'alasanHarga'],
   Gym_Tutup: ['id', 'tanggal', 'uangKemarin', 'masuk', 'keluar', 'seharusnya', 'fisik', 'selisih', 'setor', 'sisa', 'rincian', 'catatan',
               'sebelum', 'oleh', 'olehNama', 'dibuat'],
+  // Buku mitra gym (tidak diarsip): jenis bagian (utang kita dari paket bersama), bayar_masuk (mitra membayar tagihan tamunya), bayar_keluar
+  Gym_Mitra: ['id', 'mitra', 'mitraNama', 'tanggal', 'jenis', 'jumlah', 'kunjungan', 'nama', 'metode', 'catatan', 'oleh', 'olehNama', 'dibuat'],
   Gym_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
 
   // Homestay. Satu tamu = satu grup; grup bisa punya beberapa reservasi (misalnya extend di kamar lain).

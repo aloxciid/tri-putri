@@ -103,6 +103,11 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     await p.keyboard.press('ArrowLeft'); await tunggu(p, '3 / 4');
     await galeri(p).locator('.geser-tombol.kiri').click(); await tunggu(p, '2 / 4');
     await p.screenshot({ path: path.join(OUT, 'foto-geser-laptop.png') });
+    // Ditekan dua kali cepat (foto masih bergeser): tetap maju dua foto, tidak ada tekanan yang hilang
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await tunggu(p, '4 / 4');
+    await p.waitForTimeout(900); assert.strictEqual(await hitung(p), '4 / 4', 'tetap di foto ke-4 setelah geser selesai');
+    await galeri(p).locator('.geser-tombol.kiri').click(); await galeri(p).locator('.geser-tombol.kiri').click(); await tunggu(p, '2 / 4');
+    await p.waitForTimeout(900); assert.strictEqual(await hitung(p), '2 / 4');
     // Foto dimuat sekali: membuka lagi tidak meminta ke server
     const minta = []; p.on('request', (q) => { if (/\/api$/.test(q.url()) && /lihatFoto/.test(q.postData() || '')) minta.push(1); });
     await galeri(p).locator('.dialog-kepala button').click();

@@ -154,7 +154,7 @@ function buatBackup_(user) {
 
 // ---------- Kosongkan data latihan ----------
 // Dipakai sekali sebelum aplikasi dipakai sungguhan. Akun, pengaturan (harga, kamar, paket, layanan), foto, dan log tetap.
-var TABEL_LATIHAN = ['Toko_Transaksi', 'Toko_Tutup', 'Toko_Pelanggan', 'Toko_Supplier', 'Toko_Opname', 'Gym_Kunjungan', 'Gym_Member',
+var TABEL_LATIHAN = ['Toko_Transaksi', 'Toko_Tutup', 'Toko_Pelanggan', 'Toko_Supplier', 'Toko_Opname', 'Gym_Kunjungan', 'Gym_Member', 'Gym_Mitra',
   'Gym_Penjualan', 'Gym_Opname', 'Gym_Tutup', 'Hs_Reservasi', 'Hs_Tambahan', 'Hs_Rental', 'Hs_Bayar', 'Kas', 'Biaya', 'Rekap_Bulanan', 'Notif'];
 
 function aksiKosongkanLatihan_(d, sesi) {

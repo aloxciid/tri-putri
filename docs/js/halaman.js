@@ -63,6 +63,7 @@
         if (s && s.telat > 0) perhatian.push(['merah.' + x[0], 'kunci', x[1] + ' belum ditutup', s.telat + ' hari', (s.terakhir ? 'terakhir ' + tglPendek(s.terakhir) : 'belum pernah'), x[2], 'Tutup kasir']);
       });
       if (ada('gym') && H.gym.belum) perhatian.push(['kuning.gym', 'kasir', 'Tamu gym belum bayar', A.rp(H.gym.belum), 'perlu ditagih', 'gym', 'Lihat']);
+      if (ada('gym') && H.gym.tagihanMitra && A.adminKah()) perhatian.push(['kuning.gym', 'orang', 'Tagihan mitra gym', A.rp(H.gym.tagihanMitra), 'belum dibayar mitra', 'gymMitra', 'Lihat']);
       if (ada('homestay') && H.homestay.sisa) perhatian.push(['kuning.homestay', 'orang', 'Tamu homestay belum lunas', A.rp(H.homestay.sisa), 'sisa tagihan tamu', 'hsTamu', 'Lihat']);
       var metrik = function (label, nilai, ket, ke, kelas) {
         return h('button.metrik' + (kelas || ''), buka(ke), h('span.metrik-label', label), h('b.metrik-nilai', nilai), ket && h('span.metrik-ket', ket));

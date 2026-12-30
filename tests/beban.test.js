@@ -55,8 +55,8 @@ cek('dengan 45.000 baris, layar harian hanya membaca bagian bawah tabel', () => 
   const tutup = sel(() => ok(api('tokoTutup', { tanggal: hari, penjualan: 1000000, laba: 100000, fisik: s, setor: 0, seharusnya: s }, sa)));
   console.log('     sel dibaca: tutup kasir ' + tutup);
   const lap = sel(() => ok(api('laporan', { bulan: '2027-05' }, sa))), mem = sel(() => ok(api('gymMember', {}, gym)));
-  console.log('     sel dibaca: laporan bulan ini ' + lap + ', member ' + mem + ' (seluruh tabel gym = ' + 13020 * 22 + ')');
-  assert.ok(lap < 13020 * 22 * 1.3, 'laporan membaca tabel gym lebih dari sekali: ' + lap); // grafik setahun tidak boleh membaca ulang per bulan
+  console.log('     sel dibaca: laporan bulan ini ' + lap + ', member ' + mem + ' (seluruh tabel gym = ' + 13020 * ctx.SKEMA.Gym_Kunjungan.length + ')');
+  assert.ok(lap < 13020 * ctx.SKEMA.Gym_Kunjungan.length * 1.3, 'laporan membaca tabel gym lebih dari sekali: ' + lap); // grafik setahun tidak boleh membaca ulang per bulan
   assert.strictEqual(mem, 0);
   assert.ok(tutup < penuh / 10, 'tutup kasir membaca terlalu banyak: ' + tutup);
 });

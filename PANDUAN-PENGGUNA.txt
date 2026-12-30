@@ -336,6 +336,19 @@ DAFTAR / PERPANJANG MEMBER:
 Paket bulan berlaku sebulan kalender dikurangi satu hari (contoh:
 5 Juni s.d. 4 Juli).
 
+TAMU MITRA (tamu dari usaha yang bekerja sama, misalnya hostel):
+  - Di bawah tombol tamu harian ada tombol per mitra, misalnya
+    "Hostel ... Rp40.000". Tekan tombolnya, isi nama tamu (wajib) dan
+    bukti seperti nomor kamar atau voucher, lalu simpan.
+  - Tamu TIDAK membayar di kasir. Tarifnya ditagihkan ke mitra oleh
+    admin, jadi tidak masuk laci dan tidak dihitung di pendapatan
+    hari ini.
+
+PAKET BERSAMA (misalnya gym + sasana tinju):
+  - Saat daftar/perpanjang member, pilih "Paket bersama: ..." di
+    pilihan Paket. Harganya harga paket bersama; pelanggan membayar
+    kita seperti biasa.
+
 5.2 Kasir Minuman (menu Gym > Kasir minuman)
 --------------------------------------------
   1. Ketuk minuman yang dibeli (ketuk lagi untuk menambah jumlah).
@@ -581,6 +594,25 @@ itu mendapat pemberitahuan di lonceng.
   - Jam closing gym dan UANG LACI GYM AWAL (modal kembalian di laci
     saat mulai memakai aplikasi; hanya sebelum tutup kasir gym
     pertama).
+  - MITRA (kerja sama dengan usaha lain): tambah mitra, isi nama,
+    kontak (nomor WhatsApp), ringkasan perjanjian, lalu:
+      Tarif per orang per hari = mitra membayar kita untuk setiap
+      tamunya yang latihan (kosongkan kalau tidak ada).
+      Paket bersama = paket yang kita jual (gym + layanan mitra):
+      nama, masa aktif gym, harga jual, dan bagian mitra yang kita
+      bayarkan.
+    Mitra yang sudah punya catatan tidak bisa dihapus; matikan
+    "Aktif" kalau kerja samanya selesai.
+
+7.10a Mitra Gym (Gym > Mitra kerja sama)
+----------------------------------------
+  - TAMU MITRA: daftar tamu yang belum dibayar mitra. Tekan "Kirim
+    tagihan" (WhatsApp) atau "Unduh daftar" sebagai bukti. Saat
+    mitra membayar, tekan "Terima pembayaran", pilih sampai tanggal
+    berapa, tunai atau transfer. Tunai ikut tutup kasir gym hari itu.
+  - PAKET BERSAMA: terlihat bagian mitra yang belum kita bayar. Setelah
+    membayar mitra, tekan "Bayar ke mitra". Bagian mitra mengurangi
+    laba gym di Laporan Gabungan.
 
 7.11 Pengaturan Homestay (Homestay > Pengaturan)
 ------------------------------------------------

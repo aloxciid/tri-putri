@@ -22,7 +22,35 @@
 
   function bayarDari(t) { return t.status === 'belum' ? 'belum' : t.metode; }
   function kirimBayar(v) { return v === 'belum' ? { status: 'belum' } : { status: 'lunas', metode: v }; }
-  function labelBayar(t) { return t.status === 'belum' ? 'Belum bayar' : t.metode === 'tf' ? 'Transfer / QRIS' : 'Tunai'; }
+  function labelBayar(t) {
+    if (t.status === 'mitra') return 'Ditagihkan ke ' + t.mitraNama;
+    var cara = t.metode === 'tf' ? 'Transfer / QRIS' : 'Tunai';
+    return t.status === 'belum' ? 'Belum bayar' : tamuMitra(t) ? 'Dibayar ' + t.mitraNama + ' (' + cara.toLowerCase() + ')' : cara;
+  }
+  // Mitra: tamu mitra (dibayar mitra per kunjungan) atau paket bersama (bagian mitra dibayarkan kita)
+  var tamuMitra = function (t) { return !!t.mitra && !t.bagianMitra; };
+  var terkunciMitra = function (t) { return tamuMitra(t) && t.status === 'lunas'; }; // sudah dibayar mitra
+  var mitraDari = function (d, t) {
+    return (d.mitra || []).filter(function (m) { return m.id === t.mitra; })[0] || { id: t.mitra, nama: t.mitraNama, tarifTamu: t.hargaNormal, paket: [] };
+  };
+
+  // ---------- Tamu mitra (pola 1): mitra membayar kita per kunjungan tamunya ----------
+  function formTamuMitra(d, m, t) {
+    t = t || {};
+    var p = d.paket.filter(satuHari)[0];
+    var kat = A.pilihTombol('kategori', Object.keys(d.kategori).map(function (k) { return [k, d.kategori[k]]; }), t.kategori || 'foreigner');
+    var nama = h('input', { maxlength: 40, required: true, value: t.nama || '', autocomplete: 'off' });
+    var catatan = h('input', { maxlength: 200, value: t.catatan || '', placeholder: 'Misalnya: nomor kamar atau voucher dari ' + m.nama });
+    var tgl = !t.id && A.isianTanggal('gym');
+    var dlg = A.dialog(t.id ? 'Ubah tamu ' + m.nama : 'Tamu ' + m.nama, A.form([tgl,
+      h('div.kotak-hasil', h('div.baris-hasil', h('span', 'Tarif kerja sama'), h('b', A.rp(t.id ? t.harga : m.tarifTamu) + ' / orang / hari')),
+        h('p.redup', 'Tamu tidak membayar di kasir. Tarif ini ditagihkan ke ' + m.nama + ' (halaman Mitra Gym) dan tidak masuk laci.')),
+      A.kolom('Nama tamu', nama, 'Wajib, untuk daftar tagihan ke mitra.'), A.kolom('Kategori', kat), A.kolom('Bukti / catatan (boleh kosong)', catatan)], 'Simpan', function () {
+      var tanggal = tgl ? tgl.nilai() : undefined;
+      return A.api('gymSimpan', { id: t.id, mitra: m.id, paket: p.id, kategori: kat.nilai(), nama: nama.value, catatan: catatan.value, tanggal: tanggal })
+        .then(function () { dlg.close(); A.pesan(tanggal ? 'Tersimpan sebagai catatan susulan ' + A.tglPanjang(tanggal) + '.' : 'Tersimpan, ditagihkan ke ' + m.nama + '.'); segarkan(); });
+    }));
+  }
 
   // ---------- Tamu harian ----------
   function formTamu(d, kategori, t) {
@@ -56,7 +84,24 @@
     var cari = h('input', { list: 'daftar-member', autocomplete: 'off', maxlength: 80, placeholder: 'Ketik nama member lama, atau nama baru' });
     var hp = h('input', { type: 'tel', maxlength: 20, autocomplete: 'off', value: member ? member.hp : '' });
     var kat = A.pilihTombol('kategori', Object.keys(d.kategori).map(function (k) { return [k, d.kategori[k]]; }), t.kategori || (member && member.kategori) || 'local', hitung);
-    var paket = A.pilihan({ required: true }, paketMember.map(function (p) { return [p.id, p.nama + ' (' + lamaPaket(p) + ')']; }), t.paket || (paketMember[paketMember.length - 1] || {}).id);
+    // Paket bersama mitra (pola 2) ikut di pilihan paket: harga paket bersama, bagian mitra dicatat otomatis
+    var BUNDEL = [];
+    (d.mitra || []).forEach(function (m) { (m.paket || []).forEach(function (b) {
+      var gp = paketMember.filter(function (p) { return p.id === b.paket; })[0];
+      if (gp) BUNDEL.push({ kunci: 'B:' + m.id + ':' + b.id, m: m, b: b, p: gp });
+    }); });
+    if (t.paketMitra && !BUNDEL.some(function (x) { return x.b.id === t.paketMitra; })) {
+      var gp0 = paketMember.filter(function (p) { return p.id === t.paket; })[0];
+      if (gp0) BUNDEL.push({ kunci: 'B:' + t.mitra + ':' + t.paketMitra, m: { id: t.mitra, nama: t.mitraNama }, b: { id: t.paketMitra, nama: t.paketNama, harga: t.hargaNormal, bagian: t.bagianMitra }, p: gp0 });
+    }
+    var awalPaket = t.paketMitra ? 'B:' + t.mitra + ':' + t.paketMitra : t.paket || (paketMember[paketMember.length - 1] || {}).id;
+    var paket = A.pilihan({ required: true }, paketMember.map(function (p) { return [p.id, p.nama + ' (' + lamaPaket(p) + ')']; })
+      .concat(BUNDEL.map(function (x) { return [x.kunci, 'Paket bersama: ' + x.b.nama + ' · ' + x.m.nama + ' (' + lamaPaket(x.p) + ')']; })), awalPaket);
+    var pilih = function () {
+      var x = BUNDEL.filter(function (y) { return y.kunci === paket.value; })[0];
+      return x ? { p: x.p, bundel: x } : { p: paketMember.filter(function (y) { return y.id === paket.value; })[0], bundel: null };
+    };
+    var hargaPaket = function () { var x = pilih(); return x.bundel ? Number(x.bundel.b.harga) : x.p ? x.p.harga[kat.nilai()] : 0; };
     var mulai = h('input', { type: 'date', required: true });
     var BATAS = A.user.batas || { bonusAdmin: 31, bonusStaff: 2 }, maksBonus = ADMIN_ROLE() ? BATAS.bonusAdmin : BATAS.bonusStaff;
     var bonus = h('input', { type: 'number', min: 0, max: maksBonus, inputmode: 'numeric', value: t.bonus || 0 });
@@ -77,15 +122,17 @@
       hitung();
     }
     function hitung() {
-      var p = paketMember.filter(function (x) { return x.id === paket.value; })[0];
+      var pl = pilih(), p = pl.p;
       if (!p || !mulai.value) return;
       var b = Math.max(0, Number(bonus.value) || 0), akhir = geser(akhirPaket(mulai.value, p), b);
       kolomAlasan.hidden = !b; alasan.required = b > 0;
-      if (isianHarga) isianHarga.patokan(p.harga[kat.nilai()]);
-      var hg = isianHarga ? isianHarga.nilai() : p.harga[kat.nilai()];
+      if (isianHarga) isianHarga.patokan(hargaPaket());
+      var hg = isianHarga ? isianHarga.nilai() : hargaPaket();
       A.ganti(ringkas, h('div.baris-hasil', h('span', 'Harga'), h('b', A.rp(hg) + (isianHarga && isianHarga.khusus() ? ' (harga khusus)' : ''))),
         h('div.baris-hasil', h('span', 'Berlaku'), h('b', tglPendek(mulai.value) + ' – ' + tglPendek(akhir))),
-        h('div.baris-hasil', h('span', 'Lama'), h('b', lamaHari(mulai.value, akhir) + ' hari' + (b ? ' (termasuk bonus ' + b + ')' : ''))));
+        h('div.baris-hasil', h('span', 'Lama'), h('b', lamaHari(mulai.value, akhir) + ' hari' + (b ? ' (termasuk bonus ' + b + ')' : ''))),
+        pl.bundel && h('div.baris-hasil', h('span', 'Bagian ' + pl.bundel.m.nama), h('b', A.rp(pl.bundel.b.bagian))),
+        pl.bundel && h('p.redup', 'Pelanggan membayar kita ' + A.rp(hg) + '. Bagian mitra dibayarkan lewat halaman Mitra Gym.'));
     }
     cari.addEventListener('change', pilihMember); cari.addEventListener('input', pilihMember);
     // Member lama (habis lebih dari setahun) tidak ikut dikirim ke HP: dicari di server saat nama diketik, supaya tidak terdaftar dua kali
@@ -116,8 +163,7 @@
       mulai.value = hari;
     }
     if (member && !t.id && member.aktif) isian.push(h('p.redup', 'Masih aktif ' + member.sisa + ' hari lagi. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.'));
-    var p0 = paketMember.filter(function (x) { return x.id === paket.value; })[0];
-    isianHarga = A.isianHarga(p0 ? p0.harga[kat.nilai()] : 0, t.id ? t.harga : undefined, t.alasanHarga, function () { hitung(); });
+    isianHarga = A.isianHarga(hargaPaket(), t.id ? t.harga : undefined, t.alasanHarga, function () { hitung(); });
     isian.push(A.kolom('Kategori', kat), A.kolom('Paket', paket), isianHarga, A.kolom('Tanggal mulai', mulai),
       A.kolom('Bonus hari', bonus, ADMIN_ROLE() ? 'Admin bisa memberi sampai ' + maksBonus + ' hari.' : 'Staff paling banyak ' + maksBonus + ' hari. Lebih dari itu minta admin.'), kolomAlasan,
       ringkas, A.kolom('Pembayaran', bayar), A.kolom('Catatan (boleh kosong)', catatan));
@@ -138,7 +184,9 @@
       return simpanMember();
     }));
     function simpanMember() {
-      var kirim = Object.assign({ id: t.id, memberId: member ? member.id : '', nama: member ? '' : cari.value.trim(), hp: hp.value, kategori: kat.nilai(), paket: paket.value,
+      var pl = pilih();
+      var kirim = Object.assign({ id: t.id, memberId: member ? member.id : '', nama: member ? '' : cari.value.trim(), hp: hp.value, kategori: kat.nilai(), paket: pl.p.id,
+        mitra: pl.bundel ? pl.bundel.m.id : '', paketMitra: pl.bundel ? pl.bundel.b.id : '',
         mulai: mulai.value, bonus: Number(bonus.value) || 0, bonusAlasan: alasan.value, catatan: catatan.value, tanggal: tglBayar ? tglBayar.nilai() : undefined,
         harga: isianHarga.nilai(), alasanHarga: isianHarga.alasan() }, kirimBayar(bayar.nilai()));
       return A.api('gymSimpan', kirim).then(function (r) {
@@ -288,15 +336,16 @@
       h('div', h('b', opsi.tanpaNama ? t.paketNama : t.nama), h('span', opsi.tanpaNama ? t.kategoriNama : t.paketNama + ' · ' + t.kategoriNama),
         t.memberId && h('span', tglPendek(t.mulai) + ' – ' + tglPendek(t.sampai) + (t.bonus ? ' · bonus ' + t.bonus + ' hari (' + t.bonusAlasan + ')' : '')),
         t.alasanHarga && h('span.tanda-harga', 'Harga khusus (normal ' + A.rp(t.hargaNormal) + '): ' + t.alasanHarga),
+        t.mitra && h('span.tanda-mitra', t.bagianMitra ? 'Paket bersama ' + t.mitraNama + ' · bagian mitra ' + A.rp(t.bagianMitra) : 'Tamu ' + t.mitraNama + (t.status === 'lunas' ? ' · sudah dibayar mitra' : ' · ditagihkan ke mitra')),
         t.catatan && h('span.redup', t.catatan),
         h('span.redup', (opsi.tanggal ? A.tglPanjang(t.tanggal) + ' · ' : A.jam(t.dibuat) + ' · ') + t.olehNama)),
-      h('div.kanan', h('b.nominal.' + (t.status === 'belum' ? 'minus' : 'plus'), A.rp(t.harga)), h('span.redup', labelBayar(t)),
+      h('div.kanan', h('b.nominal' + (t.status === 'belum' ? '.minus' : t.status === 'mitra' ? '.tagih' : '.plus'), A.rp(t.harga)), h('span.redup', labelBayar(t)),
         h('div.aksi',
           t.status === 'belum' && h('button.utama', { type: 'button', onclick: function () { lunaskan(t); } }, 'Lunas'),
-          t.status === 'lunas' && A.tombolWa('Kwitansi', hp, function () { return kwitansiGym(t); }),
+          t.status === 'lunas' && !tamuMitra(t) && A.tombolWa('Kwitansi', hp, function () { return kwitansiGym(t); }),
           d && t.memberId && h('button', { type: 'button', onclick: function () { kartuMember(dataKartu(t, d)); } }, 'Kartu'),
-          d && t.bolehUbah && h('button', { type: 'button', onclick: function () { if (t.memberId) formMember(d, { ubah: t }); else formTamu(d, t.kategori, t); } }, 'Ubah'),
-          d && t.bolehUbah && h('button', { type: 'button', onclick: function () { hapusKunjungan(t); } }, 'Hapus'))));
+          d && t.bolehUbah && !terkunciMitra(t) && h('button', { type: 'button', onclick: function () { if (t.memberId) formMember(d, { ubah: t }); else if (tamuMitra(t)) formTamuMitra(d, mitraDari(d, t), t); else formTamu(d, t.kategori, t); } }, 'Ubah'),
+          d && t.bolehUbah && !terkunciMitra(t) && h('button', { type: 'button', onclick: function () { hapusKunjungan(t); } }, 'Hapus'))));
   }
 
   // ---------- Kasir gym ----------
@@ -308,18 +357,23 @@
         + d.penjualan.filter(function (n) { return n.metode === 'tunai'; }).reduce(function (a, n) { return a + n.total; }, 0);
       var tf = lunas.filter(function (k) { return k.metode === 'tf'; }).reduce(function (a, k) { return a + k.harga; }, 0)
         + d.penjualan.filter(function (n) { return n.metode === 'tf'; }).reduce(function (a, n) { return a + n.total; }, 0);
-      var tamu = d.kunjungan.filter(function (k) { return !k.memberId; }).length;
+      var tamu = d.kunjungan.filter(function (k) { return !k.memberId; }).length, mitraHari = d.kunjungan.filter(function (k) { return k.status === 'mitra'; });
       return h('div.gym',
         h('section.ringkas-kas',
           h('div.ringkas-kas-isi', h('p', 'Pendapatan hari ini'), h('p.besar', A.rp(tunai + tf)),
             h('div.kas-pecah', h('span', 'Tunai ', h('b', A.rp(tunai))), h('span', 'Transfer/QRIS ', h('b', A.rp(tf)))),
-            h('p.redup', tamu + ' tamu harian · ' + (d.kunjungan.length - tamu) + ' paket member' + (d.belum.length ? ' · ' + d.belum.length + ' belum bayar' : ''))),
+            h('p.redup', tamu + ' tamu harian · ' + (d.kunjungan.length - tamu) + ' paket member' + (d.belum.length ? ' · ' + d.belum.length + ' belum bayar' : '') +
+              (mitraHari.length ? ' · ' + mitraHari.length + ' tamu mitra (' + A.rp(mitraHari.reduce(function (a, k) { return a + k.harga; }, 0)) + ' ditagihkan)' : ''))),
           d.admin && h('button.tutup-di-kas', { type: 'button', onclick: function () { A.buka('gymTutup'); } }, A.ikon('kunci'), 'Tutup kasir gym')),
         h('div.gym-masuk',
           h('section.kartu-kasir', h('h2', A.ikon('kasir'), 'Tamu harian', p1 && h('small', p1.nama)),
             p1 ? h('div.tombol-tamu', Object.keys(d.kategori).map(function (k) {
               return h('button', { type: 'button', onclick: function () { formTamu(d, k); } }, h('span', d.kategori[k]), h('b', A.rp(p1.harga[k])));
-            })) : h('p.galat', 'Paket 1 hari belum diatur.')),
+            })) : h('p.galat', 'Paket 1 hari belum diatur.'),
+            p1 && (d.mitra || []).some(function (m) { return m.tarifTamu > 0; }) && h('div.tamu-mitra', h('p.redup', 'Tamu mitra (dibayar mitranya):'),
+              h('div.tombol-tamu', (d.mitra || []).filter(function (m) { return m.tarifTamu > 0; }).map(function (m) {
+                return h('button', { type: 'button', onclick: function () { formTamuMitra(d, m); } }, h('span', m.nama), h('b', A.rp(m.tarifTamu)));
+              })))),
           h('section.kartu-kasir', h('h2', A.ikon('orang'), 'Member'),
             h('button.utama.lebar', { type: 'button', onclick: function () { formMember(d); } }, 'Daftar / perpanjang member'),
             h('button.polos', { type: 'button', onclick: function () { A.buka('gymMember'); } }, 'Lihat daftar member ›'))),
@@ -782,7 +836,7 @@
         var unduhCsv = function () {
               var b = [['Tanggal', 'Jenis', 'Nama', 'Kategori/Barang', 'Paket/Jumlah', 'Harga', 'Bayar', 'Status', 'Dicatat']];
               r.hari.slice().reverse().forEach(function (x) {
-                x.kunjungan.forEach(function (t) { b.push([t.tanggal, t.memberId ? 'Member' : 'Tamu harian', t.nama, t.kategoriNama, t.paketNama, t.harga, t.metode === 'tf' ? 'Transfer/QRIS' : t.metode ? 'Tunai' : '', t.status, t.olehNama]); });
+                x.kunjungan.forEach(function (t) { b.push([t.tanggal, (t.memberId ? 'Member' : 'Tamu harian') + (t.mitra ? ' (' + t.mitraNama + ')' : ''), t.nama, t.kategoriNama, t.paketNama, t.harga, t.metode === 'tf' ? 'Transfer/QRIS' : t.metode ? 'Tunai' : '', t.status === 'mitra' ? 'ditagihkan ke mitra' : t.status, t.olehNama]); });
                 x.penjualan.forEach(function (j) { b.push([x.tanggal, 'Minuman', '', j.nama, j.jumlah, j.total, j.metode === 'tf' ? 'Transfer/QRIS' : 'Tunai', 'lunas', j.olehNama]); });
               });
               A.unduhCsv('Riwayat-Gym-' + r.bulan + '.csv', b);
@@ -791,14 +845,18 @@
         A.ganti(wadah,
           h('section.ringkas-kas.riwayat-hero', h('p', 'Pendapatan gym · ' + A.namaBulan(r.bulan)), h('p.besar', A.rp(n('total'))),
             h('div.kas-pecah', h('span', 'Paket ', h('b', A.rp(n('pendapatanTunai') + n('pendapatanTf')))), h('span', 'Minuman ', h('b', A.rp(n('minumanTunai') + n('minumanTf')))),
-              n('belum') > 0 && h('span', 'Belum bayar ', h('b.minus-terang', A.rp(n('belum'))))),
+              n('belum') > 0 && h('span', 'Belum bayar ', h('b.minus-terang', A.rp(n('belum')))),
+              n('tagihanMitra') > 0 && h('span', 'Tagihan mitra ', h('b', A.rp(n('tagihanMitra'))))),
             r.arsip && h('p.redup', 'Dibuka dari arsip.')),
           h('div.riwayat-grid',
             h('section.kartu-ringkas.gym', h('h3', 'Pengunjung'), baris('Tamu harian', String(n('tamu'))),
               Object.keys(r.kategori).map(function (k) { return baris('· ' + r.kategori[k], String(n('tamu_' + k)), 'anak'); }),
               baris('Paket member', String(n('paket'))), baris('Bonus hari diberikan', String(n('bonusHari')))),
             h('section.kartu-ringkas.gym', h('h3', 'Paket'), baris('Tunai', A.rp(n('pendapatanTunai'))), baris('Transfer / QRIS', A.rp(n('pendapatanTf'))),
-              baris('Belum bayar', A.rp(n('belum')), n('belum') ? 'minus' : '')),
+              baris('Belum bayar', A.rp(n('belum')), n('belum') ? 'minus' : ''),
+              n('dariMitra') > 0 && baris('· termasuk dibayar mitra', A.rp(n('dariMitra')), 'anak'),
+              n('tagihanMitra') > 0 && baris('Tagihan mitra (belum dibayar mitra)', A.rp(n('tagihanMitra')) + ' · ' + n('tagihanMitraJumlah') + ' tamu'),
+              n('bagianMitra') > 0 && baris('Bagian mitra (paket bersama)', '−' + A.rp(n('bagianMitra')))),
             h('section.kartu-ringkas.gym', h('h3', 'Minuman'), baris('Tunai', A.rp(n('minumanTunai'))), baris('Transfer / QRIS', A.rp(n('minumanTf'))),
               baris('Modal minuman terjual', '−' + A.rp(n('minumanModal'))), baris('Laba minuman', A.rp(n('minumanLaba')), n('minumanLaba') < 0 ? 'minus' : 'tebal'),
               x.minumanTanpaModal > 0 && h('p.galat.kecil', x.minumanTanpaModal + ' terjual belum punya harga modal, jadi laba terlihat lebih besar. Isi modalnya di Pengaturan Gym; penjualan itu ikut terhitung ulang.'))),
@@ -962,6 +1020,7 @@
               : A.form([h('p.redup', 'Modal kembalian di laci gym sebelum aplikasi dipakai. Hanya bisa diisi sebelum tutup kasir gym pertama. Sekarang: ' + A.rp(t.sisa) + '.'),
                 A.kolom('Uang di laci gym saat mulai memakai aplikasi', awal)], 'Simpan uang laci awal', function () { return simpan({ uangAwal: awal.nilai() }); }));
         })(),
+        A.aturMitra && A.aturMitra(d, simpan),
         h('section.kartu', h('h2', 'Minuman dan barang'),
           h('p.redup', 'Harga jual dipakai otomatis di kasir minuman. Modal = harga scan di iPos toko (bukan harga supplier), supaya laba toko tidak terhitung dua kali. Stok dihitung dalam satuan; barang yang juga dijual per box atau pack diberi kemasan.'),
           (habis || tanpaModal) ? h('p.peringatan-stok', [habis && habis + ' barang stoknya habis', tanpaModal && tanpaModal + ' barang belum ada harga modal (laba minuman jadi kurang tepat)'].filter(Boolean).join('. ') + '.') : null,

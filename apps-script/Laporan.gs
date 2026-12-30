@@ -21,13 +21,14 @@ function laporanBulan_(bulan, ringan, arsipSet) {
   var persenLaba = n(toko, 'penjualan') > 0 ? n(toko, 'laba') / n(toko, 'penjualan') : 0, marginRumah = Math.round(n(toko, 'rumah') * persenLaba);
   var labaToko = n(toko, 'laba') + n(toko, 'admin') - marginRumah, breakfast = n(toko, 'breakfast'), untukGym = n(toko, 'untukgym');
   // Gym bersih: modal minuman yang terjual dihitung sekali (minuman dari toko/kas untuk stok tidak dipotong lagi)
-  var gymBersih = n(gym, 'total') - n(gym, 'minumanModal') - untukGym - n(kas, 'gym'), hsBersih = n(hs, 'uang') - breakfast - n(kas, 'homestay');
+  var gymBersih = n(gym, 'total') - n(gym, 'minumanModal') - untukGym - n(kas, 'gym') - n(gym, 'bagianMitra'), hsBersih = n(hs, 'uang') - breakfast - n(kas, 'homestay');
   var laba = labaToko + gymBersih + hsBersih;
   return {
     bulan: bulan, arsip: arsip, toko: toko, gym: gym, homestay: hs, biaya: biaya, kas: kas,
     ringkas: {
       omzetToko: n(toko, 'penjualan'), labaToko: labaToko, gym: n(gym, 'total'), homestay: n(hs, 'uang'), breakfast: breakfast,
       untukGym: untukGym, kasGym: n(kas, 'gym'), kasHomestay: n(kas, 'homestay'), gymBersih: gymBersih,
+      bagianMitra: n(gym, 'bagianMitra'), tagihanMitra: n(gym, 'tagihanMitra'), dariMitra: n(gym, 'dariMitra'),
       modalMinuman: n(gym, 'minumanModal'), labaMinuman: n(gym, 'minumanLaba'), omzetMinuman: n(gym, 'minumanTunai') + n(gym, 'minumanTf'),
       stokGymToko: n(toko, 'stokgym'), stokGymKas: n(kas, 'stokgym'),
       homestayToko: n(hs, 'uang_toko'), homestayGym: n(hs, 'uang_gym'),
@@ -42,7 +43,7 @@ function laporanBulan_(bulan, ringan, arsipSet) {
 // ---------- Admin yang memegang sebagian usaha: laporan hanya berisi usahanya ----------
 var RINGKAS_UNIT = {
   toko: ['omzetToko', 'labaToko', 'rumah', 'marginRumah', 'persenLaba', 'stokGymToko', 'biayaToko'],
-  gym: ['gym', 'gymBersih', 'modalMinuman', 'labaMinuman', 'omzetMinuman', 'kasGym', 'stokGymKas', 'untukGym', 'biayaGym'],
+  gym: ['gym', 'gymBersih', 'bagianMitra', 'tagihanMitra', 'dariMitra', 'modalMinuman', 'labaMinuman', 'omzetMinuman', 'kasGym', 'stokGymKas', 'untukGym', 'biayaGym'],
   homestay: ['homestay', 'homestayBersih', 'breakfast', 'kasHomestay', 'homestayToko', 'homestayGym', 'biayaHomestay']
 };
 /** Ringkasan bulan untuk usaha yang dipegang saja; laba, biaya, dan uang masuk dihitung ulang dari usaha itu. */
@@ -94,12 +95,14 @@ function laporanHariIni_() {
   var hari = hariIni_(), akhir = terakhirToko_(), buka = transaksiTerbuka_();
   var lewat = function (x) { return String(x.dibuat).slice(0, 10) < hari; }; // waktu dibuat urut; tanggal catatan tidak (catat susulan)
   var k = bacaEkor_('Gym_Kunjungan', lewat).filter(function (x) { return x.tanggal === hari; }), j = bacaEkor_('Gym_Penjualan', lewat).filter(function (x) { return x.tanggal === hari; });
+  // Belum bayar dan tagihan mitra: satu kali baca kolom status
+  var jumlahStatus = { belum: 0, mitra: 0 };
+  barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum' || v === 'mitra'; }).forEach(function (x) { jumlahStatus[x.status] += Number(x.harga); });
   var g = rekapGym_(k, j), res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar'), rental = bacaTabel_('Hs_Rental');
   return {
     tanggal: hari, tutup: keadaanTutup_(),
     toko: { terakhir: akhir.tanggal, catatan: buka.length, kas: (Number(akhir.sisa) || 0) + buka.reduce(function (a, t) { return a + efekKas_(t); }, 0) },
-    gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: barisCocok_('Gym_Kunjungan', 'status', function (v) { return v === 'belum'; }).reduce(function (a, x) { return a + Number(x.harga); }, 0),
-      member: ringkasMember_(hari) },
+    gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: jumlahStatus.belum, tagihanMitra: jumlahStatus.mitra, member: ringkasMember_(hari) },
     homestay: hsHariIni_(hari, null, res, tambah, bayar, rental)
   };
 }

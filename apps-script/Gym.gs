@@ -8,6 +8,7 @@
 var GYM_KATEGORI = { foreigner: 'Foreigner', local: 'Local', kitas: 'KITAS/KITAB' };
 
 var GYM_BAWAAN = {
+  mitra: [], // kerja sama dengan usaha lain (Mitra.gs)
   paket: [
     { id: '1x', nama: '1 Time Pass', jenis: 'hari', n: 1, harga: { foreigner: 50000, local: 15000, kitas: 40000 } },
     { id: '1w', nama: '1 Week Pass', jenis: 'hari', n: 7, harga: { foreigner: 200000, local: 100000, kitas: 180000 } },
@@ -58,6 +59,7 @@ function publikKunjungan_(k, sesi, hariIni) {
     id: k.id, tanggal: k.tanggal, nama: k.nama, kategori: k.kategori, kategoriNama: GYM_KATEGORI[k.kategori] || k.kategori, paket: k.paket, paketNama: k.paketNama,
     harga: Number(k.harga), hargaNormal: Number(k.hargaNormal) || Number(k.harga), alasanHarga: k.alasanHarga || '', metode: k.metode, status: k.status, mulai: k.mulai, sampai: k.sampai, bonus: Number(k.bonus) || 0, bonusAlasan: k.bonusAlasan,
     memberId: k.memberId, catatan: k.catatan, olehNama: k.olehNama, dibuat: k.dibuat, susulan: susulan_(k),
+    mitra: k.mitra || '', mitraNama: k.mitraNama || '', paketMitra: k.paketMitra || '', bagianMitra: Number(k.bagianMitra) || 0,
     bolehUbah: !!sesi && (!k.tutup || k.tutup === '-') && (adminRole_(sesi) || (k.oleh === sesi.u && k.tanggal === hariIni))
   };
 }
@@ -169,7 +171,7 @@ function aksiGymHariIni_(d, sesi) {
     n.baris.push({ id: j.id, nama: j.nama, jumlah: Number(j.jumlah), harga: Number(j.harga), satuan: '' });
   });
   return {
-    hariIni: hari, admin: adminRole_(sesi), kategori: GYM_KATEGORI, paket: aturGym_('paket'), barang: aturGym_('barang'),
+    hariIni: hari, admin: adminRole_(sesi), kategori: GYM_KATEGORI, paket: aturGym_('paket'), mitra: mitraAktif_(), barang: aturGym_('barang'),
     kas: barisCocok_('Kas', 'tutup', function (v) { return v === ''; }).filter(function (k) { return k.lokasi === 'gym'; }).map(function (k) { return publikKas_(k, sesi); }),
     kategoriKas: KAS_KATEGORI,
     kunjungan: hariIniK.map(function (k) { return publikKunjungan_(k, sesi, hari); }).reverse(),
@@ -244,18 +246,34 @@ function aksiGymSimpan_(d, sesi) {
   sesiGym_(sesi);
   var hari = hariIni_(), lama = d.id ? cariKunjungan_(d.id) : null;
   if (lama) { bolehUbahGym_(lama, sesi); pastikanTerakhir_(lama); }
+  if (lama && lama.mitra && lama.status === 'lunas' && !Number(lama.bagianMitra)) throw tolak_('Tagihan tamu mitra ini sudah dibayar ' + lama.mitraNama + ', jadi tidak bisa diubah.');
   var alasan = lama ? alasanAdmin_(d, sesi, lama.oleh === sesi.u && lama.tanggal === hari) : '';
   var kategori = cekPilihan_(d.kategori, Object.keys(GYM_KATEGORI), 'Kategori tamu');
   var p = aturGym_('paket').filter(function (x) { return x.id === String(d.paket); })[0];
   if (!p) throw tolak_('Pilih paket.');
-  var status = cekPilihan_(d.status || 'lunas', ['lunas', 'belum'], 'Status bayar');
-  // Harga paket dipakai sebagai patokan; boleh diubah (diskon atau harga khusus) asal alasannya ditulis, seperti harga kamar homestay
-  var patokan = Number(p.harga[kategori]) || 0;
-  var harga = d.harga !== undefined && d.harga !== null && d.harga !== '' ? cekUang_(d.harga, 'Harga') : patokan;
+  // Mitra: tamu mitra (pola 1, dibayar mitra per kunjungan) atau paket bersama (pola 2, bagian mitra)
+  var mitra = null, paketMitra = null;
+  if (d.mitra) {
+    mitra = cariMitra_(d.mitra, !lama || lama.mitra !== String(d.mitra));
+    if (d.paketMitra) {
+      paketMitra = (mitra.paket || []).filter(function (b) { return b.id === String(d.paketMitra); })[0];
+      if (!paketMitra || paketMitra.paket !== p.id) throw tolak_('Paket bersama tidak ditemukan. Muat ulang halaman.');
+    } else {
+      if (!satuHari_(p) || d.memberId) throw tolak_('Tamu mitra hanya untuk kunjungan harian. Untuk member, pilih paket bersama mitra.');
+      if (!(Number(mitra.tarifTamu) > 0)) throw tolak_(mitra.nama + ' tidak punya kerja sama tamu harian.');
+    }
+  }
+  var tamuMitra = !!mitra && !paketMitra;
+  var status = tamuMitra ? 'mitra' : cekPilihan_(d.status || 'lunas', ['lunas', 'belum'], 'Status bayar');
+  // Harga paket dipakai sebagai patokan; boleh diubah (diskon atau harga khusus) asal alasannya ditulis, seperti harga kamar homestay.
+  // Tamu mitra: tarif sesuai perjanjian (tidak diubah di kasir). Paket bersama: harga paket bersama.
+  var patokan = tamuMitra ? Number(mitra.tarifTamu) : paketMitra ? Number(paketMitra.harga) : Number(p.harga[kategori]) || 0;
+  var harga = !tamuMitra && d.harga !== undefined && d.harga !== null && d.harga !== '' ? cekUang_(d.harga, 'Harga') : patokan;
   var alasanHarga = harga !== patokan ? cekTeks_(d.alasanHarga, 'Alasan harga khusus', 100, true) : '';
   var k = {
     id: lama ? lama.id : 'K' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: lama ? lama.tanggal : tanggalCatat_(d, 'gym'), kategori: kategori,
-    paket: p.id, paketNama: p.nama, harga: String(harga), hargaNormal: String(patokan), alasanHarga: alasanHarga, status: status,
+    paket: p.id, paketNama: paketMitra ? paketMitra.nama : p.nama, harga: String(harga), hargaNormal: String(patokan), alasanHarga: alasanHarga, status: status,
+    mitra: mitra ? mitra.id : '', mitraNama: mitra ? mitra.nama : '', paketMitra: paketMitra ? paketMitra.id : '', bagianMitra: paketMitra ? String(paketMitra.bagian) : '',
     metode: status === 'lunas' ? cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar') : '',
     dibayar: '', bonus: '0', bonusAlasan: '', memberId: '', sebelum: '',
     catatan: cekTeks_(d.catatan, 'Catatan', 200), oleh: lama ? lama.oleh : sesi.u, olehNama: lama ? lama.olehNama : sesi.n,
@@ -268,7 +286,7 @@ function aksiGymSimpan_(d, sesi) {
   var member = null, memberBaru = null;
 
   if (satuHari_(p) && !d.memberId) {
-    k.nama = cekTeks_(d.nama, 'Nama', 40) || 'Tamu';
+    k.nama = tamuMitra ? cekTeks_(d.nama, 'Nama tamu', 40, true) : cekTeks_(d.nama, 'Nama', 40) || 'Tamu'; // tamu mitra: nama wajib (untuk tagihan)
     k.mulai = k.sampai = k.tanggal;
   } else {
     if (lama && lama.memberId && String(d.memberId || '') !== lama.memberId) throw tolak_('Member tidak bisa diganti. Hapus lalu buat baru.');
@@ -298,9 +316,10 @@ function aksiGymSimpan_(d, sesi) {
 
   if (memberBaru) tambahBaris_('Gym_Member', [memberBaru]); else if (member) ubahBaris_('Gym_Member', member);
   if (lama) { k._row = lama._row; ubahBaris_('Gym_Kunjungan', k); } else tambahBaris_('Gym_Kunjungan', [k]);
+  if (paketMitra || (lama && Number(lama.bagianMitra))) sinkronBagianMitra_(k, sesi);
   catat_(sesi, lama ? 'GYM_UBAH' : 'GYM_CATAT', k.paketNama + ' ' + GYM_KATEGORI[kategori] + ' ' + k.nama + ' ' + rp_(Number(k.harga)) +
     (alasanHarga ? ' (harga normal ' + rp_(patokan) + ': ' + alasanHarga + ')' : '') +
-    (status === 'belum' ? ' (belum bayar)' : '') + (Number(k.bonus) ? ', bonus ' + k.bonus + ' hari: ' + k.bonusAlasan : '') + (k.memberId ? ', s.d. ' + k.sampai : '') + (lama && lama.oleh !== sesi.u ? ', dicatat ' + lama.olehNama : '') + alasan);
+    (status === 'belum' ? ' (belum bayar)' : '') + (tamuMitra ? ' (tamu ' + mitra.nama + ', ditagihkan ke mitra)' : paketMitra ? ' (paket bersama ' + mitra.nama + ', bagian mitra ' + rp_(Number(paketMitra.bagian)) + ')' : '') + (Number(k.bonus) ? ', bonus ' + k.bonus + ' hari: ' + k.bonusAlasan : '') + (k.memberId ? ', s.d. ' + k.sampai : '') + (lama && lama.oleh !== sesi.u ? ', dicatat ' + lama.olehNama : '') + alasan);
   return { id: k.id, sampai: k.sampai, kartu: member ? { nama: member.nama, nomor: member.nomor || '', kategoriNama: GYM_KATEGORI[member.kategori] || member.kategori,
     paket: k.paketNama, mulai: k.mulai, sampai: member.sampai, hp: member.hp || '' } : null };
 }
@@ -309,7 +328,9 @@ function aksiGymHapus_(d, sesi) {
   sesiGym_(sesi);
   var k = cariKunjungan_(d.id);
   bolehUbahGym_(k, sesi); pastikanTerakhir_(k);
+  if (k.mitra && k.status === 'lunas' && !Number(k.bagianMitra)) throw tolak_('Tagihan tamu mitra ini sudah dibayar ' + k.mitraNama + ', jadi tidak bisa dihapus.');
   var alasan = alasanAdmin_(d, sesi, k.oleh === sesi.u && k.tanggal === hariIni_());
+  if (Number(k.bagianMitra)) sinkronBagianMitra_(k, sesi, true);
   if (k.memberId) {
     var m = cariMember_(k.memberId);
     if (m) { m.sampai = k.sebelum; m.diubah = sekarangIso_(); ubahBaris_('Gym_Member', m); }
@@ -323,6 +344,7 @@ function aksiGymLunas_(d, sesi) {
   sesiGym_(sesi);
   var k = cariKunjungan_(d.id);
   if (k.status === 'lunas') throw tolak_('Catatan ini sudah lunas.');
+  if (k.status === 'mitra') throw tolak_('Tamu ini dibayar oleh ' + k.mitraNama + '. Catat pembayarannya di halaman Mitra Gym.');
   k.status = 'lunas'; k.metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'); k.dibayar = hariIni_(); k.diubah = sekarangIso_();
   k.tutup = k.metode === 'tunai' ? '' : '-'; // uang tunainya masuk tutup kasir gym hari ini
   ubahBaris_('Gym_Kunjungan', k);
@@ -473,8 +495,11 @@ function rekapGym_(kunjungan, jual) {
   kunjungan.forEach(function (k) {
     if (k.memberId) a.paket++; else { a.tamu++; a['tamu_' + k.kategori] = (a['tamu_' + k.kategori] || 0) + 1; }
     a.bonusHari += Number(k.bonus) || 0;
+    if (k.status === 'mitra') { a.tagihanMitra = (a.tagihanMitra || 0) + Number(k.harga); a.tagihanMitraJumlah = (a.tagihanMitraJumlah || 0) + 1; return; } // menunggu dibayar mitra
     if (k.status !== 'lunas') { a.belum += Number(k.harga); a.belumJumlah++; return; }
     if (k.metode === 'tf') a.pendapatanTf += Number(k.harga); else a.pendapatanTunai += Number(k.harga);
+    if (Number(k.bagianMitra)) a.bagianMitra = (a.bagianMitra || 0) + Number(k.bagianMitra); // paket bersama: bagian mitra (utang kita)
+    if (k.mitra && !Number(k.bagianMitra)) a.dariMitra = (a.dariMitra || 0) + Number(k.harga); // tamu mitra yang sudah dibayar mitra
   });
   // Modal minuman: yang tersimpan saat terjual; kalau waktu itu belum diisi, pakai modal sekarang
   var modalKini = {};
@@ -520,7 +545,7 @@ function aksiGymRiwayat_(d, sesi) {
   k.forEach(function (x) {
     var h = hariKe(x.tanggal);
     if (x.memberId) h.paket++; else h.tamu++;
-    if (x.status === 'lunas') h.total += Number(x.harga); else h.belum += Number(x.harga);
+    if (x.status === 'lunas') h.total += Number(x.harga); else if (x.status === 'mitra') h.mitra = (h.mitra || 0) + Number(x.harga); else h.belum += Number(x.harga);
     h.kunjungan.push(publikKunjungan_(x, sesi, kini));
   });
   j.forEach(function (x) {
@@ -534,7 +559,7 @@ function aksiGymRiwayat_(d, sesi) {
 
 // ---------- Pengaturan (admin) ----------
 
-function aksiGymAtur_() { return { paket: aturGym_('paket'), barang: aturGym_('barang'), kategori: GYM_KATEGORI, jamTutup: jamTutup_('gym'), terakhir: terakhirGym_() }; }
+function aksiGymAtur_() { return { paket: aturGym_('paket'), barang: aturGym_('barang'), kategori: GYM_KATEGORI, jamTutup: jamTutup_('gym'), terakhir: terakhirGym_(), mitra: mitraGym_() }; }
 
 /** Stok minuman gym bertambah/berkurang dari luar kasir minuman (minuman dari toko, atau dibeli dengan kas gym). */
 function ubahStokGym_(perubahan) {
@@ -589,6 +614,7 @@ function aksiGymSimpanAtur_(d, sesi) {
     setAtur_('gym.paket', baru);
   }
   if (d.barang) setAtur_('gym.barang', aturBarang_(aturGym_('barang'), d.barang, 'barang', ubah));
+  if (d.mitra) setAtur_('gym.mitra', cekDaftarMitra_(d.mitra, ubah));
   catat_(sesi, 'GYM_PENGATURAN', ubah.join(', ').slice(0, 300) || 'tanpa perubahan');
   return {};
 }
