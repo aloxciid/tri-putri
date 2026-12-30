@@ -1474,3 +1474,7 @@ dialog.dialog-galeri { width: min(920px, calc(100vw - 24px)); }
 .member-judul { margin: 0 0 4px; font-size: 14px; }
 .daftar.member-segera { margin: 0; }
 .daftar.member-segera li.member-baris { padding: 10px 0; }
+
+/* Akun Saya: tombol keluarkan satu perangkat */
+.perangkat-daftar li.tamu-baris { align-items: center; }
+.keluarkan-satu { flex: none; min-height: 40px; padding: 6px 14px; border-color: #e0b4ac; color: #9b2c1f; background: #fff; font-weight: 600; }

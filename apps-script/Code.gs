@@ -24,6 +24,7 @@ function rute_() {
     gantiPassword: { f: aksiGantiPassword_, role: '*', dasar: true, tulis: true },
     ubahNama:      { f: aksiUbahNamaSaya_, role: '*', dasar: true, tulis: true },
     keluarkanLain: { f: aksiKeluarkanLain_, role: '*', dasar: true, tulis: true },
+    keluarkanPerangkat: { f: aksiKeluarkanPerangkat_, role: '*', dasar: true, tulis: true },
     mulai2fa:      { f: aksiMulai2fa_, role: '*', dasar: true, tulis: true, ulang: true, rahasia: true },
     aktifkan2fa:   { f: aksiAktifkan2fa_, role: '*', dasar: true, tulis: true, ulang: true },
     matikan2fa:    { f: aksiMatikan2fa_, role: '*', tulis: true, ulang: true },

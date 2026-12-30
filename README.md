@@ -139,6 +139,11 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Lupa tutup kasir**: Beranda admin menampilkan kartu merah "Kasir toko/gym belum ditutup", dan setiap pagi jam 07.00 WITA admin mendapat pemberitahuan di lonceng. Halaman Tutup Kasir langsung membuka hari pertama yang terlewat; **tutup susulan** hanya memuat catatan hari itu (catatan sebelum jam 06.00 masuk hari sebelumnya, pelunasan gym belakangan masuk hari pelunasannya), sehingga tiap hari tetap ditutup terpisah. Memilih tanggal hari ini tetap memuat semua yang belum ditutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
+## Akun Saya: perangkat yang masuk
+
+- Daftar semua perangkat yang sedang masuk dengan akun ini (jenis browser dan perangkat, terakhir dipakai). Perangkat yang sedang dipakai bertanda "Perangkat ini".
+- Tombol **Keluarkan** di samping tiap perangkat lain (seperti keluar dari WhatsApp Web lewat HP): perangkat itu langsung keluar dan harus masuk lagi dengan password. Kalau ada lebih dari satu perangkat lain, ada juga **Keluarkan semua perangkat lain**. Tercatat di Log Aktivitas.
+
 ## Uang laci awal
 
 - **Toko**: Pengaturan Toko → Kasir & WhatsApp → Uang kasir awal. **Gym**: Pengaturan Gym → Jam closing → Uang laci gym awal.
@@ -296,6 +301,8 @@ node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ra
 node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
 node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.000 hari, nomor kartu tidak dipakai ulang, batas sel
 node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
+node tests/perangkat.test.js        # keluarkan satu perangkat: hanya milik akun sendiri, perangkat lain tetap masuk
+node tests/e2e-perangkat.js         # HP mengeluarkan komputer dari Akun Saya; komputer kembali ke layar masuk
 node tests/e2e-rental-tamu.js       # rental tamu homestay: Bayar langsung (bawaan) atau Tagihkan ke kamar, tampil di detail tamu
 node tests/e2e-cetak.js             # cetak kwitansi dan formulir tamu F4/A4/A5: 1 halaman, tanpa halaman kosong di depan
 node tests/hari-pertama.test.js     # uji coba semua fitur -> Kosongkan data latihan -> hari pertama sungguhan -> arsip pertama

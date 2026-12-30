@@ -549,9 +549,17 @@
         h('section.kartu-ringkas.saya', judul('kasir', 'Perangkat yang masuk (' + r.sesi.length + ')'),
           h('ul.daftar.perangkat-daftar', r.sesi.map(function (s) {
             return h('li.tamu-baris', h('span.avatar.log-sistem', { 'aria-hidden': 'true' }, A.ikon(/android|iphone|ipad|mobile/i.test(s.perangkat) ? 'kasir' : 'beranda')),
-              h('div.tamu-info', h('b', s.perangkat), h('span.redup', 'Terakhir dipakai ' + A.waktuMs(s.terakhir))), s.ini && h('span.tanda.baik', 'Perangkat ini'));
+              h('div.tamu-info', h('b', s.perangkat), h('span.redup', 'Terakhir dipakai ' + A.waktuMs(s.terakhir))),
+              s.ini ? h('span.tanda.baik', 'Perangkat ini') : h('button.keluarkan-satu', { type: 'button', onclick: function () {
+                // Seperti "keluar dari perangkat" di WhatsApp: perangkat itu harus masuk lagi dengan password
+                var dlg = A.dialog('Keluarkan perangkat?', A.form([h('p', h('b', s.perangkat), ', terakhir dipakai ' + A.waktuMs(s.terakhir) + '.'),
+                  h('p.redup', 'Perangkat itu langsung keluar dan harus masuk lagi dengan username dan password.')], 'Keluarkan', function () {
+                  return A.api('keluarkanPerangkat', { id: s.id }).then(function () { dlg.close(); A.pesan(s.perangkat + ' sudah dikeluarkan.'); segarkan(); });
+                }, 'bahaya'));
+              } }, 'Keluarkan'));
           })),
-          r.sesi.length > 1 ? A.form([], 'Keluarkan perangkat lain', function () { return A.api('keluarkanLain').then(segarkan); })
+          r.sesi.length > 2 ? A.form([], 'Keluarkan semua perangkat lain', function () { return A.api('keluarkanLain').then(segarkan); })
+            : r.sesi.length > 1 ? null
             : h('p.redup', 'Hanya perangkat ini yang sedang masuk.')));
     });
   } };

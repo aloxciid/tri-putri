@@ -134,7 +134,7 @@ function aksiAkunSaya_(d, sesi) {
   return {
     user: profil_(sesi), totpAktif: u.totpAktif === 'TRUE',
     sesi: sesiAkun_(sesi.u).filter(function (x) { return sesiHidup_(x.s); }).map(function (x) {
-      return { perangkat: x.s.p, masuk: x.s.b, terakhir: x.s.t, ini: x.k === sesi._k };
+      return { id: idPerangkat_(x.k), perangkat: x.s.p, masuk: x.s.b, terakhir: x.s.t, ini: x.k === sesi._k };
     }).sort(function (a, b) { return b.terakhir - a.terakhir; })
   };
 }
@@ -183,6 +183,19 @@ function aksiUbahNamaSaya_(d, sesi) {
   sesi.n = nama;
   catat_(sesi, 'GANTI_NAMA', lama + ' > ' + nama);
   return { user: profil_(sesi) };
+}
+
+/** Penanda perangkat untuk tombol Keluarkan (bukan kunci sesinya, jadi tidak bisa dipakai untuk masuk). */
+function idPerangkat_(k) { return hmac_('perangkat', k).slice(0, 24); }
+
+/** Keluarkan satu perangkat lain milik akun sendiri (seperti "keluar dari perangkat" di WhatsApp). Perangkat itu harus masuk lagi. */
+function aksiKeluarkanPerangkat_(d, sesi) {
+  var id = String(d.id || ''), x = sesiAkun_(sesi.u).filter(function (y) { return idPerangkat_(y.k) === id; })[0];
+  if (!x) throw tolak_('Perangkat itu sudah keluar.');
+  if (x.k === sesi._k) throw tolak_('Ini perangkat yang sedang Anda pakai. Untuk keluar, pakai tombol Keluar di menu.');
+  props_().deleteProperty(x.k);
+  catat_(sesi, 'KELUARKAN_PERANGKAT', String(x.s.p || 'perangkat') + ', terakhir dipakai ' + waktuTeks_(x.s.t));
+  return {};
 }
 
 function aksiKeluarkanLain_(d, sesi) {
