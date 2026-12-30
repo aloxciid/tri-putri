@@ -339,14 +339,20 @@
 
   A.api = function (aksi, data, reqId) {
     reqId = reqId || acakReq();
+    // Permintaan karena ketukan/tombol: garis memuat tipis + ketukan lain ditahan sampai jawaban datang (cegah klik dobel).
+    // Pemeriksaan latar (lonceng tiap 2 menit) tidak ditahan.
+    var milikPengguna = !API_LATAR[aksi] && Date.now() - ketukTerakhir < 1500, sudah = false;
+    var lepas = function () { if (milikPengguna && !sudah) { sudah = true; A.sibuk(-1); } };
+    if (milikPengguna) A.sibuk(1);
     return Promise.resolve().then(function () {
       return fetch(alamat(), { method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'follow',
         body: JSON.stringify({ aksi: aksi, token: A.token(), data: data || {}, reqId: reqId }) });
     }).catch(function (e) {
-      throw e.kode ? e : galat('Tidak bisa terhubung ke server. Periksa internet Anda.', 'JARINGAN');
+      lepas(); throw e.kode ? e : galat('Tidak bisa terhubung ke server. Periksa internet Anda.', 'JARINGAN');
     }).then(function (r) { return r.json(); }).catch(function (e) {
-      throw e.kode ? e : galat('Jawaban server tidak terbaca. Coba lagi.', 'SERVER');
+      lepas(); throw e.kode ? e : galat('Jawaban server tidak terbaca. Coba lagi.', 'SERVER');
     }).then(function (j) {
+      lepas(); // jawaban sudah datang: sebelum meminta password/alasan, ketukan dibuka lagi
       if (j.ok) {
         // Tanggal tutup kasir terakhir tiap laci, untuk isian tanggal catat susulan
         var s = j.data && (j.data.susulan || (j.data.user && j.data.user.susulan));
@@ -364,16 +370,32 @@
    * Tombol yang harus menunggu server (atau gambar) sebelum popup muncul: garis memuat tipis di atas layar dan
    * lapisan transparan yang menahan ketukan lain, jadi popup tidak terbuka dua kali. Ketukan selama menunggu diabaikan.
    */
-  var sibukBuka = false, lapisBuka = null;
+  var sibukBuka = false, lapisBuka = null, jalanSibuk = 0, jamLama = 0;
+  var API_LATAR = { notif: 1 }; // dipanggil otomatis di latar, bukan karena ketukan
+  var ketukTerakhir = 0;
+  ['pointerdown', 'click'].forEach(function (j) { document.addEventListener(j, function () { ketukTerakhir = Date.now(); }, true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') ketukTerakhir = Date.now(); }, true);
+  document.addEventListener('submit', function () { ketukTerakhir = Date.now(); }, true);
+  /**
+   * Garis memuat tipis di atas layar + lapisan transparan penahan ketukan, selama ada yang ditunggu (n: +1 mulai, -1 selesai).
+   * Lebih dari 20 detik (sinyal lambat): lapisan berhenti menahan supaya aplikasi tidak terasa macet, garis tetap tampil.
+   */
+  A.sibuk = function (n) {
+    jalanSibuk = Math.max(0, jalanSibuk + n);
+    var aktif = jalanSibuk > 0 || sibukBuka;
+    if (aktif) {
+      if (!lapisBuka) lapisBuka = h('div.muat-buka', { role: 'progressbar', 'aria-label': 'Memuat' }, h('span'));
+      // Popup terbuka tampil di lapisan teratas browser, jadi garisnya ikut masuk ke popup itu
+      var atas = document.querySelectorAll('dialog[open]');
+      var wadah = atas.length ? atas[atas.length - 1] : document.body;
+      if (lapisBuka.parentNode !== wadah) wadah.append(lapisBuka);
+      if (lapisBuka.hidden) { lapisBuka.hidden = false; lapisBuka.classList.remove('lama'); clearTimeout(jamLama); jamLama = setTimeout(function () { lapisBuka.classList.add('lama'); }, 20000); }
+    } else if (lapisBuka) { lapisBuka.hidden = true; clearTimeout(jamLama); }
+  };
   A.tunggu = function (kerja) {
     if (sibukBuka) return Promise.resolve();
-    sibukBuka = true;
-    if (!lapisBuka) lapisBuka = h('div.muat-buka', { role: 'progressbar', 'aria-label': 'Memuat' }, h('span'));
-    // Popup terbuka tampil di lapisan teratas browser, jadi garisnya ikut masuk ke popup itu
-    var atas = document.querySelectorAll('dialog[open]');
-    (atas.length ? atas[atas.length - 1] : document.body).append(lapisBuka);
-    lapisBuka.hidden = false;
-    var selesai = function () { sibukBuka = false; lapisBuka.hidden = true; };
+    sibukBuka = true; A.sibuk(0);
+    var selesai = function () { sibukBuka = false; A.sibuk(0); };
     return Promise.resolve().then(kerja).then(selesai, function (e) { selesai(); if (e && e.message) A.pesan(e.message, true); });
   };
 

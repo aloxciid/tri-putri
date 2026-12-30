@@ -1420,6 +1420,7 @@ nav .grup-kepala[aria-expanded="true"] { background: #17140d; color: #fff; }
 /* Menunggu sebelum popup muncul (A.tunggu): garis tipis di atas, lapisan transparan menahan ketukan ganda */
 .muat-buka { position: fixed; inset: 0; z-index: 2147483000; background: transparent; cursor: progress; }
 .muat-buka[hidden] { display: none; }
+.muat-buka.lama { pointer-events: none; } /* menunggu lebih dari 20 detik: ketukan tidak ditahan lagi */
 .muat-buka span { position: absolute; top: 0; left: 0; width: 35%; height: 3px; border-radius: 0 3px 3px 0; background: var(--emas); opacity: 0;
   animation: muat-buka-tampil .15s .12s forwards, muat-buka-geser 1.1s ease-in-out infinite; }
 @keyframes muat-buka-tampil { to { opacity: .75; } }

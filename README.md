@@ -141,6 +141,11 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - **Lupa tutup kasir**: Beranda admin menampilkan kartu merah "Kasir toko/gym belum ditutup", dan setiap pagi jam 07.00 WITA admin mendapat pemberitahuan di lonceng. Halaman Tutup Kasir langsung membuka hari pertama yang terlewat; **tutup susulan** hanya memuat catatan hari itu (catatan sebelum jam 06.00 masuk hari sebelumnya, pelunasan gym belakangan masuk hari pelunasannya), sehingga tiap hari tetap ditutup terpisah. Memilih tanggal hari ini tetap memuat semua yang belum ditutup.
 - Uang transfer/QRIS tidak dihitung di tutup kasir. Setelah tutup kasir, catatan tunai yang sudah dihitung terkunci; admin bisa membuka ulang tutup kasir terakhir.
 
+## Garis memuat dan cegah klik dobel
+
+- Setiap ketukan atau tombol yang mengirim permintaan ke server (simpan, pindah kamar, check-in, hapus, buka halaman, dll.) menampilkan garis memuat tipis di atas layar, dan ketukan lain ditahan sampai jawaban datang. Ketukan ganda tidak terkirim dua kali.
+- Pemeriksaan lonceng di latar (tiap 2 menit) tidak menampilkan garis dan tidak menahan apa pun. Saat server meminta password atau alasan, penahan dilepas dulu. Kalau menunggu lebih dari 20 detik, ketukan tidak ditahan lagi (garis tetap tampil).
+
 ## Akun Saya: perangkat yang masuk
 
 - Daftar semua perangkat yang sedang masuk dengan akun ini (jenis browser dan perangkat, terakhir dipakai). Perangkat yang sedang dipakai bertanda "Perangkat ini".
@@ -310,6 +315,7 @@ node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ra
 node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
 node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.000 hari, nomor kartu tidak dipakai ulang, batas sel
 node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
+node tests/e2e-sibuk.js             # server diperlambat, tombol diketuk dua kali: satu permintaan; lonceng latar tidak menahan
 node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
 node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)
 node tests/perangkat.test.js        # keluarkan satu perangkat: hanya milik akun sendiri, perangkat lain tetap masuk
