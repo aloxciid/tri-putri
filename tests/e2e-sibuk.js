@@ -51,6 +51,29 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     assert.strictEqual(seg.length, 1); assert.notStrictEqual(seg[0].kamar, kamar[0].id, 'sudah pindah kamar');
     assert.strictEqual(m.ctx.bacaTabel_('Log').filter((l) => l.aksi === 'HS_PINDAH').length, 1, 'tercatat satu kali pindah');
   });
+  await cek('buka halaman dari menu: hanya kerangka memuat halaman (tanpa garis tipis kedua)', async () => {
+    await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+    await p.click('nav.bawah button[aria-label="Buka semua menu"]').catch(() => {});
+    await p.waitForTimeout(300);
+    await p.locator('nav.samping button[data-ke="hsTamu"]').click();
+    await p.locator('#isi .memuat').waitFor({ state: 'visible' });
+    assert.ok(!(await lapis.isVisible()), 'garis tipis tidak tampil saat halaman memuat (kerangka halaman sudah ada)');
+    await p.screenshot({ path: path.join(OUT, 'sibuk-halaman.png') });
+    await p.locator('#isi .memuat').waitFor({ state: 'detached', timeout: 15000 });
+  });
+  await cek('simpan formulir: tombol "Memproses…" saja (tanpa garis tipis), dan tidak terkirim dua kali', async () => {
+    await p.evaluate(() => A.formKas({ lokasi: 'toko', unit: 'homestay' }));
+    const d = p.locator('dialog').last();
+    await d.locator('select').first().selectOption('Kebersihan');
+    await d.locator('input.angka').first().fill('15000');
+    const sebelum = kirim.length;
+    await d.locator('button[type=submit]').click({ noWaitAfter: true });
+    await d.locator('button[type=submit]:has-text("Memproses")').waitFor();
+    assert.ok(!(await lapis.isVisible()), 'garis tipis tidak tampil saat tombol formulir sudah menunjukkan Memproses');
+    await d.locator('button[type=submit]').click({ force: true, noWaitAfter: true, timeout: 1000 }).catch(() => {});
+    await d.waitFor({ state: 'hidden', timeout: 15000 });
+    assert.strictEqual(kirim.slice(sebelum).filter((x) => x.aksi === 'kasSimpan').length, 1, 'satu kali simpan');
+  });
   await cek('pemeriksaan lonceng di latar (bukan ketukan) tidak menampilkan garis dan tidak menahan ketukan', async () => {
     await p.waitForTimeout(1700); // lewat jendela ketukan terakhir
     const sebelum = kirim.length;

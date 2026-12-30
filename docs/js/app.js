@@ -127,7 +127,7 @@
     document.querySelectorAll('nav.samping .grup').forEach(function (g) { g.classList.toggle('berisi-aktif', !!g.querySelector('[data-ke="' + tanda + '"]')); });
     window.scrollTo(0, 0);
     A.ganti(isi, A.memuat());
-    Promise.resolve().then(p.isi).then(function (el) {
+    Promise.resolve().then(function () { return A.tanpaGaris(p.isi); }).then(function (el) {
       if (HALAMAN_TAB[nama] && el instanceof Element) el = A.tabKartu(nama, el, TAB_PENDEK);
       if (A.kini === nama && isi.isConnected) A.ganti(isi, el);
     }, function (e) {

@@ -144,7 +144,8 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 ## Garis memuat dan cegah klik dobel
 
-- Setiap ketukan atau tombol yang mengirim permintaan ke server (simpan, pindah kamar, check-in, hapus, buka halaman, dll.) menampilkan garis memuat tipis di atas layar, dan ketukan lain ditahan sampai jawaban datang. Ketukan ganda tidak terkirim dua kali.
+- Ketukan pada tombol yang langsung mengirim ke server (misalnya pilih kamar saat pindah kamar, Lunas, check-in) menampilkan garis memuat tipis di atas layar, dan ketukan lain ditahan sampai jawaban datang. Ketukan ganda tidak terkirim dua kali.
+- Membuka halaman (kerangka memuat dengan logo) dan menyimpan formulir (tombol "Memproses…") sudah punya tanda memuat sendiri, jadi garis tipis tidak ikut muncul (tidak ada dua tanda memuat sekaligus).
 - Pemeriksaan lonceng di latar (tiap 2 menit) tidak menampilkan garis dan tidak menahan apa pun. Saat server meminta password atau alasan, penahan dilepas dulu. Kalau menunggu lebih dari 20 detik, ketukan tidak ditahan lagi (garis tetap tampil).
 
 ## Akun Saya: perangkat yang masuk

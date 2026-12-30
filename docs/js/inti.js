@@ -285,7 +285,7 @@
       e.preventDefault();
       if (b.disabled) return;
       b.disabled = true; A.ganti(b, h('span.putar', { 'aria-hidden': 'true' }), 'Memproses…'); salah.textContent = '';
-      Promise.resolve().then(function () { return kirim(f); }).catch(function (err) {
+      Promise.resolve().then(function () { return A.tanpaGaris(function () { return kirim(f); }); }).catch(function (err) {
         if (err.kode !== 'BATAL') salah.textContent = err.message;
       }).then(function () { b.disabled = false; A.ganti(b, tombol); });
     } }, isi, salah, b);
@@ -345,7 +345,8 @@
     reqId = reqId || acakReq();
     // Permintaan karena ketukan/tombol: garis memuat tipis + ketukan lain ditahan sampai jawaban datang (cegah klik dobel).
     // Pemeriksaan latar (lonceng tiap 2 menit) tidak ditahan.
-    var milikPengguna = !API_LATAR[aksi] && Date.now() - ketukTerakhir < 1500, sudah = false;
+    // Membuka halaman dan menyimpan formulir sudah punya tanda memuat sendiri (kerangka halaman, tombol "Memproses…"): tanpa garis
+    var milikPengguna = !API_LATAR[aksi] && tenang === 0 && Date.now() - ketukTerakhir < 1500, sudah = false;
     var lepas = function () { if (milikPengguna && !sudah) { sudah = true; A.sibuk(-1); } };
     if (milikPengguna) A.sibuk(1);
     return Promise.resolve().then(function () {
@@ -374,7 +375,19 @@
    * Tombol yang harus menunggu server (atau gambar) sebelum popup muncul: garis memuat tipis di atas layar dan
    * lapisan transparan yang menahan ketukan lain, jadi popup tidak terbuka dua kali. Ketukan selama menunggu diabaikan.
    */
-  var sibukBuka = false, lapisBuka = null, jalanSibuk = 0, jamLama = 0;
+  var sibukBuka = false, lapisBuka = null, jalanSibuk = 0, jamLama = 0, tenang = 0;
+  /**
+   * Jalankan pekerjaan yang sudah punya tanda memuat sendiri (buka halaman, kirim formulir): selama berjalan, permintaannya
+   * tidak menampilkan garis memuat global, supaya tidak ada dua tanda memuat sekaligus.
+   */
+  A.tanpaGaris = function (fn) {
+    tenang++;
+    var selesai = function () { tenang = Math.max(0, tenang - 1); };
+    var janji;
+    try { janji = Promise.resolve(fn()); } catch (e) { selesai(); return Promise.reject(e); }
+    janji.then(selesai, selesai);
+    return janji;
+  };
   var API_LATAR = { notif: 1 }; // dipanggil otomatis di latar, bukan karena ketukan
   var ketukTerakhir = 0;
   ['pointerdown', 'click'].forEach(function (j) { document.addEventListener(j, function () { ketukTerakhir = Date.now(); }, true); });
