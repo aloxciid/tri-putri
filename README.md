@@ -110,6 +110,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - Beranda, Laporan Gabungan, dan Biaya Operasional hanya berisi usaha yang dipegang. Laba dihitung ulang dari usaha itu saja.
 - Biaya umum (bersama), laba gabungan, kartu Antar unit, dan pengaturan kategori biaya hanya untuk admin yang memegang ketiga usaha.
 - Pengingat tutup kasir di lonceng hanya dikirim ke admin yang memegang toko atau gym tersebut.
+- **Homestay per lokasi** (seperti Staff Homestay): di Kelola Akun, homestay dipilih per lokasi, yaitu *Tri Putri Homestay lokasi toko* dan/atau *lokasi gym*. Admin yang memegang satu homestay hanya mengurus kamar, tamu, pembayaran, dan pengeluaran kas homestay lokasi itu; Riwayat Homestay dan kartu Homestay di Beranda hanya lokasinya. Rekap homestay di Laporan Gabungan dan Biaya Operasional (gabungan kedua lokasi) serta Pengaturan Homestay (kamar, motor, layanan, kop) hanya untuk admin yang memegang kedua homestay. Admin seperti ini juga tidak dihitung "memegang semua usaha".
 - Mengubah usaha seorang admin membuatnya keluar dari semua perangkat, lalu masuk lagi dengan akses baru.
 - Setelah memasang versi ini, jalankan **setup** sekali supaya kolom `unit` ditambahkan ke tabel Users.
 
@@ -315,6 +316,8 @@ node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ra
 node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
 node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.000 hari, nomor kartu tidak dipakai ulang, batas sel
 node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
+node tests/admin-hs-lokasi.test.js   # admin homestay satu lokasi: papan, tamu, kas, pengaturan, riwayat, beranda, laporan, lonceng
+node tests/e2e-admin-hs-lokasi.js    # admin Gym + Homestay lokasi gym di HP
 node tests/e2e-sibuk.js             # server diperlambat, tombol diketuk dua kali: satu permintaan; lonceng latar tidak menahan
 node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
 node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)

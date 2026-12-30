@@ -32,7 +32,7 @@ SETELAH_ARSIP.push(function (bulan) { simpanRekap_(bulan, 'biaya', REKAP_ULANG.b
 
 /** Unit biaya yang boleh dibuka akun ini: usaha yang dipegang, ditambah Umum (bersama) hanya untuk yang memegang ketiganya. */
 function unitBiaya_(sesi) {
-  var u = unitSesi_(sesi), hasil = {};
+  var u = unitLaporan_(sesi), hasil = {}; // biaya homestay dipakai bersama kedua homestay: tidak untuk admin yang memegang satu homestay
   Object.keys(BIAYA_UNIT).forEach(function (k) { if (k === 'umum' ? adminSemua_(sesi) : u.indexOf(k) !== -1) hasil[k] = BIAYA_UNIT[k]; });
   return hasil;
 }

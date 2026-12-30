@@ -20,7 +20,7 @@ const RS = ok(api('mulai2fa', {}, sa)).rahasia; ok(api('aktifkan2fa', { kode: to
 const T = {};
 const masuk = () => ['admin', 'stafftoko', 'staffgym'].forEach((role) => {
   const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u);
-  if (!T[role]) { const r = ok(api('buatAkun', { lokasi: 'toko', username: u, nama: 'Uji ' + role, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); }
+  if (!T[role]) { const r = ok(api('buatAkun', { lokasi: role === 'admin' ? '' : 'toko', username: u, nama: 'Uji ' + role, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); }
   T[role] = ok(api('masuk', { username: u, kunci: k })).token;
 });
 masuk();

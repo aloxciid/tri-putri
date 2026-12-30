@@ -18,7 +18,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     ok(api('aktivasi', { username: 'rina.toko', kode: r.kode, kunci: kunci('Kerang8Pantai', 'rina.toko') }));
   }
   for (const [u, nama, role, sandi] of [['ani.toko', 'Ani', 'stafftoko', 'Kerang8Pantai'], ['budi.admin', 'Budi', 'admin', 'Pohon9Kelapa']]) {
-    const r = ok(api('buatAkun', { lokasi: 'toko', username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
+    const r = ok(api('buatAkun', { lokasi: role === 'admin' ? '' : 'toko', username: u, nama, role }, sa)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci(sandi, u) }));
   }
   const adm = ok(api('masuk', { username: 'budi.admin', kunci: kunci('Pohon9Kelapa', 'budi.admin') })).token;
   const ga = ok(api('gymAtur', {}, adm));

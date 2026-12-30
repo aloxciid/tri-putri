@@ -602,7 +602,11 @@ itu mendapat pemberitahuan di lonceng.
       Staff Homestay: wajib pilih lokasi (toko atau gym).
       Akses tambahan: centang kalau orangnya memegang tugas staff lain
       (misalnya Staff Toko + Staff Homestay lokasi toko).
-      Admin: centang usaha yang dipegang (Toko, Gym, Homestay).
+      Admin: centang usaha yang dipegang: Toko, Gym, Homestay lokasi
+      toko, Homestay lokasi gym. Admin yang hanya memegang satu homestay
+      hanya mengurus kamar dan tamu lokasi itu (seperti Staff Homestay);
+      Pengaturan Homestay serta laporan dan biaya homestay hanya untuk
+      admin yang memegang kedua homestay.
   - Setelah dibuat, muncul KODE AKTIVASI (berlaku 48 jam). Kirimkan ke
     orangnya secara pribadi.
   - UBAH: ganti peran, akses, lokasi, atau usaha.

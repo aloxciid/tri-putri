@@ -19,7 +19,7 @@ const rahasia = ok(api('mulai2fa', {}, sa)).rahasia; ok(api('aktifkan2fa', { kod
 const A = {};
 const buatAkun = () => ['admin', 'staffgym', 'staffgym2', 'stafftoko'].forEach((nama) => {
   const role = nama.replace(/2$/, ''), username = 'uji.' + nama, k = kunci('sandiUji' + nama + '9', username);
-  if (!A[nama]) { const r = ok(api('buatAkun', { lokasi: 'toko', username, nama: 'Uji ' + nama, role }, sa)); ok(api('aktivasi', { username, kode: r.kode, kunci: k })); }
+  if (!A[nama]) { const r = ok(api('buatAkun', { lokasi: role === 'admin' ? '' : 'toko', username, nama: 'Uji ' + nama, role }, sa)); ok(api('aktivasi', { username, kode: r.kode, kunci: k })); }
   A[nama] = { k, t: ok(api('masuk', { username, kunci: k })).token };
 });
 buatAkun();

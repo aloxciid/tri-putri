@@ -26,6 +26,10 @@
     if (!p || (p.role && !A.punya(p.role))) return false;
     // Halaman satu usaha hanya untuk akun yang memegang usaha itu (admin terbatas; staff lewat peran dan akses tambahan)
     var u = unitHalaman(p); if (u && A.user && A.user.role !== 'superadmin' && !A.pegangUnit(u)) return false;
+    // Admin yang memegang satu homestay: Pengaturan Homestay (dipakai kedua homestay) tidak dibuka
+    if (A.user && A.user.role === 'admin' && p === A.halaman.hsAtur && (A.user.lokasi || []).length < 2) return false;
+    // Laporan gabungan dan biaya: hanya kalau ada usaha yang laporannya boleh dibuka
+    if (A.user && A.user.role === 'admin' && A.user.unitLaporan && !A.user.unitLaporan.length && (p === A.halaman.laporan || p === A.halaman.biaya)) return false;
     return true;
   };
 

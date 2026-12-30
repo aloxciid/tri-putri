@@ -151,9 +151,9 @@ const unitHal = (k) => (/^toko/.test(k) ? 'toko' : /^gym/.test(k) ? 'gym' : /^(h
     await d.getByLabel('Peran utama').selectOption('admin');
     assert.ok(await kolomUnit.isVisible(), 'admin melihat pilihan usaha');
     assert.ok(await d.locator('.akses-tambahan:not(.unit-admin)').first().isHidden(), 'admin tidak memakai akses tambahan staff');
-    assert.deepStrictEqual(await kolomUnit.locator('input:checked').evaluateAll((x) => x.map((e) => e.value)), SEMUA, 'bawaan ketiganya');
+    assert.deepStrictEqual(await kolomUnit.locator('input:checked').evaluateAll((x) => x.map((e) => e.value)), ['toko', 'gym', 'hs-toko', 'hs-gym'], 'bawaan semuanya (homestay kedua lokasi)');
     await d.getByLabel('Nama', { exact: true }).fill('Rina'); await d.getByLabel(/^Username/).fill('rina.gym');
-    for (const x of ['Toko Tri Putri', 'The Central Gym', 'Tri Putri Homestay']) await kolomUnit.locator('label:has-text("' + x + '")').click();
+    for (const x of ['toko', 'gym', 'hs-toko', 'hs-gym']) await kolomUnit.locator('label[data-unit="' + x + '"]').click();
     await d.locator('button:text-is("Simpan")').click(); await p.waitForSelector('text=minimal satu usaha');
     await kolomUnit.locator('label:has-text("The Central Gym")').click();
     await p.screenshot({ path: path.join(OUT, 'admin-unit-form.png') });
@@ -165,13 +165,21 @@ const unitHal = (k) => (/^toko/.test(k) ? 'toko' : /^gym/.test(k) ? 'gym' : /^(h
     assert.deepStrictEqual(await p.locator('main li.akun-baris:has-text("adm.tgh") .peran').allInnerTexts(), ['Admin']);
     assert.deepStrictEqual(await p.locator('main li.akun-baris:has-text("adm.th") .peran').allInnerTexts(), ['Admin', 'Usaha: Toko + Homestay']);
     await p.screenshot({ path: path.join(OUT, 'admin-unit-daftar.png') });
-    // Ubah: centang tersimpan dibaca kembali, lalu tambah Homestay
+    // Ubah: centang tersimpan dibaca kembali, lalu tambah Homestay lokasi gym saja (seperti Staff Homestay)
     await baris.locator('button:text-is("Ubah")').click();
     assert.deepStrictEqual(await d.locator('.unit-admin input:checked').evaluateAll((x) => x.map((e) => e.value)), ['gym']);
-    await d.locator('.unit-admin label:has-text("Tri Putri Homestay")').click();
+    await d.locator('.unit-admin label[data-unit="hs-gym"]').click();
     await d.locator('button:text-is("Simpan")').click(); await konfirmasi();
     await p.waitForSelector('text=Tersimpan.');
-    assert.strictEqual(m.ctx.bacaTabel_('Users').find((x) => x.username === 'rina.gym').unit, 'gym,homestay');
+    const rina = () => m.ctx.bacaTabel_('Users').find((x) => x.username === 'rina.gym');
+    assert.deepStrictEqual([rina().unit, rina().lokasi], ['gym,homestay', 'gym']);
+    await p.locator('main li.akun-baris:has-text("rina.gym") .peran.lokasi:has-text("Homestay lokasi gym")').waitFor();
+    // Dibuka lagi: centangnya Gym + Homestay lokasi gym; tambah lokasi toko -> kedua homestay (lokasi kosong)
+    await p.locator('main li.akun-baris:has-text("rina.gym") button:text-is("Ubah")').click();
+    assert.deepStrictEqual(await d.locator('.unit-admin input:checked').evaluateAll((x) => x.map((e) => e.value)), ['gym', 'hs-gym']);
+    await d.locator('.unit-admin label[data-unit="hs-toko"]').click();
+    await d.locator('button:text-is("Simpan")').click(); await konfirmasi(); await p.waitForSelector('text=Tersimpan.');
+    assert.deepStrictEqual([rina().unit, rina().lokasi], ['gym,homestay', '']);
     // Ganti ke staff: pilihan usaha hilang dan kolomnya dikosongkan
     await p.locator('main li.akun-baris:has-text("rina.gym") button:text-is("Ubah")').click();
     await d.getByLabel('Peran utama').selectOption('staffgym');

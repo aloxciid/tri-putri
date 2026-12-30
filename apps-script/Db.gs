@@ -12,8 +12,15 @@ function bukaSS_(id) {
 function adminRole_(sesi) { return sesi.r === 'superadmin' || sesi.r === 'admin'; }
 /** Admin (atau superadmin) yang memegang usaha ini. */
 function adminUnit_(sesi, unit) { return adminRole_(sesi) && unitSesi_(sesi).indexOf(unit) !== -1; }
-/** Superadmin, atau admin yang memegang ketiga usaha: boleh melihat yang bersama (biaya umum, laba gabungan). */
-function adminSemua_(sesi) { return adminRole_(sesi) && UNIT_SEMUA.every(function (u) { return unitSesi_(sesi).indexOf(u) !== -1; }); }
+/** Superadmin, atau admin yang memegang ketiga usaha (homestay di kedua lokasi): boleh melihat yang bersama (biaya umum, laba gabungan). */
+function adminSemua_(sesi) { return adminRole_(sesi) && UNIT_SEMUA.every(function (u) { return unitLaporan_(sesi).indexOf(u) !== -1; }); }
+/**
+ * Admin yang hanya memegang SATU homestay (lokasi toko atau lokasi gym, diatur superadmin seperti Staff Homestay).
+ * Halaman kerja homestay hanya lokasinya; rekap bulanan homestay (laporan, biaya) gabungan kedua lokasi, jadi tidak dibuka.
+ */
+function hsSebagian_(sesi) { return sesi.r === 'admin' && unitSesi_(sesi).indexOf('homestay') !== -1 && lokasiSesi_(sesi).length < 2; }
+/** Usaha untuk laporan gabungan, beranda (rekap), dan biaya: tanpa homestay kalau admin hanya memegang satu homestay. */
+function unitLaporan_(sesi) { var u = unitSesi_(sesi); return hsSebagian_(sesi) ? u.filter(function (x) { return x !== 'homestay'; }) : u; }
 /** Usaha yang dipegang admin menurut baris Users (kosong = ketiganya). */
 function unitAdmin_(u) {
   if (u.role !== 'admin' || !u.unit) return UNIT_SEMUA.slice();

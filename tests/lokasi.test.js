@@ -18,7 +18,7 @@ const T = {};
   // Staff gym di tes ini juga memegang homestay gym (akses tambahan), seperti hasil migrasi akun lama
   const u = 'uji.' + role, k = kunci('sandiUji' + role + '9', u);
   // Staff toko di tes ini juga memegang homestay toko (akses tambahan Staff Homestay lokasi toko)
-  const r = ok(api('buatAkun', Object.assign({ lokasi: 'toko', username: u, nama: 'Uji ' + role, role }, role === 'staffgym' ? { lokasi: 'gym', akses: ['staffhomestay'] } : role === 'stafftoko' ? { lokasi: 'toko', akses: ['staffhomestay'] } : {}), sa));
+  const r = ok(api('buatAkun', Object.assign({ lokasi: role === 'admin' ? '' : 'toko', username: u, nama: 'Uji ' + role, role }, role === 'staffgym' ? { lokasi: 'gym', akses: ['staffhomestay'] } : role === 'stafftoko' ? { lokasi: 'toko', akses: ['staffhomestay'] } : {}), sa));
   ok(api('aktivasi', { username: u, kode: r.kode, kunci: k })); T[role] = ok(api('masuk', { username: u, kunci: k })).token;
 });
 const toko = () => T.stafftoko, gym = () => T.staffgym, adm = () => T.admin;

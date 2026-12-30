@@ -51,6 +51,8 @@
     return A.api('beranda').then(function (b) {
       // Admin yang memegang sebagian usaha: hanya kartu usaha yang dipegang
       var ada = function (u) { return (b.unit || ['toko', 'gym', 'homestay']).indexOf(u) !== -1; }, semua = b.semua !== false;
+      // Rekap bulan dan grafik: usaha laporan (admin yang memegang satu homestay: tanpa homestay; kartu Hari ini tetap lokasinya)
+      var adaLap = function (u) { return (b.unitLaporan || b.unit || ['toko', 'gym', 'homestay']).indexOf(u) !== -1; };
       var r = b.lalu.ringkas, H = b.hariIni, t = H.toko || {};
       var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
       var tglPendek = function (x) { return Number(x.slice(8, 10)) + ' ' + BLN[Number(x.slice(5, 7)) - 1]; };
@@ -111,14 +113,14 @@
         h('h2.subjudul', 'Rekap ' + A.namaBulan(b.lalu.bulan)),
         h('div.rekap-beranda',
           h('button.pahlawan.beranda-lalu', { type: 'button', onclick: function () { A.buka('laporan'); } },
-            h('span', semua ? 'Laba bersih gabungan' : 'Laba bersih ' + ['toko', 'gym', 'homestay'].filter(ada).map(function (x) { return { toko: 'toko', gym: 'gym', homestay: 'homestay' }[x]; }).join(' + ')), h('span.besar' + (r.labaBersih < 0 ? '.rugi' : ''), A.rp(r.labaBersih)),
+            h('span', semua ? 'Laba bersih gabungan' : 'Laba bersih ' + ['toko', 'gym', 'homestay'].filter(adaLap).map(function (x) { return { toko: 'toko', gym: 'gym', homestay: 'homestay' }[x]; }).join(' + ')), h('span.besar' + (r.labaBersih < 0 ? '.rugi' : ''), A.rp(r.labaBersih)),
             h('span.redup', 'laba kotor ' + A.rp(r.laba) + ' − biaya ' + A.rp(r.biaya)), h('span.pahlawan-ajak', 'Buka laporan lengkap ›')),
           h('div.ubin-grid',
-            ada('toko') && ubin('toko', 'Laba toko', r.labaToko, 'omzet ' + A.rp(r.omzetToko), 'tokoRiwayat'),
-            ada('gym') && ubin('gym', 'Gym bersih', r.gymBersih, 'pendapatan ' + A.rp(r.gym), 'gymRiwayat'),
-            ada('homestay') && ubin('homestay', 'Homestay bersih', r.homestayBersih, 'diterima ' + A.rp(r.homestay), 'hsRiwayat'),
+            adaLap('toko') && ubin('toko', 'Laba toko', r.labaToko, 'omzet ' + A.rp(r.omzetToko), 'tokoRiwayat'),
+            adaLap('gym') && ubin('gym', 'Gym bersih', r.gymBersih, 'pendapatan ' + A.rp(r.gym), 'gymRiwayat'),
+            adaLap('homestay') && ubin('homestay', 'Homestay bersih', r.homestayBersih, 'diterima ' + A.rp(r.homestay), 'hsRiwayat'),
             ubin('biaya', 'Biaya', -r.biaya, semua ? 'gaji, listrik, dll.' : 'biaya usaha Anda', 'biaya'))),
-        (ada('gym') || ada('homestay')) && grafikPengunjung(b.pengunjung || [], ada('homestay'), ada('gym')));
+        (adaLap('gym') || adaLap('homestay')) && grafikPengunjung(b.pengunjung || [], adaLap('homestay'), adaLap('gym')));
     });
   } };
 
@@ -186,14 +188,21 @@
     var kolomAkses = h('div.kolom', h('span', 'Akses tambahan (boleh kosong)'), daftarAkses,
       h('small', 'Centang kalau orang ini juga bertugas di bagian lain. Menu bagian itu ikut terbuka di akunnya. Staff Toko atau Staff Gym yang juga melayani tamu homestay: centang Staff Homestay, lalu pilih lokasinya.'));
     // Admin: usaha yang dipegang (bawaan ketiganya). Menu dan fiturnya tetap sama, hanya untuk usaha yang dicentang.
-    var USAHA = [['toko', 'Toko Tri Putri'], ['gym', 'The Central Gym'], ['homestay', 'Tri Putri Homestay']], cekUnit = {};
+    // Homestay dipilih per lokasi (seperti Staff Homestay): keduanya dicentang = kedua homestay
+    var USAHA = [['toko', 'Toko Tri Putri'], ['gym', 'The Central Gym'], ['hs-toko', 'Tri Putri Homestay lokasi toko'], ['hs-gym', 'Tri Putri Homestay lokasi gym']], cekUnit = {};
+    var awalAdmin = !u || u.role !== 'admin', unitLama = (u && u.unit) || [];
+    var pegangAwal = function (k) {
+      if (awalAdmin || !unitLama.length) return true;
+      if (k === 'hs-toko' || k === 'hs-gym') return unitLama.indexOf('homestay') !== -1 && (!u.lokasi || u.lokasi === k.slice(3));
+      return unitLama.indexOf(k) !== -1;
+    };
     var daftarUnit = h('div.akses-tambahan.unit-admin', USAHA.map(function (x) {
       cekUnit[x[0]] = h('input', { type: 'checkbox', value: x[0] });
-      cekUnit[x[0]].checked = !u || u.role !== 'admin' || !(u.unit || []).length || u.unit.indexOf(x[0]) !== -1;
+      cekUnit[x[0]].checked = pegangAwal(x[0]);
       return h('label.centang', { 'data-unit': x[0] }, cekUnit[x[0]], x[1]);
     }));
     var kolomUnit = h('div.kolom', h('span', 'Usaha yang dipegang admin ini'), daftarUnit,
-      h('small', 'Admin hanya melihat menu, laporan, dan biaya usaha yang dicentang. Biaya bersama (umum) dan laba gabungan hanya untuk admin yang memegang ketiganya.'));
+      h('small', 'Admin hanya melihat menu, laporan, dan biaya usaha yang dicentang. Admin yang memegang satu homestay hanya mengurus kamar dan tamu lokasi itu; laporan dan biaya homestay (gabungan kedua lokasi) serta Pengaturan Homestay hanya untuk admin yang memegang kedua homestay. Biaya bersama (umum) dan laba gabungan hanya untuk admin yang memegang semuanya.'));
     function atur() {
       var staff = role.value.indexOf('staff') === 0;
       kolomAkses.hidden = !staff;
@@ -214,10 +223,13 @@
       u && h('p.redup', 'Kalau disimpan, orang ini harus masuk lagi di semua perangkatnya.')
     ], 'Simpan', function () {
       var akses = STAFF.map(function (x) { return x[0]; }).filter(function (p) { return cek[p].checked; });
-      var unit = USAHA.map(function (x) { return x[0]; }).filter(function (p) { return cekUnit[p].checked; });
+      var hsT = cekUnit['hs-toko'].checked, hsG = cekUnit['hs-gym'].checked;
+      var unit = ['toko', 'gym'].filter(function (p) { return cekUnit[p].checked; }).concat(hsT || hsG ? ['homestay'] : []);
       if (role.value === 'admin' && !unit.length) throw new Error('Centang minimal satu usaha untuk admin ini.');
+      // Admin: lokasi = homestay yang dipegang ('' = kedua lokasi)
+      var lokasiKirim = role.value === 'admin' ? (hsT && !hsG ? 'toko' : hsG && !hsT ? 'gym' : '') : kolomLokasi.hidden ? '' : lokasi.value;
       return A.api(u ? 'ubahAkun' : 'buatAkun', { id: u && u.id, nama: nama.value, username: user.value, role: role.value, aktif: aktif.checked,
-        lokasi: kolomLokasi.hidden ? '' : lokasi.value, akses: akses, unit: role.value === 'admin' ? unit : undefined })
+        lokasi: lokasiKirim, akses: akses, unit: role.value === 'admin' ? unit : undefined })
         .then(function (r) { d.close(); segarkan(); if (r.kode) tampilkanKode(r); else A.pesan('Tersimpan.'); });
     }));
   }

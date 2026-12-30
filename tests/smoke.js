@@ -20,6 +20,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     ['adm.toko', { role: 'admin', unit: ['toko'] }],
     ['adm.gym', { role: 'admin', unit: ['gym'] }],
     ['adm.hs', { role: 'admin', unit: ['homestay'] }],
+    ['adm.gymhs', { role: 'admin', unit: ['gym', 'homestay'], lokasi: 'gym' }],
     ['stf.toko', { role: 'stafftoko' }],
     ['stf.gym', { role: 'staffgym' }],
     ['stf.hs', { role: 'staffhomestay', lokasi: 'toko' }],

@@ -17,8 +17,15 @@ function cekNama_(n) {
   return n;
 }
 
-/** Staff Homestay wajib memegang satu lokasi; role lain tidak memakai kolom ini. */
-function cekLokasiAkun_(role, lokasi, akses) {
+/**
+ * Staff Homestay wajib memegang satu lokasi. Admin yang memegang homestay boleh dibatasi ke satu lokasi (kosong = kedua lokasi).
+ * Role lain tidak memakai kolom ini. unit = usaha admin seperti disimpan ('' = ketiganya).
+ */
+function cekLokasiAkun_(role, lokasi, akses, unit) {
+  if (role === 'admin') {
+    var pegangHs = !unit || String(unit).split(',').indexOf('homestay') !== -1;
+    return pegangHs && lokasi ? cekPilihan_(lokasi, ['toko', 'gym'], 'Lokasi homestay') : '';
+  }
   return role === 'staffhomestay' || (akses || []).indexOf('staffhomestay') !== -1 ? cekPilihan_(lokasi, ['toko', 'gym'], 'Lokasi homestay') : '';
 }
 /** Akses tambahan: hanya peran staff, selain peran utama, dan hanya untuk akun yang peran utamanya staff. */
@@ -63,21 +70,22 @@ function aksiBuatAkun_(d, sesi) {
   var username = rapikanUsername_(d.username), nama = cekNama_(d.nama), role = cekRole_(d.role);
   if (!usernameSah_(username)) throw tolak_('Username 4 sampai 24 karakter: huruf kecil, angka, titik, atau garis bawah, dan diawali huruf.');
   if (cariUser_(function (x) { return x.username === username; })) throw tolak_('Username sudah dipakai.');
-  var akses = cekAkses_(role, d.akses);
+  var akses = cekAkses_(role, d.akses), unitBaru = cekUnitAdmin_(role, d.unit);
   var u = { id: 'U' + acakHex_().slice(0, 12), username: username, nama: nama, role: role, aktif: 'TRUE', totpAktif: 'FALSE', dibuat: sekarangIso_(),
-    lokasi: cekLokasiAkun_(role, d.lokasi, akses), akses: akses.join(','), unit: cekUnitAdmin_(role, d.unit) };
+    lokasi: cekLokasiAkun_(role, d.lokasi, akses, unitBaru), akses: akses.join(','), unit: unitBaru };
   var kode = buatAktivasi_(u);
   tambahBaris_('Users', [u]);
   catat_(sesi, 'BUAT_AKUN', username + ' sebagai ' + role + (akses.length ? ' + ' + akses.join(' + ') : '') + (u.lokasi ? ' lokasi ' + u.lokasi : '') +
-    (role === 'admin' ? ' (' + (u.unit ? u.unit.replace(/,/g, ' + ') : 'semua usaha') + ')' : ''));
+    (role === 'admin' ? ' (' + (u.unit ? u.unit.replace(/,/g, ' + ') : 'semua usaha') + (u.lokasi ? ', homestay lokasi ' + u.lokasi + ' saja' : '') + ')' : ''));
   return { username: username, kode: kode, jam: APP.AKTIVASI_JAM };
 }
 
 function aksiUbahAkun_(d, sesi) {
   var u = akunLain_(d.id, sesi), nama = cekNama_(d.nama), role = cekRole_(d.role), aktif = d.aktif === true ? 'TRUE' : 'FALSE';
-  var akses = cekAkses_(role, d.akses), lokasi = cekLokasiAkun_(role, d.lokasi, akses), beda = [];
+  var akses = cekAkses_(role, d.akses), beda = [];
   // Unit admin tidak dikirim (layar lama): tetap seperti sebelumnya
   var unit = role === 'admin' ? (d.unit === undefined ? (u.role === 'admin' ? (u.unit || '') : '') : cekUnitAdmin_(role, d.unit)) : '';
+  var lokasi = cekLokasiAkun_(role, d.lokasi, akses, unit);
   if ((u.unit || '') !== unit) beda.push('usaha admin ' + (u.unit || 'semua') + ' > ' + (unit || 'semua'));
   if ((u.lokasi || '') !== lokasi) beda.push('lokasi ' + (u.lokasi || '-') + ' > ' + (lokasi || '-'));
   if ((u.akses || '') !== akses.join(',')) beda.push('akses tambahan ' + (u.akses || '-') + ' > ' + (akses.join(',') || '-'));

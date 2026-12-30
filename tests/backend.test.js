@@ -55,7 +55,7 @@ cek('buat akun semua role; perlu password lagi; kode tidak tersimpan di cache', 
   tolak(api('buatAkun', { lokasi: 'toko', username: 'staf.toko', nama: 'Ani', role: 'stafftoko' }, tokBos), 'KONFIRMASI');
   konfirm(tokBos, K);
   ['admin', 'staffgym', 'stafftoko', 'staffhomestay'].forEach((role) => {
-    const username = 'uji.' + role, r = ok(api('buatAkun', { lokasi: 'toko', username, nama: 'Uji ' + role, role }, tokBos));
+    const username = 'uji.' + role, r = ok(api('buatAkun', { lokasi: role === 'admin' ? '' : 'toko', username, nama: 'Uji ' + role, role }, tokBos));
     assert.ok(!JSON.stringify(gas.cacheData).includes(r.kode));
     const k = kunci('sandiUji' + role + '9', username);
     ok(api('aktivasi', { username, kode: r.kode, kunci: k }));
