@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.27.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.27.1',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -3279,6 +3279,11 @@ function aksiHsPindah_(d, sesi) {
   var asal = lokasiKamarId_(r.kamar);
   var kosong = kamarKosong_(semua, mulai, r.checkout, r.id, '', true).filter(function (k) { return k.id !== r.kamar; })
     .sort(function (a, b) { return (a.lokasi !== asal) - (b.lokasi !== asal); });
+  // Kamar yang tamunya check-out tepat di tanggal pindah tapi belum di-check-out: boleh dipilih, dengan keterangan
+  kosong.forEach(function (k) {
+    var lama = semua.filter(function (x) { return x.kamar === k.id && x.status === 'menginap' && x.checkout <= mulai; })[0];
+    if (lama) k.keluar = lama.tamu;
+  });
   if (d.cek) return { kosong: kosong, mulai: mulai, sampai: r.checkout, lokasi: asal, namaLokasi: HS_LOKASI };
   var k = kamarHs_('', true).filter(function (x) { return x.id === String(d.kamar) && x.aktif !== false; })[0];
   if (!k || k.id === r.kamar) throw tolak_('Pilih kamar tujuan.');

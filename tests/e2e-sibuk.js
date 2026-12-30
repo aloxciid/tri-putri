@@ -39,11 +39,16 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     const tombol = d.locator('.pilih-kamar button').first();
     await tombol.click({ noWaitAfter: true });
     await lapis.waitFor({ state: 'visible' });
+    // Tombol yang diketuk ikut menunggu (redup + putaran), dan garisnya benar-benar di atas popup (bukan tertutup)
+    assert.match(await tombol.getAttribute('class') || '', /menunggu/, 'tombol yang diketuk menampilkan tanda menunggu');
+    await p.waitForTimeout(250);
+    assert.ok(await p.evaluate(() => { const e = document.elementFromPoint(30, 1); return !!e && !!e.closest('.muat-buka'); }), 'garis memuat tampil di atas popup');
     await p.screenshot({ path: path.join(OUT, 'sibuk-garis.png') });
     await tombol.click({ force: true, noWaitAfter: true, timeout: 1000 }).catch(() => {}); // ketukan kedua (tertahan lapisan)
     await p.mouse.click(195, 500).catch(() => {});
     await p.waitForSelector('text=Pindah ke kamar', { timeout: 15000 });
     await lapis.waitFor({ state: 'hidden' });
+    assert.strictEqual(await p.locator('button.menunggu').count(), 0, 'tanda menunggu hilang setelah jawaban datang');
     const pindah = kirim.filter((x) => x.aksi === 'hsPindah' && !x.data.cek);
     assert.strictEqual(pindah.length, 1, pindah.length + ' permintaan pindah');
     // Pindah di hari check-in: kamarnya saja yang diganti (tidak dipecah). Tepat satu baris, sudah di kamar lain.

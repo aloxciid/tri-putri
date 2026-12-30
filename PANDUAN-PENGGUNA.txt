@@ -440,6 +440,10 @@ Ketuk tamu di Papan kamar atau di Daftar tamu. Di sini kamu bisa:
   - PINDAH KAMAR: malam sebelum tanggal pindah tetap di kamar lama.
     Boleh pindah ke homestay lokasi lain; setelah itu tamunya diurus
     staff lokasi tujuan.
+    Kamar yang tamunya check-out hari ini tapi belum di-check-out
+    bertanda "... check-out dulu". Boleh dipilih (tamu pindah setelah
+    kamar kosong dan dibersihkan); sampai tamu lama di-check-out,
+    papan kamar menampilkan keduanya: "Masuk hari ini: (nama)".
   - CHECK-OUT:
       Lebih awal: tagihan otomatis dihitung ulang sesuai malam yang
       dipakai.

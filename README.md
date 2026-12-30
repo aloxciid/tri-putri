@@ -68,7 +68,8 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 
 ## Homestay
 
-- **Papan kamar:** warna per keadaan: kosong, terisi, check-in hari ini, check-out hari ini/terlambat. Ketuk kamar untuk melihat foto, tamu, dan pesanan berikutnya.
+- **Papan kamar:** warna per keadaan: kosong, terisi, check-in hari ini, check-out hari ini/terlambat. Ketuk kamar untuk melihat foto, tamu, dan pesanan berikutnya. Kamar yang tamunya check-out hari ini tapi sudah ada tamu berikutnya hari itu (pindah masuk atau pesanan yang datang) menampilkan keduanya ("Masuk hari ini: …"), dan pencarian nama menemukan kamar itu.
+- **Pindah kamar** ke kamar yang tamunya check-out di tanggal pindah tapi belum di-check-out: boleh, bertanda "… check-out dulu" dan meminta konfirmasi.
 - **Reservasi:** tanggal bentrok ditolak dan kamar yang kosong langsung ditawarkan. Tanggal check-out boleh sama dengan check-in tamu berikutnya.
 - **Harga:** terisi otomatis dari harga kamar, tapi siapa pun boleh memakai harga khusus. Kalau harganya berbeda, alasannya wajib diisi dan tercatat di log.
 - **Extend:** kalau kamar sudah dipesan orang lain, aplikasi menawarkan kamar kosong. Tamu bisa pindah kamar untuk malam tambahan, dan tagihannya tetap satu.
@@ -145,6 +146,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 ## Garis memuat dan cegah klik dobel
 
 - Ketukan pada tombol yang langsung mengirim ke server (misalnya pilih kamar saat pindah kamar, Lunas, check-in) menampilkan garis memuat tipis di atas layar, dan ketukan lain ditahan sampai jawaban datang. Ketukan ganda tidak terkirim dua kali.
+- Tombol yang diketuk ikut redup dengan putaran kecil sampai jawabannya datang, jadi tanda memuat terlihat juga di dalam popup (misalnya pilihan kamar di Pindah kamar). Garis tipisnya ikut masuk ke popup yang paling atas.
 - Membuka halaman (kerangka memuat dengan logo) dan menyimpan formulir (tombol "Memproses…") sudah punya tanda memuat sendiri, jadi garis tipis tidak ikut muncul (tidak ada dua tanda memuat sekaligus).
 - Pemeriksaan lonceng di latar (tiap 2 menit) tidak menampilkan garis dan tidak menahan apa pun. Saat server meminta password atau alasan, penahan dilepas dulu. Kalau menunggu lebih dari 20 detik, ketukan tidak ditahan lagi (garis tetap tampil).
 
@@ -331,6 +333,7 @@ node tests/admin-hs-lokasi.test.js   # admin homestay satu lokasi: papan, tamu, 
 node tests/e2e-admin-hs-lokasi.js    # admin Gym + Homestay lokasi gym di HP
 node tests/mitra.test.js             # mitra gym: tamu mitra, paket bersama, tagihan, bayar, arsip
 node tests/e2e-mitra.js              # mitra gym di HP
+node tests/e2e-papan-pindah.js       # pindah ke kamar yang tamunya check-out hari ini: kedua tamu tampil di papan
 node tests/e2e-sibuk.js             # server diperlambat, tombol diketuk dua kali: satu permintaan; lonceng latar tidak menahan
 node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
 node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)

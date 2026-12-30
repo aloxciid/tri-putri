@@ -300,6 +300,11 @@ input[type=search] { margin-bottom: 12px; }
 .kamar-tamu { margin-top: 6px; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kamar-ket { color: var(--redup); font-size: 13px; line-height: 1.3; }
 .kamar-sisa { color: var(--merah); font-size: 13px; font-weight: 700; }
+.kamar-lalu { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--garis); color: #1f5f86; font-size: 13px; line-height: 1.3; }
+.kamar-lalu b { color: inherit; }
+.papan-kamar .kamar.isi .kamar-lalu, .papan-kamar .kamar.keluar.telat .kamar-lalu { border-top-color: rgba(255, 255, 255, .25); }
+.kotak-lalu { margin-top: 10px; border-left: 3px solid #1f5f86; }
+.tanda.keluar-dulu { background: #e6f0f6; color: #1f5f86; }
 .kamar-foto { position: absolute; top: 12px; right: 10px; color: var(--redup); font-size: 12px; }
 .kamar.kosong .kamar-tamu { color: var(--hijau); }
 .kamar.isi { border-left-color: var(--hitam); background: #1c1a15; border-color: #1c1a15; color: #f1ead8; }
@@ -1553,3 +1558,10 @@ section.mitra-kartu { padding: 16px; }
 .mitra-riwayat { margin-top: 10px; }
 .mitra > .mitra-kartu + .mitra-kartu, .mitra > .ringkas-kas + .mitra-kartu { margin-top: 12px; }
 @media (max-width: 420px) { .bundel-baris { grid-template-columns: 1fr; } }
+
+/* Tombol yang sedang menunggu jawaban server (pindah kamar, lunas, dll.): redup + putaran kecil */
+button.menunggu { position: relative; opacity: .7; cursor: progress; }
+button.menunggu::after { content: ''; position: absolute; top: 6px; right: 6px; width: 12px; height: 12px; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: putar-tombol .7s linear infinite; }
+@keyframes putar-tombol { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { button.menunggu::after { animation-duration: 2s; } }

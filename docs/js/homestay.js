@@ -23,9 +23,11 @@
     var datang = res.filter(function (r) { return r.status === 'pesan' && r.checkin <= d.hariIni; })[0];
     var berikut = res.filter(function (r) { return r.status === 'pesan' && r.checkin > d.hariIni; })[0];
     if (isi) {
+      // Tamu berikutnya di kamar yang sama hari ini (pindah masuk, atau pesanan yang datang) selagi tamu lama belum check-out
+      var lalu = isi.checkout <= d.hariIni ? res.filter(function (r) { return r !== isi && (r.status === 'menginap' || (r.status === 'pesan' && r.checkin <= d.hariIni)); })[0] : null;
       // Check-out hari ini: pengingat sampai jam check-out, lalu merah kalau tamu belum di-check-out
       var lewatJam = isi.checkout < d.hariIni || (isi.checkout === d.hariIni && jamWita() >= (d.jamCheckout || '11:00'));
-      return { kelas: isi.checkout <= d.hariIni ? 'keluar' : 'isi', telat: isi.checkout <= d.hariIni && lewatJam, r: isi, berikut: berikut, res: res,
+      return { kelas: isi.checkout <= d.hariIni ? 'keluar' : 'isi', telat: isi.checkout <= d.hariIni && lewatJam, r: isi, lalu: lalu, berikut: berikut, res: res,
         ket: isi.checkout < d.hariIni ? 'Lewat tanggal check-out (' + tgl(isi.checkout) + ')' : isi.checkout === d.hariIni ? (lewatJam ? 'Lewat jam check-out (' + jamTeks(d.jamCheckout) + ')' : 'Check-out hari ini, jam ' + jamTeks(d.jamCheckout))
           : 's.d. ' + tgl(isi.checkout) + ' · ' + malam(d.hariIni, isi.checkout) + ' malam lagi' };
     }
@@ -495,10 +497,18 @@
                 A.pesan('Pindah ke kamar ' + x.kamar + ' mulai ' + tgl(x.mulai) + '.' + (x.lintas ? ' Staff ' + c.namaLokasi[x.lokasi].toLowerCase() + ' sudah diberi tahu.' : '')); selesai();
               }, function (e) { A.pesan(e.message, true); });
             };
-            if (!lain) { jalan(); return; }
-            A.yakin('Pindah ke ' + c.namaLokasi[k.lokasi].toLowerCase() + '?', r.tamu + ' akan pindah ke kamar ' + k.nama + '. Setelah pindah, tamu ini dan sisa tagihannya diurus staff ' +
-              c.namaLokasi[k.lokasi].toLowerCase() + ', dan mereka langsung mendapat pemberitahuan.', 'Ya, pindahkan').then(function (ya) { if (ya) jalan(); });
-          } }, h('b', 'Pindah ke ' + k.nama), h('span', (k.tipe ? k.tipe + ' · ' : '') + A.rp(k.harga) + '/malam'), lain && h('span.tanda.awas', c.namaLokasi[k.lokasi]));
+            var lanjut = function () {
+              if (!lain) { jalan(); return; }
+              A.yakin('Pindah ke ' + c.namaLokasi[k.lokasi].toLowerCase() + '?', r.tamu + ' akan pindah ke kamar ' + k.nama + '. Setelah pindah, tamu ini dan sisa tagihannya diurus staff ' +
+                c.namaLokasi[k.lokasi].toLowerCase() + ', dan mereka langsung mendapat pemberitahuan.', 'Ya, pindahkan').then(function (ya) { if (ya) jalan(); });
+            };
+            // Kamar tujuan masih ditempati tamu yang check-out hari itu
+            if (!k.keluar) { lanjut(); return; }
+            A.yakin('Kamar ' + k.nama + ' masih ditempati?', k.keluar + ' check-out ' + (c.mulai === A.hariIniHs ? 'hari ini' : tgl(c.mulai)) + ' tapi belum di-check-out. ' + r.tamu +
+              ' bisa pindah ke kamar ' + k.nama + ' setelah ' + k.keluar + ' keluar dan kamar dibersihkan. Sampai ' + k.keluar + ' di-check-out, papan kamar menampilkan keduanya di kamar ' + k.nama + '.',
+              'Ya, pindahkan').then(function (ya) { if (ya) lanjut(); });
+          } }, h('b', 'Pindah ke ' + k.nama), h('span', (k.tipe ? k.tipe + ' · ' : '') + A.rp(k.harga) + '/malam'), lain && h('span.tanda.awas', c.namaLokasi[k.lokasi]),
+            k.keluar && h('span.tanda.keluar-dulu', k.keluar + ' check-out dulu'));
         };
         var sini = c.kosong.filter(function (k) { return k.lokasi === c.lokasi; }), sana = c.kosong.filter(function (k) { return k.lokasi !== c.lokasi; });
         A.ganti(pilih, c.kosong.length ? [
@@ -582,10 +592,14 @@
           ? h('div.aksi-member.dua', h('button.utama', { type: 'button', onclick: function () { dlg.close(); A.hariIniHs = d.hariIni; formCheckin(s.r, undefined, segarkan); } }, 'Check-in sekarang'),
               h('button', { type: 'button', onclick: function () { dlg.close(); detail(s.r.grup); } }, 'Buka tamu'))
           : h('button.utama', { type: 'button', onclick: function () { dlg.close(); detail(s.r.grup); } }, 'Buka tamu')),
+      s.lalu && h('div.kotak-hasil.kotak-lalu', h('span.redup', s.lalu.status === 'menginap' ? 'Masuk hari ini (pindah kamar), setelah ' + s.r.tamu + ' check-out:' : 'Datang hari ini, setelah ' + s.r.tamu + ' check-out:'),
+        h('b', s.lalu.tamu), h('span', tgl(s.lalu.checkin) + ' – ' + tgl(s.lalu.checkout) + ' · ' + s.lalu.statusNama),
+        s.lalu.sisa > 0 && h('span.minus', 'Sisa tagihan ' + A.rp(s.lalu.sisa)),
+        h('button', { type: 'button', onclick: function () { dlg.close(); detail(s.lalu.grup); } }, 'Buka tamu')),
       h('h3', 'Pesanan berikutnya'),
-      h('ul.daftar', s.res.filter(function (r) { return r !== s.r && r.status === 'pesan'; }).map(function (r) {
+      h('ul.daftar', s.res.filter(function (r) { return r !== s.r && r !== s.lalu && r.status === 'pesan'; }).map(function (r) {
         return h('li.klik', { tabindex: 0, role: 'button', onclick: function () { dlg.close(); detail(r.grup); } }, h('div', h('b', r.tamu), h('span.redup', tgl(r.checkin) + ' – ' + tgl(r.checkout))), h('span.tanda.awas', r.malam + ' malam'));
-      }).concat(s.res.filter(function (r) { return r !== s.r && r.status === 'pesan'; }).length ? [] : [h('li', h('p.redup', 'Belum ada.'))])),
+      }).concat(s.res.filter(function (r) { return r !== s.r && r !== s.lalu && r.status === 'pesan'; }).length ? [] : [h('li', h('p.redup', 'Belum ada.'))])),
       h('button.lebar', { type: 'button', onclick: function () { dlg.close(); formPesan(d, { kamar: k.id, tanggal: s.kelas === 'kosong' ? d.hariIni : (s.r ? s.r.checkout : d.hariIni) }); } }, 'Pesan kamar ini')));
     dlg.classList.add('lebar');
   }
@@ -623,12 +637,13 @@
           h('span.kamar-atas', h('span.kamar-no', x.k.nama), h('span.kamar-status', x.s.telat ? 'Lewat jam' : STATUS[x.s.kelas] || '')),
           x.k.tipe && h('span.kamar-tipe', x.k.tipe),
           r && h('b.kamar-tamu', r.tamu),
-          (r || x.s.berikut) && h('span.kamar-ket', x.s.ket), r && r.sisa > 0 && h('span.kamar-sisa', 'Sisa ' + A.rp(r.sisa)));
+          (r || x.s.berikut) && h('span.kamar-ket', x.s.ket), r && r.sisa > 0 && h('span.kamar-sisa', 'Sisa ' + A.rp(r.sisa)),
+          x.s.lalu && h('span.kamar-lalu', (x.s.lalu.status === 'menginap' ? 'Masuk hari ini: ' : 'Datang hari ini: '), h('b', x.s.lalu.tamu)));
       };
       function tampil() {
         var q = cariKamar.value.trim().toLowerCase();
         var dasar = st.filter(function (x) {
-          return (!lokasiAktif || x.k.lokasi === lokasiAktif) && (!q || (x.k.nama + ' ' + (x.k.tipe || '') + ' ' + (x.s.r ? x.s.r.tamu : '')).toLowerCase().indexOf(q) !== -1);
+          return (!lokasiAktif || x.k.lokasi === lokasiAktif) && (!q || (x.k.nama + ' ' + (x.k.tipe || '') + ' ' + (x.s.r ? x.s.r.tamu : '') + ' ' + (x.s.lalu ? x.s.lalu.tamu : '')).toLowerCase().indexOf(q) !== -1);
         });
         SARING.forEach(function (y) { tombolSaring[y[0]].querySelector('b').textContent = String(dasar.filter(function (x) { return cocok(x, y[0]); }).length); });
         var tampak = dasar.filter(function (x) { return cocok(x, saringAktif); });

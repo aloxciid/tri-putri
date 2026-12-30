@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.27.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.27.1', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -347,8 +347,11 @@
     // Pemeriksaan latar (lonceng tiap 2 menit) tidak ditahan.
     // Membuka halaman dan menyimpan formulir sudah punya tanda memuat sendiri (kerangka halaman, tombol "Memproses…"): tanpa garis
     var milikPengguna = !API_LATAR[aksi] && tenang === 0 && Date.now() - ketukTerakhir < 1500, sudah = false;
-    var lepas = function () { if (milikPengguna && !sudah) { sudah = true; A.sibuk(-1); } };
-    if (milikPengguna) A.sibuk(1);
+    var tombol = milikPengguna && tombolTerakhir && tombolTerakhir.isConnected ? tombolTerakhir : null;
+    var lepas = function () {
+      if (milikPengguna && !sudah) { sudah = true; A.sibuk(-1); if (tombol) { tombol.classList.remove('menunggu'); tombol.removeAttribute('aria-busy'); } }
+    };
+    if (milikPengguna) { A.sibuk(1); if (tombol) { tombol.classList.add('menunggu'); tombol.setAttribute('aria-busy', 'true'); } }
     return Promise.resolve().then(function () {
       return fetch(alamat(), { method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'follow',
         body: JSON.stringify({ aksi: aksi, token: A.token(), data: data || {}, reqId: reqId }) });
@@ -389,9 +392,14 @@
     return janji;
   };
   var API_LATAR = { notif: 1 }; // dipanggil otomatis di latar, bukan karena ketukan
-  var ketukTerakhir = 0;
-  ['pointerdown', 'click'].forEach(function (j) { document.addEventListener(j, function () { ketukTerakhir = Date.now(); }, true); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') ketukTerakhir = Date.now(); }, true);
+  var ketukTerakhir = 0, tombolTerakhir = null;
+  // Tombol yang terakhir diketuk: selama permintaannya berjalan tombol itu memutar tanda memuat (terlihat juga di dalam popup)
+  var catatKetuk = function (e) { ketukTerakhir = Date.now(); var b = e.target && e.target.closest && e.target.closest('button'); tombolTerakhir = b && b.type !== 'submit' ? b : null; };
+  ['pointerdown', 'click'].forEach(function (j) { document.addEventListener(j, catatKetuk, true); });
+  // Enter/Spasi hanya dihitung ketukan kalau sedang di tombol (mengetik spasi di kotak isian bukan ketukan; Enter di formulir lewat submit)
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest && e.target.closest('button, [role=button], a[href], summary')) catatKetuk(e);
+  }, true);
   document.addEventListener('submit', function () { ketukTerakhir = Date.now(); }, true);
   /**
    * Garis memuat tipis di atas layar + lapisan transparan penahan ketukan, selama ada yang ditunggu (n: +1 mulai, -1 selesai).
