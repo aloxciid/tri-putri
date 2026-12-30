@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.24.1',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.25.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -62,10 +62,12 @@ var SKEMA = {
 
   // Gym. status: lunas / belum. metode: tunai / tf. Paket satu hari tidak membuat member.
   Gym_Kunjungan: ['id', 'tanggal', 'nama', 'kategori', 'paket', 'paketNama', 'harga', 'metode', 'status', 'dibayar', 'mulai', 'sampai',
-                  'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah', 'tutup'],
+                  'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah', 'tutup',
+                  'hargaNormal', 'alasanHarga'], // harga khusus: harga paket saat itu dan alasannya (kosong = harga normal)
   Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah', 'nomor'],
   // modal: harga modal per botol saat terjual ('' = modal belum diisi waktu itu; dihitung pakai modal sekarang)
-  Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup', 'modal', 'isi'],
+  Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup', 'modal', 'isi',
+                  'hargaNormal', 'alasanHarga'],
   Gym_Tutup: ['id', 'tanggal', 'uangKemarin', 'masuk', 'keluar', 'seharusnya', 'fisik', 'selisih', 'setor', 'sisa', 'rincian', 'catatan',
               'sebelum', 'oleh', 'olehNama', 'dibuat'],
   Gym_Opname: ['id', 'tanggal', 'item', 'nama', 'sistem', 'fisik', 'selisih', 'catatan', 'oleh', 'olehNama', 'dibuat'],
@@ -2176,7 +2178,7 @@ function satuHari_(p) { return p.jenis === 'hari' && Number(p.n) === 1; }
 function publikKunjungan_(k, sesi, hariIni) {
   return {
     id: k.id, tanggal: k.tanggal, nama: k.nama, kategori: k.kategori, kategoriNama: GYM_KATEGORI[k.kategori] || k.kategori, paket: k.paket, paketNama: k.paketNama,
-    harga: Number(k.harga), metode: k.metode, status: k.status, mulai: k.mulai, sampai: k.sampai, bonus: Number(k.bonus) || 0, bonusAlasan: k.bonusAlasan,
+    harga: Number(k.harga), hargaNormal: Number(k.hargaNormal) || Number(k.harga), alasanHarga: k.alasanHarga || '', metode: k.metode, status: k.status, mulai: k.mulai, sampai: k.sampai, bonus: Number(k.bonus) || 0, bonusAlasan: k.bonusAlasan,
     memberId: k.memberId, catatan: k.catatan, olehNama: k.olehNama, dibuat: k.dibuat, susulan: susulan_(k),
     bolehUbah: !!sesi && (!k.tutup || k.tutup === '-') && (adminRole_(sesi) || (k.oleh === sesi.u && k.tanggal === hariIni))
   };
@@ -2285,6 +2287,7 @@ function aksiGymHariIni_(d, sesi) {
     var n = nota[j.nota] = nota[j.nota] || { nota: j.nota, metode: j.metode, total: 0, isi: [], olehNama: j.olehNama, dibuat: j.dibuat,
       bolehUbah: (!j.tutup || j.tutup === '-') && (adminRole_(sesi) || j.oleh === sesi.u), baris: [] };
     n.total += Number(j.total); n.isi.push(j.jumlah + ' ' + j.nama);
+    if (j.alasanHarga) n.alasanHarga = j.alasanHarga; // ada harga khusus di penjualan ini
     n.baris.push({ id: j.id, nama: j.nama, jumlah: Number(j.jumlah), harga: Number(j.harga), satuan: '' });
   });
   return {
@@ -2368,9 +2371,13 @@ function aksiGymSimpan_(d, sesi) {
   var p = aturGym_('paket').filter(function (x) { return x.id === String(d.paket); })[0];
   if (!p) throw tolak_('Pilih paket.');
   var status = cekPilihan_(d.status || 'lunas', ['lunas', 'belum'], 'Status bayar');
+  // Harga paket dipakai sebagai patokan; boleh diubah (diskon atau harga khusus) asal alasannya ditulis, seperti harga kamar homestay
+  var patokan = Number(p.harga[kategori]) || 0;
+  var harga = d.harga !== undefined && d.harga !== null && d.harga !== '' ? cekUang_(d.harga, 'Harga') : patokan;
+  var alasanHarga = harga !== patokan ? cekTeks_(d.alasanHarga, 'Alasan harga khusus', 100, true) : '';
   var k = {
     id: lama ? lama.id : 'K' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: lama ? lama.tanggal : tanggalCatat_(d, 'gym'), kategori: kategori,
-    paket: p.id, paketNama: p.nama, harga: String(Number(p.harga[kategori]) || 0), status: status,
+    paket: p.id, paketNama: p.nama, harga: String(harga), hargaNormal: String(patokan), alasanHarga: alasanHarga, status: status,
     metode: status === 'lunas' ? cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar') : '',
     dibayar: '', bonus: '0', bonusAlasan: '', memberId: '', sebelum: '',
     catatan: cekTeks_(d.catatan, 'Catatan', 200), oleh: lama ? lama.oleh : sesi.u, olehNama: lama ? lama.olehNama : sesi.n,
@@ -2414,6 +2421,7 @@ function aksiGymSimpan_(d, sesi) {
   if (memberBaru) tambahBaris_('Gym_Member', [memberBaru]); else if (member) ubahBaris_('Gym_Member', member);
   if (lama) { k._row = lama._row; ubahBaris_('Gym_Kunjungan', k); } else tambahBaris_('Gym_Kunjungan', [k]);
   catat_(sesi, lama ? 'GYM_UBAH' : 'GYM_CATAT', k.paketNama + ' ' + GYM_KATEGORI[kategori] + ' ' + k.nama + ' ' + rp_(Number(k.harga)) +
+    (alasanHarga ? ' (harga normal ' + rp_(patokan) + ': ' + alasanHarga + ')' : '') +
     (status === 'belum' ? ' (belum bayar)' : '') + (Number(k.bonus) ? ', bonus ' + k.bonus + ' hari: ' + k.bonusAlasan : '') + (k.memberId ? ', s.d. ' + k.sampai : '') + (lama && lama.oleh !== sesi.u ? ', dicatat ' + lama.olehNama : '') + alasan);
   return { id: k.id, sampai: k.sampai, kartu: member ? { nama: member.nama, nomor: member.nomor || '', kategoriNama: GYM_KATEGORI[member.kategori] || member.kategori,
     paket: k.paketNama, mulai: k.mulai, sampai: member.sampai, hp: member.hp || '' } : null };
@@ -2482,6 +2490,8 @@ function aksiGymJual_(d, sesi) {
   if (!Array.isArray(d.isi) || !d.isi.length || d.isi.length > 30) throw tolak_('Keranjang kosong.');
   var metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), daftar = aturGym_('barang'), nota = 'N' + Date.now().toString(36) + acakHex_().slice(0, 6);
   var kini = sekarangIso_(), hari = tanggalCatat_(d, 'gym'), baris = [], kurang = {}; // hari = tanggal catatan (bisa susulan)
+  // Harga khusus per barang (diskon, harga teman, dll.): satu alasan untuk satu penjualan, wajib kalau ada harga yang diubah
+  var alasanJual = cekTeks_(d.alasanHarga, 'Alasan harga khusus', 100), adaKhusus = false;
   d.isi.forEach(function (x) {
     var b = daftar.filter(function (y) { return y.id === String(x.id); })[0];
     if (!b) throw tolak_('Barang tidak ada.');
@@ -2490,13 +2500,16 @@ function aksiGymJual_(d, sesi) {
     // Dijual per kemasan (misalnya box isi 12): harga kemasan, stok berkurang sebanyak isinya
     var k = x.kemasan ? b.kemasan : null;
     if (x.kemasan && !k) throw tolak_(b.nama + ' tidak dijual per kemasan.');
-    var isi = k ? Number(k.isi) : 1, harga = k ? Number(k.harga) : Number(b.harga);
+    var isi = k ? Number(k.isi) : 1, normal = k ? Number(k.harga) : Number(b.harga), harga = normal;
+    if (x.harga !== undefined && x.harga !== null && x.harga !== '') harga = cekUang_(x.harga, 'Harga ' + b.nama);
+    var khusus = harga !== normal; if (khusus) adaKhusus = true;
     var modal = k ? (Number(k.modal) > 0 ? Number(k.modal) : (Number(b.modal) || 0) * isi) : Number(b.modal) || 0;
     kurang[b.id] = (kurang[b.id] || 0) + n * isi;
     baris.push({ id: 'J' + Date.now().toString(36) + acakHex_().slice(0, 6), nota: nota, tanggal: hari, item: b.id, nama: b.nama + (k ? ' (' + k.nama + ' isi ' + isi + ')' : ''), jumlah: String(n),
       harga: String(harga), total: String(harga * n), metode: metode, oleh: sesi.u, olehNama: sesi.n, dibuat: kini, tutup: metode === 'tunai' ? '' : '-',
-      modal: modal > 0 ? String(modal) : '', isi: k ? String(isi) : '' });
+      modal: modal > 0 ? String(modal) : '', isi: k ? String(isi) : '', hargaNormal: String(normal), alasanHarga: khusus ? alasanJual : '' });
   });
+  if (adaKhusus && !alasanJual) throw tolak_('Ada harga yang diubah. Tulis alasan harga khusus.');
   daftar.forEach(function (b) {
     if (!kurang[b.id] || b.pakaiStok === false) return;
     if (Number(b.stok) < kurang[b.id]) throw tolak_('Stok ' + b.nama + ' tinggal ' + b.stok + (b.satuan ? ' ' + b.satuan : '') + '. Minta admin memperbarui stok, atau lakukan opname.');
@@ -2505,7 +2518,8 @@ function aksiGymJual_(d, sesi) {
   setAtur_('gym.barang', daftar);
   tambahBaris_('Gym_Penjualan', baris);
   var total = baris.reduce(function (a, b) { return a + Number(b.total); }, 0);
-  catat_(sesi, 'GYM_JUAL', baris.map(function (b) { return b.jumlah + ' ' + b.nama; }).join(', ').slice(0, 200) + ' = ' + rp_(total) + (metode === 'tf' ? ' (transfer)' : ''));
+  catat_(sesi, 'GYM_JUAL', baris.map(function (b) { return b.jumlah + ' ' + b.nama + (b.alasanHarga ? ' @' + rp_(Number(b.harga)) + ' (normal ' + rp_(Number(b.hargaNormal)) + ')' : ''); }).join(', ').slice(0, 220) +
+    ' = ' + rp_(total) + (metode === 'tf' ? ' (transfer)' : '') + (adaKhusus ? '. Harga khusus: ' + alasanJual : ''));
   return { nota: nota, total: total };
 }
 

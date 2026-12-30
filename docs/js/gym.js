@@ -33,13 +33,15 @@
     var nama = h('input', { maxlength: 40, value: t.nama && t.nama !== 'Tamu' ? t.nama : '', autocomplete: 'off' });
     var catatan = h('input', { maxlength: 200, value: t.catatan || '' });
     var harga = h('p.total');
-    function hitung() { harga.textContent = p.nama + ' · ' + A.rp(p.harga[kat ? kat.nilai() : kategori]); }
+    var isianHarga = A.isianHarga(p.harga[t.kategori || kategori], t.id ? t.harga : undefined, t.alasanHarga);
+    function hitung() { var n = p.harga[kat ? kat.nilai() : kategori]; harga.textContent = p.nama + ' · harga normal ' + A.rp(n); if (isianHarga) isianHarga.patokan(n); }
     hitung();
     var tgl = !t.id && A.isianTanggal('gym'); // catat susulan (tamu kemarin yang lupa dicatat)
-    var dlg = A.dialog(t.id ? 'Ubah tamu harian' : 'Tamu harian', A.form([tgl, harga, A.kolom('Kategori', kat), A.kolom('Pembayaran', bayar),
+    var dlg = A.dialog(t.id ? 'Ubah tamu harian' : 'Tamu harian', A.form([tgl, harga, A.kolom('Kategori', kat), isianHarga, A.kolom('Pembayaran', bayar),
       A.kolom('Nama (boleh kosong)', nama), A.kolom('Catatan (boleh kosong)', catatan)], 'Simpan', function () {
       var tanggal = tgl ? tgl.nilai() : undefined;
-      return A.api('gymSimpan', Object.assign({ id: t.id, paket: p.id, kategori: kat.nilai(), nama: nama.value, catatan: catatan.value, tanggal: tanggal }, kirimBayar(bayar.nilai())))
+      return A.api('gymSimpan', Object.assign({ id: t.id, paket: p.id, kategori: kat.nilai(), nama: nama.value, catatan: catatan.value, tanggal: tanggal,
+        harga: isianHarga.nilai(), alasanHarga: isianHarga.alasan() }, kirimBayar(bayar.nilai())))
         .then(function () { dlg.close(); A.pesan(tanggal ? 'Tersimpan sebagai catatan susulan ' + A.tglPanjang(tanggal) + '.' : 'Tersimpan.'); segarkan(); });
     }));
   }
@@ -62,6 +64,7 @@
     var bayar = A.pilihTombol('bayar', BAYAR, t.id ? bayarDari(t) : 'tunai');
     var catatan = h('input', { maxlength: 200, value: t.catatan || '' });
     var ringkas = h('div.kotak-hasil', { 'aria-live': 'polite' }), infoMember = h('p.redup');
+    var isianHarga = null; // harga khusus (diisi setelah paket dipilih)
     var kolomBaru = h('div.kolom-grup', A.kolom('Nomor HP (boleh kosong)', hp));
 
     function pilihMember() {
@@ -78,7 +81,9 @@
       if (!p || !mulai.value) return;
       var b = Math.max(0, Number(bonus.value) || 0), akhir = geser(akhirPaket(mulai.value, p), b);
       kolomAlasan.hidden = !b; alasan.required = b > 0;
-      A.ganti(ringkas, h('div.baris-hasil', h('span', 'Harga'), h('b', A.rp(p.harga[kat.nilai()]))),
+      if (isianHarga) isianHarga.patokan(p.harga[kat.nilai()]);
+      var hg = isianHarga ? isianHarga.nilai() : p.harga[kat.nilai()];
+      A.ganti(ringkas, h('div.baris-hasil', h('span', 'Harga'), h('b', A.rp(hg) + (isianHarga && isianHarga.khusus() ? ' (harga khusus)' : ''))),
         h('div.baris-hasil', h('span', 'Berlaku'), h('b', tglPendek(mulai.value) + ' – ' + tglPendek(akhir))),
         h('div.baris-hasil', h('span', 'Lama'), h('b', lamaHari(mulai.value, akhir) + ' hari' + (b ? ' (termasuk bonus ' + b + ')' : ''))));
     }
@@ -111,7 +116,9 @@
       mulai.value = hari;
     }
     if (member && !t.id && member.aktif) isian.push(h('p.redup', 'Masih aktif ' + member.sisa + ' hari lagi. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.'));
-    isian.push(A.kolom('Kategori', kat), A.kolom('Paket', paket), A.kolom('Tanggal mulai', mulai),
+    var p0 = paketMember.filter(function (x) { return x.id === paket.value; })[0];
+    isianHarga = A.isianHarga(p0 ? p0.harga[kat.nilai()] : 0, t.id ? t.harga : undefined, t.alasanHarga, function () { hitung(); });
+    isian.push(A.kolom('Kategori', kat), A.kolom('Paket', paket), isianHarga, A.kolom('Tanggal mulai', mulai),
       A.kolom('Bonus hari', bonus, ADMIN_ROLE() ? 'Admin bisa memberi sampai ' + maksBonus + ' hari.' : 'Staff paling banyak ' + maksBonus + ' hari. Lebih dari itu minta admin.'), kolomAlasan,
       ringkas, A.kolom('Pembayaran', bayar), A.kolom('Catatan (boleh kosong)', catatan));
     var tglBayar = !t.id && A.isianTanggal('gym'); // tanggal pembayaran (catat susulan); masa aktif tetap dari Tanggal mulai
@@ -132,7 +139,8 @@
     }));
     function simpanMember() {
       var kirim = Object.assign({ id: t.id, memberId: member ? member.id : '', nama: member ? '' : cari.value.trim(), hp: hp.value, kategori: kat.nilai(), paket: paket.value,
-        mulai: mulai.value, bonus: Number(bonus.value) || 0, bonusAlasan: alasan.value, catatan: catatan.value, tanggal: tglBayar ? tglBayar.nilai() : undefined }, kirimBayar(bayar.nilai()));
+        mulai: mulai.value, bonus: Number(bonus.value) || 0, bonusAlasan: alasan.value, catatan: catatan.value, tanggal: tglBayar ? tglBayar.nilai() : undefined,
+        harga: isianHarga.nilai(), alasanHarga: isianHarga.alasan() }, kirimBayar(bayar.nilai()));
       return A.api('gymSimpan', kirim).then(function (r) {
         dlg.close(); A.pesan('Tersimpan. Berlaku sampai ' + tglPendek(r.sampai) + '.'); segarkan();
       });
@@ -279,6 +287,7 @@
     return h('li.catatan',
       h('div', h('b', opsi.tanpaNama ? t.paketNama : t.nama), h('span', opsi.tanpaNama ? t.kategoriNama : t.paketNama + ' · ' + t.kategoriNama),
         t.memberId && h('span', tglPendek(t.mulai) + ' – ' + tglPendek(t.sampai) + (t.bonus ? ' · bonus ' + t.bonus + ' hari (' + t.bonusAlasan + ')' : '')),
+        t.alasanHarga && h('span.tanda-harga', 'Harga khusus (normal ' + A.rp(t.hargaNormal) + '): ' + t.alasanHarga),
         t.catatan && h('span.redup', t.catatan),
         h('span.redup', (opsi.tanggal ? A.tglPanjang(t.tanggal) + ' · ' : A.jam(t.dibuat) + ' · ') + t.olehNama)),
       h('div.kanan', h('b.nominal.' + (t.status === 'belum' ? 'minus' : 'plus'), A.rp(t.harga)), h('span.redup', labelBayar(t)),
@@ -427,7 +436,19 @@
       var terpakai = function (b) { return JUAL.reduce(function (a, x) { return x.b === b ? a + (keranjang[x.kunci] || 0) * isiDari(x) : a; }, 0); };
       var stokSisa = function (x) { return x.b.pakaiStok === false ? Infinity : Math.floor((x.b.stok - terpakai(x.b)) / isiDari(x)); };
       var namaJual = function (x) { return x.b.nama + (x.k ? ' (' + x.k.nama + ' isi ' + x.k.isi + ')' : ''); };
-      var hargaJual = function (x) { return x.k ? Number(x.k.harga) : Number(x.b.harga); };
+      var hargaNormal = function (x) { return x.k ? Number(x.k.harga) : Number(x.b.harga); };
+      // Harga khusus per barang di keranjang (diskon, harga teman): diketuk di keranjang, satu alasan untuk satu penjualan
+      var hargaKhusus = {}, alasanJual = h('input', { maxlength: 100, placeholder: 'Misalnya: teman pemilik, promo' }), kolomAlasanJual = A.kolom('Alasan harga khusus', alasanJual);
+      var hargaJual = function (x) { return hargaKhusus[x.kunci] !== undefined ? hargaKhusus[x.kunci] : hargaNormal(x); };
+      var ubahHarga = function (x) {
+        var isian = A.isianHarga(hargaNormal(x), hargaJual(x), '', null, true);
+        var dlg = A.dialog('Harga ' + namaJual(x), A.form([isian, h('p.redup', 'Harga per ' + (x.k ? x.k.nama : x.b.satuan || 'barang') + '. Alasannya ditulis sekali di keranjang.')], 'Pakai harga ini', function () {
+          var n = isian.nilai();
+          if (!n) throw new Error('Isi harga.');
+          if (n === hargaNormal(x)) delete hargaKhusus[x.kunci]; else hargaKhusus[x.kunci] = n;
+          dlg.close(); gambar();
+        }));
+      };
       function gambar() {
         var ids = JUAL.filter(function (x) { return keranjang[x.kunci] > 0; }), total = 0, n = 0;
         JUAL.forEach(function (x) {
@@ -438,20 +459,24 @@
           el.classList.toggle('dipilih', j > 0);
         });
         isiKeranjang.replaceChildren.apply(isiKeranjang, ids.length ? ids.map(function (x) {
-          var j = keranjang[x.kunci], sub = hargaJual(x) * j; total += sub; n += j;
-          return h('div.keranjang-baris', h('span', namaJual(x)), h('div.jumlah-atur',
+          var j = keranjang[x.kunci], sub = hargaJual(x) * j, khusus = hargaKhusus[x.kunci] !== undefined; total += sub; n += j;
+          return h('div.keranjang-baris' + (khusus ? '.khusus' : ''), h('span', namaJual(x),
+            h('button.harga-satuan', { type: 'button', 'aria-label': 'Ubah harga ' + namaJual(x), onclick: function () { ubahHarga(x); } },
+              '@ ' + A.rp(hargaJual(x)) + (khusus ? ' (khusus)' : ''))), h('div.jumlah-atur',
             h('button', { type: 'button', 'aria-label': 'Kurangi ' + namaJual(x), onclick: function () { keranjang[x.kunci]--; gambar(); } }, '−'),
             h('b', String(j)),
             h('button', { type: 'button', 'aria-label': 'Tambah ' + namaJual(x), disabled: stokSisa(x) <= 0, onclick: function () { keranjang[x.kunci]++; gambar(); } }, '+')),
             h('b.angka', A.rp(sub)));
         }).concat([h('div.keranjang-total', h('span', 'Total'), h('b', A.rp(total)))]) : [h('p.redup', 'Ketuk barang untuk menambah ke keranjang.')]);
         barJumlah.textContent = n + ' barang'; barTotal.textContent = A.rp(total); bar.hidden = !n;
+        var adaKhusus = ids.some(function (x) { return hargaKhusus[x.kunci] !== undefined; });
+        kolomAlasanJual.hidden = !adaKhusus; alasanJual.required = adaKhusus;
       }
       var tambahKe = function (x) { if (stokSisa(x) > 0) { keranjang[x.kunci] = (keranjang[x.kunci] || 0) + 1; gambar(); } };
       var grid = h('div.tombol-barang', JUAL.map(function (x) {
         return tombol[x.kunci] = h('button' + (x.k ? '.kemasan' : ''), { type: 'button', onclick: function () { tambahKe(x); } },
           h('span.jumlah'), h('b', x.b.nama), x.k ? h('span.label-kemasan', x.k.nama + ' isi ' + x.k.isi) : null,
-          h('span.harga-barang', A.rp(hargaJual(x)), !x.k && x.b.satuan && h('small.per-satuan', ' / ' + x.b.satuan)), h('small.sisa'));
+          h('span.harga-barang', A.rp(hargaNormal(x)), !x.k && x.b.satuan && h('small.per-satuan', ' / ' + x.b.satuan)), h('small.sisa'));
       }));
       // Cari minuman: ketik sebagian nama; Enter menambahkan kalau hanya satu yang cocok
       var cari = h('input.cari', { type: 'search', placeholder: 'Cari minuman', 'aria-label': 'Cari minuman', autocomplete: 'off', enterkeyhint: 'done' });
@@ -477,11 +502,13 @@
       // Penjualan yang lupa dicatat di hari sebelumnya (kasir gym hari itu belum ditutup): dilipat supaya kasir harian tetap ringkas
       var tglJual = A.isianTanggal('gym');
       var lipatTgl = h('details.lipat-susulan', h('summary', 'Penjualan hari sebelumnya? Catat susulan'), tglJual);
-      kartuKasir = h('section.kartu.kasir-kartu', h('h2', 'Keranjang'), isiKeranjang, A.form([A.kolom('Dibayar dengan', bayar), lipatTgl], 'Bayar', function () {
-          var isi = JUAL.filter(function (x) { return keranjang[x.kunci] > 0; }).map(function (x) { return { id: x.b.id, jumlah: keranjang[x.kunci], kemasan: !!x.k }; });
+      kartuKasir = h('section.kartu.kasir-kartu', h('h2', 'Keranjang'), isiKeranjang, A.form([kolomAlasanJual, A.kolom('Dibayar dengan', bayar), lipatTgl], 'Bayar', function () {
+          var isi = JUAL.filter(function (x) { return keranjang[x.kunci] > 0; }).map(function (x) {
+            return { id: x.b.id, jumlah: keranjang[x.kunci], kemasan: !!x.k, harga: hargaKhusus[x.kunci] !== undefined ? hargaKhusus[x.kunci] : undefined };
+          });
           if (!isi.length) throw new Error('Keranjang masih kosong.');
           var tanggal = tglJual.nilai();
-          return A.api('gymJual', { isi: isi, metode: bayar.nilai(), tanggal: tanggal }).then(function (r) { A.pesan('Terjual ' + A.rp(r.total) + (tanggal ? ' (catatan susulan ' + A.tglPanjang(tanggal) + ')' : '') + '.'); segarkan(); });
+          return A.api('gymJual', { isi: isi, metode: bayar.nilai(), tanggal: tanggal, alasanHarga: kolomAlasanJual.hidden ? '' : alasanJual.value }).then(function (r) { A.pesan('Terjual ' + A.rp(r.total) + (tanggal ? ' (catatan susulan ' + A.tglPanjang(tanggal) + ')' : '') + '.'); segarkan(); });
         }));
       // Bilah disembunyikan saat kartu keranjang sudah terlihat
       // (batas bawah dikurangi tinggi menu bawah dan bilah ini, supaya kartu yang baru mengintip tidak dihitung)
@@ -490,7 +517,7 @@
         h('h2.subjudul', 'Penjualan hari ini (' + d.penjualan.length + ')'),
         A.daftarCari({ data: d.penjualan, kelas: 'ul.daftar.catatan-daftar', per: 10, cari: function (n) { return n.isi.join(' ') + ' ' + n.total + ' ' + n.olehNama; }, placeholder: 'Cari barang',
           kosong: 'Belum ada penjualan hari ini.', baris: function (n) {
-          return h('li.catatan', h('div', h('b', n.isi.join(', ')), h('span.redup', A.jam(n.dibuat) + ' · ' + n.olehNama)),
+          return h('li.catatan', h('div', h('b', n.isi.join(', ')), n.alasanHarga && h('span.tanda-harga', 'Harga khusus: ' + n.alasanHarga), h('span.redup', A.jam(n.dibuat) + ' · ' + n.olehNama)),
             h('div.kanan', h('b.nominal.plus', A.rp(n.total)), h('span.redup', n.metode === 'tf' ? 'Transfer / QRIS' : 'Tunai'),
               n.bolehUbah && h('div.aksi', h('button', { type: 'button', onclick: function () { formUbahJual(n); } }, 'Ubah'), h('button', { type: 'button', onclick: function () {
                 A.yakin('Hapus penjualan?', n.isi.join(', ') + ' · ' + A.rp(n.total) + ' akan dihapus dan stoknya dikembalikan.', 'Hapus', true).then(function (ya) {

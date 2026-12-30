@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.24.1', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.25.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -492,6 +492,36 @@
     if (!sh) return function () {};
     var i = sh.insertRule('@page { size: ' + KERTAS[k] + '; margin: ' + TEPI[k] + '; }', sh.cssRules.length), aturan = sh.cssRules[i];
     return function () { var j = [].indexOf.call(sh.cssRules, aturan); if (j !== -1) sh.deleteRule(j); };
+  };
+
+  /**
+   * Isian harga yang boleh diubah (harga khusus), seperti harga kamar homestay: terisi harga normal; kalau diubah, alasan wajib.
+   * patokan: harga normal sekarang. awal/alasanAwal: harga dan alasan yang sedang diubah (catatan lama). ubah(): dipanggil saat berubah.
+   * .patokan(n) mengganti harga normal (misalnya kategori/paket diganti): harga ikut berganti kalau belum diubah tangan.
+   */
+  A.isianHarga = function (patokan, awal, alasanAwal, ubah, tanpaAlasan) { // tanpaAlasan: alasan ditulis di tempat lain (keranjang minuman)
+    var normal = Number(patokan) || 0, diubahTangan = awal !== undefined && awal !== null && Number(awal) !== normal;
+    var harga = A.uang({ required: true }, String(diubahTangan ? awal : normal || ''));
+    var alasan = h('input', { maxlength: 100, value: alasanAwal || '', placeholder: 'Misalnya: teman pemilik, promo, langganan' });
+    var kolomHarga = A.kolom('Harga', harga, ' '), kolomAlasan = A.kolom('Alasan harga khusus', alasan);
+    var el = h('div.isian-harga', kolomHarga, kolomAlasan);
+    function atur() {
+      var khusus = harga.nilai() !== normal;
+      kolomAlasan.hidden = !khusus || !!tanpaAlasan; alasan.required = khusus && !tanpaAlasan;
+      kolomHarga.querySelector('small').textContent = 'Harga normal ' + A.rp(normal) + '. Boleh diubah, tulis alasannya.';
+      el.classList.toggle('khusus', khusus);
+    }
+    harga.addEventListener('input', function () { diubahTangan = harga.nilai() !== normal; atur(); if (ubah) ubah(); });
+    el.patokan = function (n) {
+      normal = Number(n) || 0;
+      if (!diubahTangan) harga.value = normal ? String(normal).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+      atur();
+    };
+    el.nilai = function () { return harga.nilai(); };
+    el.khusus = function () { return harga.nilai() !== normal; };
+    el.alasan = function () { return el.khusus() ? alasan.value.trim() : ''; };
+    atur();
+    return el;
   };
 
   /** Pilihan berbentuk tombol. daftar: [[nilai, label], ...]. */

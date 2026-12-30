@@ -1515,3 +1515,11 @@ dialog.dialog-galeri { width: min(920px, calc(100vw - 24px)); }
 @media (min-width: 2200px) {
   #isi { max-width: 2200px; }
 }
+
+/* Harga khusus (gym): isian harga, tanda di daftar, harga per barang di keranjang */
+.isian-harga { display: grid; gap: 12px; }
+.isian-harga.khusus input.angka { border-color: #c79a2e; background: #fff8e6; }
+.tanda-harga { color: #7a5600; font-size: 13px; font-weight: 600; }
+.keranjang-baris > span { display: grid; gap: 2px; }
+.harga-satuan { justify-self: start; min-height: 30px; padding: 2px 8px; border: 1px dashed var(--garis); border-radius: 6px; background: none; color: var(--redup, #67625a); font-size: 13px; font-weight: 600; }
+.keranjang-baris.khusus .harga-satuan { border-color: #c79a2e; color: #7a5600; background: #fff8e6; }

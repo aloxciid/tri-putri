@@ -314,6 +314,9 @@ TAMU HARIAN (1 Time Pass):
   - Pilih tunai atau transfer/QRIS.
   - Kalau tamu belum bayar, catat sebagai "belum bayar". Tamu itu
     tetap muncul di Kasir Gym sampai ditandai lunas.
+  - HARGA KHUSUS: kolom "Harga" terisi harga normal. Kalau memberi
+    harga lain (pelajar, keluarga, promo), ubah angkanya lalu isi
+    "Alasan harga khusus" (wajib).
 
 DAFTAR / PERPANJANG MEMBER:
   1. Tekan "Daftar / perpanjang member".
@@ -324,8 +327,10 @@ DAFTAR / PERPANJANG MEMBER:
      dan tanggal mulai. Perpanjangan otomatis menyambung setelah
      tanggal berakhir.
   4. Bonus hari: staff paling banyak 2 hari, alasannya wajib diisi.
-  5. Pilih cara bayar, lalu simpan.
-  6. Setelah tersimpan, kirim kartu member digital lewat WhatsApp
+  5. Harga terisi otomatis. Kalau memberi harga khusus, ubah angkanya
+     dan isi alasannya (wajib). Masa aktifnya tetap sama.
+  6. Pilih cara bayar, lalu simpan.
+  7. Setelah tersimpan, kirim kartu member digital lewat WhatsApp
      (lihat 5.3).
 
 Paket bulan berlaku sebulan kalender dikurangi satu hari (contoh:
@@ -335,7 +340,9 @@ Paket bulan berlaku sebulan kalender dikurangi satu hari (contoh:
 --------------------------------------------
   1. Ketuk minuman yang dibeli (ketuk lagi untuk menambah jumlah).
      Barang yang dijual per box/pack bisa dipilih kemasannya.
-  2. Periksa keranjang di bawah layar.
+  2. Periksa keranjang di bawah layar. Untuk harga khusus, ketuk harga
+     barang di keranjang ("@ Rp5.000"), ubah angkanya, lalu isi
+     "Alasan harga khusus" sekali di keranjang.
   3. Pilih tunai atau transfer/QRIS, lalu bayar.
   Harga terkunci dari pengaturan, stok berkurang otomatis.
   Penjualan hari sebelumnya yang lupa dicatat: buka lipatan

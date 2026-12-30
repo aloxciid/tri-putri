@@ -44,8 +44,9 @@ cek('akses: staff toko tidak bisa membuka gym, staff gym tidak bisa membuka riwa
   ['tokoHariIni', 'tokoSimpan'].forEach((a) => tolak(api(a, {}, g()), 'AKSES'));
 });
 const id = {};
-cek('tamu harian: harga dikunci per kategori, nama boleh kosong', () => {
-  ok(simpan({ kategori: 'local', paket: '1x', metode: 'tunai', harga: 1 }));
+cek('tamu harian: harga normal per kategori (harga lain hanya dengan alasan), nama boleh kosong', () => {
+  tolak(simpan({ kategori: 'local', paket: '1x', metode: 'tunai', harga: 1 })); // harga diubah tanpa alasan: ditolak (lihat harga-gym.test.js)
+  ok(simpan({ kategori: 'local', paket: '1x', metode: 'tunai' }));
   ok(simpan({ kategori: 'foreigner', paket: '1x', metode: 'tf', nama: 'John' }));
   id.kitas = ok(simpan({ kategori: 'kitas', paket: '1x', metode: 'tunai' })).id;
   const h = ok(api('gymHariIni', {}, g()));
@@ -95,11 +96,12 @@ cek('belum bayar: tetap tercatat, lalu ditandai lunas', () => {
   h = ok(api('gymHariIni', {}, g2())); assert.strictEqual(h.belum.length, 0);
   id.belum2 = ok(simpan({ kategori: 'local', paket: '1x', status: 'belum', nama: 'Rudi' })).id;
 });
-cek('kasir minuman: harga dikunci, stok berkurang, protein tanpa stok, hapus mengembalikan', () => {
+cek('kasir minuman: harga normal (harga lain hanya dengan alasan), stok berkurang, protein tanpa stok, hapus mengembalikan', () => {
   const atur = ok(api('gymAtur', {}, adm()));
   ok(api('gymSimpanAtur', { barang: atur.barang.map((b) => Object.assign({}, b, { tambah: b.id === 'pocari' ? 3 : b.pakaiStok === false ? 0 : 10 })) }, adm()));
   tolak(api('gymJual', { isi: [{ id: 'pocari', jumlah: 4 }], metode: 'tunai' }, g()), '', /tinggal 3/);
-  const r = ok(api('gymJual', { isi: [{ id: 'pocari', jumlah: 3, harga: 1 }, { id: 'scoop', jumlah: 2 }, { id: 'aqua', jumlah: 1 }], metode: 'tunai' }, g()));
+  tolak(api('gymJual', { isi: [{ id: 'pocari', jumlah: 3, harga: 1 }], metode: 'tunai' }, g()), '', /alasan harga khusus/); // harga diubah tanpa alasan
+  const r = ok(api('gymJual', { isi: [{ id: 'pocari', jumlah: 3 }, { id: 'scoop', jumlah: 2 }, { id: 'aqua', jumlah: 1 }], metode: 'tunai' }, g()));
   assert.strictEqual(r.total, 3 * 10000 + 2 * 25000 + 5000);
   const s = ok(api('gymStok', {}, g())); assert.strictEqual(s.barang.find((b) => b.id === 'pocari').stok, 0); assert.strictEqual(s.barang.find((b) => b.id === 'scoop').stok, 0);
   tolak(api('gymHapusJual', { nota: r.nota }, g2()), 'AKSES');

@@ -189,6 +189,13 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 - **Sales yang setor belakangan (misalnya sales rokok):** catat **Bon pelanggan** atas namanya senilai barang yang di-scan saat dia mengambil barang, lalu **Bayar bon** (tunai dan/atau TF) saat dia menyetor. Jangan dicatat lagi sebagai Penjualan TF/QRIS.
 
+## Gym: harga khusus
+
+- **Tamu harian dan member**: kolom Harga terisi harga paket menurut kategori. Boleh diubah (diskon, pelajar, keluarga, promo); kalau berbeda dari harga normal, **alasan wajib** dan tercatat di Log beserta harga normalnya. Masa aktif member tidak berubah.
+- **Kasir minuman**: ketuk harga barang di keranjang ("@ Rp5.000") untuk mengubahnya; satu **alasan** ditulis sekali di keranjang untuk penjualan itu. Stok berkurang seperti biasa.
+- Uang laci, tutup kasir, dan laporan memakai harga yang benar-benar dibayar. Daftar catatan menandai "Harga khusus" dengan alasannya.
+- Kolom baru (hargaNormal, alasanHarga): jalankan setup setelah memasang.
+
 ## Gym: satuan, kemasan, dan kartu member
 
 - **Scan kartu member** (tombol Scan kartu di Daftar Member): kamera HP membaca QR di kartu dan langsung menampilkan status member (aktif/sisa hari atau sudah habis). Android memakai pembaca QR bawaan browser; iPhone memakai jsQR (Apache-2.0, `docs/js/jsqr.js`) yang dimuat dari aplikasi sendiri hanya saat halaman ini dibuka. Kalau kamera tidak diizinkan, nomor member bisa diketik.
@@ -303,6 +310,8 @@ node tests/umur2.test.js            # data 10 tahun (member, pelanggan), toko ra
 node tests/e2e-member-lama.js       # member lama dicari di Daftar Member, formulir daftar, Scan kartu, tautan kartu
 node tests/umur3.test.js            # member gym di Beranda, hapus otomatis 1.000 hari, nomor kartu tidak dipakai ulang, batas sel
 node tests/e2e-beranda-member.js    # kartu Member gym di Beranda (HP)
+node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
+node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)
 node tests/perangkat.test.js        # keluarkan satu perangkat: hanya milik akun sendiri, perangkat lain tetap masuk
 node tests/e2e-perangkat.js         # HP mengeluarkan komputer dari Akun Saya; komputer kembali ke layar masuk
 node tests/e2e-rental-tamu.js       # rental tamu homestay: Bayar langsung (bawaan) atau Tagihkan ke kamar, tampil di detail tamu
