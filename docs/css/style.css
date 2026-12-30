@@ -1478,3 +1478,40 @@ dialog.dialog-galeri { width: min(920px, calc(100vw - 24px)); }
 /* Akun Saya: tombol keluarkan satu perangkat */
 .perangkat-daftar li.tamu-baris { align-items: center; }
 .keluarkan-satu { flex: none; min-height: 40px; padding: 6px 14px; border-color: #e0b4ac; color: #9b2c1f; background: #fff; font-weight: 600; }
+
+/* =====================================================================
+   LAYAR BESAR (komputer/monitor, lebar 1200 px ke atas)
+   Hanya tampilan: isi memakai lebar layar, daftar dibagi beberapa kolom,
+   halaman berisi kartu disusun berdampingan. HP dan tablet tidak berubah.
+   ===================================================================== */
+@media (min-width: 1200px) {
+  #isi { max-width: 1840px; margin: 0 auto; padding: 24px 32px 64px; }
+  .tab-halaman, .laporan .tab-halaman { max-width: none; }
+
+  /* Halaman daftar: selebar layar, baris daftar dibagi beberapa kolom */
+  .sempit { max-width: none; }
+  .sempit .daftar-cari > ul.daftar, .sempit > ul.daftar, .sempit > section > ul.daftar {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); column-gap: 32px; align-content: start;
+  }
+  .sempit .daftar-cari > .cari-baris, .sempit .daftar-cari > .halaman-nav, .sempit .daftar-cari > .jumlah-cari { grid-column: 1 / -1; }
+  /* Kotak pencarian dan formulir tetap enak dibaca (tidak memanjang selebar layar) */
+  .sempit .cari-baris { max-width: 860px; }
+  .halaman-scan { max-width: 640px; }
+
+  /* Halaman berisi kartu: dua kolom berdampingan */
+  .halaman-saya, .halaman-sistem, .halaman-arsip, .halaman-keamanan { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .halaman-saya > :first-child, .halaman-keamanan > :not(section), .halaman-arsip > :not(section), .halaman-sistem > :not(section) { grid-column: 1 / -1; }
+
+  /* Papan kamar: kartu kamar lebih besar supaya satu baris memenuhi layar */
+  .papan-kamar { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .papan-kamar .kamar { min-height: 128px; }
+  /* Beranda: member yang paling cepat berakhir dibagi beberapa kolom */
+  .daftar.member-segera { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); column-gap: 32px; }
+
+  /* Catatan toko dan daftar catatan lain: dua kolom */
+  .catatan-daftar { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); column-gap: 32px; align-content: start; }
+}
+/* Monitor sangat lebar: daftar boleh lebih banyak kolom, isi tetap di tengah */
+@media (min-width: 2200px) {
+  #isi { max-width: 2200px; }
+}
