@@ -1,0 +1,791 @@
+=====================================================================
+          PANDUAN LENGKAP APLIKASI TRI PUTRI
+     Toko Tri Putri  ·  The Central Gym  ·  Tri Putri Homestay
+=====================================================================
+
+Halo teman-teman semua,
+
+Mulai sekarang semua catatan toko, gym, dan homestay kita pindah ke
+aplikasi Tri Putri. Tidak ada lagi buku catatan, kertas bon yang
+tercecer, atau hitungan kasir yang tidak ketemu ujungnya.
+
+Saya tulis panduan ini supaya semua orang paham cara pakainya, dari
+pertama kali masuk sampai tutup kasir. Bacalah bagian yang sesuai
+dengan tugasmu. Tidak perlu hafal semua: kalau lupa, buka lagi
+panduan ini, atau tanyakan ke admin.
+
+Satu permintaan saya: catat semuanya di aplikasi, saat itu juga.
+Kalau ada yang lupa dicatat, aplikasi menyediakan cara untuk
+mencatat susulan (dijelaskan di bawah). Jangan disimpan di kepala.
+
+Terima kasih sudah mau belajar hal baru bersama-sama.
+
+Salam,
+Pemilik Tri Putri
+
+
+---------------------------------------------------------------------
+DAFTAR ISI
+---------------------------------------------------------------------
+  1. Kenalan dengan aplikasi
+  2. Pertama kali: membuka, mengaktifkan akun, dan masuk
+  3. Bagian yang sama untuk semua orang
+  4. Untuk STAFF TOKO
+  5. Untuk STAFF GYM
+  6. Untuk STAFF HOMESTAY (termasuk rental motor)
+  7. Untuk ADMIN
+  8. Untuk SUPERADMIN (pemilik)
+  9. Aturan penting yang wajib diingat
+ 10. Kalau ada masalah (tanya-jawab)
+ 11. Rutinitas harian, mingguan, bulanan
+
+
+=====================================================================
+1. KENALAN DENGAN APLIKASI
+=====================================================================
+
+1.1 Tiga usaha, dua lokasi
+---------------------------
+Kita punya tiga usaha:
+  - Toko Tri Putri
+  - The Central Gym
+  - Tri Putri Homestay
+
+dan dua lokasi, masing-masing dengan laci uangnya sendiri:
+
+  LOKASI TOKO : toko + kamar homestay dekat toko
+                -> uang tunai masuk LACI TOKO
+  LOKASI GYM  : gym + kamar homestay dekat gym
+                -> uang tunai masuk LACI GYM
+
+Homestay tidak punya laci sendiri. Uang tunai tamu masuk ke laci
+lokasi kamarnya (toko atau gym).
+
+1.2 Siapa bisa apa (peran)
+---------------------------
+  SUPERADMIN     Pemilik. Bisa semua, termasuk membuat akun, melihat
+                 log, arsip & backup, cek keamanan, dan pengaturan
+                 sistem.
+  ADMIN          Mengurus semua usaha (atau hanya usaha tertentu kalau
+                 dibatasi superadmin): tutup kasir, riwayat, laporan,
+                 biaya operasional, dan pengaturan usaha.
+  STAFF TOKO     Catatan harian toko, bon pelanggan, stok galon,
+                 pengeluaran kas toko.
+  STAFF GYM      Kasir gym (tamu & member), kasir minuman, daftar
+                 member, stok minuman, pengeluaran kas gym.
+  STAFF HOMESTAY Papan kamar, reservasi, tamu, rental motor, untuk
+                 SATU lokasi (toko atau gym).
+
+Satu orang boleh memegang lebih dari satu tugas. Contohnya, staff toko
+yang juga melayani tamu homestay dekat toko diberi "akses tambahan
+Staff Homestay, lokasi toko". Menu yang muncul di HP-mu menyesuaikan
+tugasmu. Kalau ada menu yang seharusnya kamu pegang tapi tidak muncul,
+lapor ke superadmin.
+
+1.3 Dua aturan waktu yang perlu dipahami
+-----------------------------------------
+  a) HARI USAHA BERGANTI JAM 06.00 PAGI
+     Catatan yang dibuat setelah tengah malam sampai jam 06.00 masih
+     dihitung hari sebelumnya. Contoh: tamu gym jam 01.00 tanggal 11
+     masuk ke tutup kasir tanggal 10.
+
+  b) JAM CLOSING (bisa diubah admin)
+       Toko     : 21.00
+       Gym      : 22.00
+       Homestay : 00.00 (tengah malam)
+     30 menit sebelum jam closing, admin mendapat pengingat di lonceng
+     untuk tutup kasir.
+
+
+=====================================================================
+2. PERTAMA KALI: MEMBUKA, MENGAKTIFKAN AKUN, DAN MASUK
+=====================================================================
+
+2.1 Alamat aplikasi
+-------------------
+  https://aloxciid.github.io/tri-putri/
+
+Bisa dibuka di HP Android, iPhone, laptop, atau komputer. Tidak perlu
+mengunduh dari Play Store atau App Store.
+
+Supaya mudah dibuka seperti aplikasi biasa:
+  - Android (Chrome)  : buka alamat di atas > ketuk titik tiga di kanan
+                        atas > "Tambahkan ke layar utama" / "Instal
+                        aplikasi".
+  - iPhone (Safari)   : buka alamat di atas > ketuk tombol Bagikan
+                        (kotak dengan panah ke atas) > "Tambahkan ke
+                        Layar Utama".
+Setelah itu ikon Tri Putri ada di layar HP-mu.
+
+2.2 Mengaktifkan akun (sekali saja)
+-----------------------------------
+1. Superadmin membuatkan akunmu dan memberimu USERNAME dan KODE
+   AKTIVASI secara pribadi. Kode berlaku 48 jam dan hanya sekali pakai.
+2. Buka aplikasi, pilih "Aktivasi akun baru".
+3. Isi username dan kode aktivasi.
+4. Buat password-mu sendiri. Pilih password yang tidak mudah ditebak,
+   dan jangan beri tahu siapa pun, termasuk teman kerja.
+5. Selesai. Mulai sekarang kamu masuk dengan username + password.
+
+Kalau kodenya sudah kedaluwarsa, minta superadmin membuat kode baru.
+
+2.3 Masuk
+---------
+1. Isi username dan password, lalu tekan "Masuk".
+2. Kalau verifikasi 2 langkah aktif (wajib untuk superadmin,
+   disarankan untuk admin), isi juga kode 6 angka dari aplikasi
+   Google Authenticator di HP-mu.
+
+Salah password 5 kali membuat akun terkunci sementara (15 menit,
+lalu makin lama). Tunggu, atau minta superadmin membantu.
+
+Kamu otomatis keluar kalau aplikasi lama tidak dipakai:
+  - Staff            : setelah 12 jam diam (paling lama 7 hari)
+  - Admin            : setelah 8 jam diam
+  - Superadmin       : setelah 8 jam diam
+Masuk lagi saja seperti biasa.
+
+2.4 Lupa password
+-----------------
+Minta superadmin menekan "Reset" pada akunmu di Kelola Akun. Kamu akan
+mendapat kode aktivasi baru, lalu buat password baru seperti langkah
+2.2. Semua perangkatmu yang lama otomatis keluar.
+
+
+=====================================================================
+3. BAGIAN YANG SAMA UNTUK SEMUA ORANG
+=====================================================================
+
+3.1 Tampilan aplikasi
+---------------------
+  - BERANDA      : halaman pertama setelah masuk.
+                   Staff: tombol pintas ke pekerjaan masing-masing.
+                   Admin: keadaan hari ini, hal yang perlu perhatian,
+                   member gym aktif, dan rekap bulan lalu.
+  - MENU BAWAH   : pintasan halaman yang paling sering dipakai.
+  - MENU         : (garis tiga) semua halaman sesuai tugasmu,
+                   dikelompokkan per usaha.
+  - LONCENG      : (kanan atas) pemberitahuan, misalnya tamu
+                   homestay, stok habis, member hampir habis, dan
+                   pengingat tutup kasir.
+  - MUAT ULANG   : (panah melingkar, kanan atas) ambil data terbaru.
+                   Tekan ini kalau tampilan terasa belum berubah.
+
+3.2 Akun Saya
+-------------
+Buka lewat Menu > nama kamu (bagian bawah) > "Akun saya".
+  - Ganti nama tampilan (nama yang muncul di catatan).
+  - Ganti password.
+  - Verifikasi 2 langkah: pasang Google Authenticator dulu, lalu tekan
+    "Mulai" dan ikuti petunjuknya.
+  - PERANGKAT YANG MASUK: daftar HP/komputer yang sedang masuk dengan
+    akunmu. Di samping setiap perangkat lain ada tombol "Keluarkan".
+    Pakai ini kalau kamu lupa keluar di komputer kasir atau di HP
+    orang lain. Perangkat itu langsung keluar dan harus masuk lagi
+    dengan password (mirip keluar dari WhatsApp Web lewat HP).
+
+3.3 Keluar
+----------
+Menu > "Keluar". Lakukan ini kalau memakai HP atau komputer bersama.
+
+3.4 Foto nota dan bukti transfer
+--------------------------------
+Beberapa catatan meminta foto (nota, bukti transfer). Foto langsung
+diambil dari kamera atau galeri, otomatis dikecilkan, dan disimpan
+dengan aman. Pastikan tulisannya terbaca sebelum disimpan.
+
+3.5 CATAT SUSULAN (lupa mencatat kemarin)
+-----------------------------------------
+Hampir semua formulir catatan punya isian "TANGGAL CATATAN". Isinya
+otomatis hari ini. Kalau ada yang lupa dicatat, misalnya transfer
+kemarin:
+  1. Buka formulirnya seperti biasa.
+  2. Ganti "Tanggal catatan" ke tanggal yang benar. Kolom berubah
+     kuning dengan tulisan "Catat susulan untuk ...".
+  3. Isi dan simpan. Catatan diberi tanda "Susulan" di daftar, dan
+     masuk ke tutup kasir tanggal yang dipilih.
+
+Batasnya:
+  - Tidak bisa untuk tanggal yang kasirnya SUDAH DITUTUP. Kalau
+    terlanjur ditutup, minta admin membuka ulang tutup kasirnya.
+  - Tidak bisa untuk bulan yang SUDAH DIARSIP (lewat tanggal 5 bulan
+    berikutnya).
+  - Tidak bisa untuk tanggal besok.
+
+3.6 Mengubah atau menghapus catatan
+-----------------------------------
+  - Staff bisa mengubah/menghapus catatannya sendiri pada HARI YANG
+    SAMA, selama kasir belum ditutup.
+  - Setelah itu hanya admin, dan admin wajib menulis alasannya.
+  - Catatan yang sudah ikut tutup kasir terkunci.
+  - Semua perubahan tercatat di Log Aktivitas (siapa, kapan, apa).
+
+3.7 Pengeluaran kas
+-------------------
+Untuk belanja kecil yang uangnya diambil dari laci (sabun, es batu,
+galon, bensin, perbaikan kecil):
+  1. Tekan "Pengeluaran kas" (ada di Catatan Toko, Kasir Gym, dan
+     Papan Kamar).
+  2. Pilih laci (toko/gym), untuk usaha apa, kategori, jumlah,
+     keterangan, dan foto nota.
+  3. Simpan. Uang laci di tutup kasir otomatis berkurang.
+
+Khusus gym: kategori "Stok minuman" dipakai saat gym membeli minuman
+sendiri. Stok minuman gym bertambah otomatis.
+
+
+=====================================================================
+4. UNTUK STAFF TOKO
+=====================================================================
+
+Prinsipnya: PENJUALAN TETAP DI iPOS. Aplikasi hanya mencatat semua hal
+yang membuat uang di laci berbeda dari penjualan iPos. Saat tutup
+kasir, semuanya dicocokkan.
+
+4.1 Catatan Harian (menu Toko > Catatan harian)
+-----------------------------------------------
+Pilih tombol yang sesuai, isi, lalu simpan.
+
+  TRANSFER            Pelanggan menyerahkan uang tunai, toko
+                      mentransfer. Isi nominal, bank, biaya admin
+                      (atau centang gratis), dan foto bukti.
+  TARIK TUNAI         Pelanggan transfer ke toko, toko memberi uang
+                      tunai. Isi nominal, bank, biaya admin.
+  BAYAR SUPPLIER      Bayar barang ke supplier (tunai atau TF), dengan
+                      foto nota.
+  BON PELANGGAN       Pelanggan ambil barang dan bayar belakangan
+                      (lihat 4.2).
+  BAYAR BON           Pelanggan melunasi atau mencicil bonnya.
+  RUMAH               Barang toko yang diambil untuk rumah. Barangnya
+                      tetap di-scan di iPos.
+  BREAKFAST           Barang toko untuk sarapan tamu homestay.
+  BARANG PAKAI GYM    Barang toko yang habis dipakai gym (tisu, sabun).
+  MINUMAN UNTUK GYM   Minuman toko yang dibawa ke gym untuk dijual lagi.
+                      Stok minuman gym bertambah otomatis.
+  GALON / GAS         Penjualan galon/gas. Harganya terkunci dari
+                      pengaturan, stoknya berkurang sendiri.
+  PENJUALAN TF / QRIS Penjualan yang dibayar transfer atau QRIS (uangnya
+                      tidak masuk laci).
+  AMBIL DARI BOS      Tambahan uang laci dari bos (misalnya uang kecil).
+  ISI SALDO AGEN      Isi saldo agen (tunai atau lewat m-banking).
+  PEMASUKAN LAIN      Uang masuk lain di luar iPos.
+  PENGELUARAN LAIN    Uang keluar lain dari laci.
+
+Di bawah tombol ada daftar "Catatan sejak tutup kasir terakhir".
+Ketuk catatan untuk melihat, mengubah, atau menghapusnya.
+
+4.2 Bon Pelanggan (menu Toko > Bon pelanggan)
+---------------------------------------------
+  - Daftar semua pelanggan yang masih punya bon, beserta riwayatnya.
+  - BON: pilih pelanggan lama atau ketik nama baru, isi nominal.
+  - BAYAR BON: pilih pelanggan, isi nominal, pilih tunai atau TF.
+  - TAMU HOMESTAY: saat mencatat bon, pilih "Tamu homestay". Bonnya
+    ditagihkan ke kamar tamu dan bisa dilunasi bersama tagihan
+    menginap.
+  - SALES YANG SETOR BELAKANGAN (misalnya sales rokok): saat dia
+    mengambil barang, catat BON atas namanya senilai barang yang
+    di-scan. Saat dia menyetor, catat BAYAR BON. Jangan dicatat lagi
+    sebagai Penjualan TF/QRIS.
+
+4.3 Stok Galon (menu Toko > Stok galon)
+---------------------------------------
+  - Melihat stok galon/gas saat ini.
+  - OPNAME: hitung stok fisik, isi hasil hitungnya. Kalau berbeda dari
+    stok di aplikasi, tulis penjelasannya. Stok disamakan dengan hasil
+    hitung, dan selisihnya tercatat.
+  - Kalau stok habis, admin dan staff mendapat pemberitahuan.
+
+4.4 Yang tidak dilakukan staff toko
+-----------------------------------
+Tutup kasir, riwayat, dan pengaturan dilakukan admin. Tugasmu
+memastikan semua catatan hari itu sudah masuk sebelum admin menutup
+kasir (jam 21.00).
+
+
+=====================================================================
+5. UNTUK STAFF GYM
+=====================================================================
+
+5.1 Kasir Gym (menu Gym > Kasir gym)
+------------------------------------
+TAMU HARIAN (1 Time Pass):
+  - Tekan tombol sesuai kategori tamu: FOREIGNER, LOCAL, atau
+    KITAS/KITAB. Harga terisi otomatis.
+  - Pilih tunai atau transfer/QRIS.
+  - Kalau tamu belum bayar, catat sebagai "belum bayar". Tamu itu
+    tetap muncul di Kasir Gym sampai ditandai lunas.
+
+DAFTAR / PERPANJANG MEMBER:
+  1. Tekan "Daftar / perpanjang member".
+  2. Ketik nama. Kalau orangnya sudah pernah jadi member (termasuk
+     member lama), namanya muncul. Pilih namanya supaya nomor kartunya
+     tetap sama dan tidak terdaftar dua kali.
+  3. Pilih kategori, paket (1 minggu, 2 minggu, 3 minggu, 1 bulan),
+     dan tanggal mulai. Perpanjangan otomatis menyambung setelah
+     tanggal berakhir.
+  4. Bonus hari: staff paling banyak 2 hari, alasannya wajib diisi.
+  5. Pilih cara bayar, lalu simpan.
+  6. Setelah tersimpan, kirim kartu member digital lewat WhatsApp
+     (lihat 5.3).
+
+Paket bulan berlaku sebulan kalender dikurangi satu hari (contoh:
+5 Juni s.d. 4 Juli).
+
+5.2 Kasir Minuman (menu Gym > Kasir minuman)
+--------------------------------------------
+  1. Ketuk minuman yang dibeli (ketuk lagi untuk menambah jumlah).
+     Barang yang dijual per box/pack bisa dipilih kemasannya.
+  2. Periksa keranjang di bawah layar.
+  3. Pilih tunai atau transfer/QRIS, lalu bayar.
+  Harga terkunci dari pengaturan, stok berkurang otomatis.
+  Penjualan hari sebelumnya yang lupa dicatat: buka lipatan
+  "Penjualan hari sebelumnya? Catat susulan".
+
+5.3 Daftar Member (menu Gym > Daftar member)
+--------------------------------------------
+  - Tab: Aktif, Hampir habis, Sudah habis. Bisa dicari dengan nama,
+    nomor member, atau nomor HP.
+  - Ketuk member untuk melihat detail dan riwayat paketnya, lalu bisa
+    Perpanjang, "Kirim kartu (WhatsApp, dll.)", atau "Ingatkan" lewat
+    WhatsApp.
+  - KARTU MEMBER:
+      Kartu digital (gambar dengan QR, paket, dan masa berlaku)
+      dikirim lewat menu bagikan HP (WhatsApp, dll.).
+      Kartu permanen (tanpa tanggal) cukup dicetak sekali, ukuran
+      kartu ATM (85,6 x 54 mm), lalu dilaminasi. Perpanjangan tidak
+      perlu cetak kartu baru.
+  - SCAN KARTU: tombol "Scan kartu" > arahkan kamera ke QR di kartu.
+    Status member langsung tampil (AKTIF + sisa hari, atau SUDAH
+    HABIS). Kalau kamera bermasalah, ketik nomor membernya.
+  - MEMBER LAMA: member yang habis lebih dari setahun tidak tampil di
+    daftar utama, tapi bisa dicari di kotak "Member lama" di bawah.
+  - Member yang tidak aktif lebih dari 1.000 hari dihapus otomatis dari
+    daftar. Datanya tetap tersimpan di arsip. Kalau dia datang lagi,
+    daftarkan sebagai member baru.
+  - Member yang tinggal 3 hari lagi berakhir otomatis muncul di
+    lonceng. Tekan "Ingatkan" untuk mengirim pengingat WhatsApp.
+
+5.4 Stok Minuman (menu Gym > Stok minuman)
+------------------------------------------
+Lihat stok, lalu lakukan OPNAME (hitung stok fisik) secara berkala,
+sama seperti stok galon toko. Selisih wajib dijelaskan.
+
+5.5 Yang tidak dilakukan staff gym
+----------------------------------
+Tutup kasir gym, riwayat, dan pengaturan paket/harga dilakukan admin.
+Pastikan semua tamu, member, minuman, dan pengeluaran kas sudah
+tercatat sebelum jam closing gym (22.00).
+
+
+=====================================================================
+6. UNTUK STAFF HOMESTAY (TERMASUK RENTAL MOTOR)
+=====================================================================
+
+Staff homestay memegang SATU lokasi (toko atau gym), jadi kamu hanya
+melihat kamar dan tamu di lokasimu.
+
+6.1 Papan Kamar (menu Homestay > Papan kamar)
+---------------------------------------------
+Semua kamar tampil dengan warna sesuai keadaannya: kosong, terisi,
+check-in hari ini, check-out hari ini, dan merah kalau sudah lewat jam
+check-out (11.00). Ketuk kamar untuk melihat foto kamar, tamu, dan
+pesanan berikutnya.
+
+6.2 Reservasi baru
+------------------
+Tombol "Reservasi baru" ada di Papan kamar (atau ketuk kamar kosong).
+  1. Pilih kamar dan tanggal check-in s.d. check-out. Kalau tanggalnya
+     bentrok, aplikasi menolak dan menawarkan kamar lain yang kosong.
+  2. Isi data tamu: nama, HP, asal/negara, jumlah orang, dan
+     No. KTP/paspor (cukup nomornya, tidak perlu foto).
+  3. Harga terisi otomatis dari harga kamar. Kalau memberi harga
+     khusus, alasannya wajib diisi.
+  4. Pembayaran: belum bayar, lunas, atau sebagian, dengan tunai atau
+     transfer.
+  5. Kalau tamunya sudah datang, centang "Tamu sudah datang (langsung
+     check-in)".
+Staff hanya membuat reservasi LANGSUNG (tamu datang atau menghubungi
+sendiri). Booking dari Traveloka, Booking.com, dan aplikasi lain
+dimasukkan admin.
+
+6.3 Detail tamu
+---------------
+Ketuk tamu di Papan kamar atau di Daftar tamu. Di sini kamu bisa:
+  - CHECK-IN: isi atau periksa No. KTP/paspor.
+  - TAMBAH BIAYA: laundry atau layanan lain (harga bisa disesuaikan).
+  - TERIMA PEMBAYARAN: bisa beberapa kali (DP, pelunasan). Bon toko
+    tamu bisa dilunasi sekaligus.
+  - EXTEND (tambah malam): kalau kamarnya sudah dipesan orang lain,
+    aplikasi menawarkan kamar kosong. Tagihan tetap satu.
+  - PINDAH KAMAR: malam sebelum tanggal pindah tetap di kamar lama.
+    Boleh pindah ke homestay lokasi lain; setelah itu tamunya diurus
+    staff lokasi tujuan.
+  - CHECK-OUT:
+      Lebih awal: tagihan otomatis dihitung ulang sesuai malam yang
+      dipakai.
+      Lewat jam check-out: boleh dikenakan biaya late check-out.
+      Uang lebih (tamu sudah bayar lebih dari tagihan): pilih
+      Kembalikan semua, Sebagian, atau Tidak dikembalikan (dengan
+      alasan). Uang tunai yang dikembalikan keluar dari laci.
+      Aplikasi mengingatkan kalau masih ada sisa tagihan, bon toko,
+      atau motor sewaan yang belum kembali.
+  - BATAL: dengan alasan. Kalau sudah ada uang muka, pilih
+    dikembalikan atau tidak.
+  - CETAK FORMULIR TAMU dan CETAK KWITANSI: pilih kertas F4, A4, atau
+    A5. Kwitansi otomatis berbahasa Inggris untuk tamu asing.
+  - BAGIKAN PDF: formulir/kwitansi dijadikan PDF lalu dikirim lewat
+    WhatsApp atau email.
+  - "Kirim kwitansi lewat WhatsApp".
+
+6.4 Kalender dan Daftar Tamu
+----------------------------
+  - KALENDER KAMAR: semua kamar per tanggal. Ketuk kotak kosong untuk
+    memesan.
+  - DAFTAR TAMU: tab Menginap, Akan datang, dan lainnya, dengan
+    pencarian nama.
+
+6.5 Rental Motor (menu Homestay > Rental motor)
+-----------------------------------------------
+Motor dipakai bersama oleh homestay lokasi toko dan gym.
+
+SEWA MOTOR ("+ Sewa motor"):
+  1. Pilih motor.
+  2. Penyewa:
+       TAMU HOMESTAY : pilih tamunya. Lalu pilih "Cara bayar sewa":
+         - BAYAR LANGSUNG (biasanya ini): tagihan sendiri, terpisah
+           dari tagihan kamar. Bisa dicatat lunas atau DP saat itu
+           juga. Uang tunai masuk laci lokasi kamar tamu.
+         - TAGIHKAN KE KAMAR: biaya sewa masuk tagihan menginap dan
+           dibayar bersamaan saat check-out.
+       ORANG LUAR    : isi nama, HP, dan asal. Pembayaran dicatat
+                       langsung.
+  3. Isi tanggal ambil dan rencana kembali. Harga per hari terisi
+     otomatis; kalau diskon, alasannya wajib.
+  4. Isi jenis jaminan (paspor, KTP, deposit), lalu simpan.
+
+SELAMA DISEWA (ketuk rental di daftar):
+  - PERPANJANG: ubah rencana kembali.
+  - GANTI MOTOR: kalau motor bermasalah. Tagihan tetap satu.
+  - TERIMA PEMBAYARAN: untuk sisa tagihan (bayar langsung).
+  - MOTOR KEMBALI: isi tanggal kembali (terlambat otomatis dihitung)
+    dan biaya lain kalau ada (denda, kerusakan) dengan keterangannya.
+    Jangan lupa kembalikan jaminannya.
+  - BATAL: hanya sebelum ada pembayaran.
+  - "Kirim kwitansi lewat WhatsApp" untuk kwitansi rental.
+
+Sewa motor tamu dengan bayar langsung tetap tampil di detail tamu
+("Rental motor (bayar langsung, terpisah)"), supaya tidak lupa saat
+check-out.
+
+
+=====================================================================
+7. UNTUK ADMIN
+=====================================================================
+
+Admin bisa melakukan semua pekerjaan staff di usaha yang dipegangnya,
+ditambah hal-hal di bawah ini. Kalau superadmin membatasimu ke usaha
+tertentu, menu dan laporan hanya berisi usaha itu.
+
+7.1 Beranda admin
+-----------------
+  - PERLU PERHATIAN: kasir yang belum ditutup, tamu gym belum bayar,
+    tamu homestay belum lunas.
+  - HARI INI: uang kasir toko di luar iPos, pendapatan gym, kamar
+    terisi, uang masuk homestay.
+  - MEMBER GYM: jumlah member aktif dan 5 member yang paling cepat
+    berakhir (ketuk untuk membuka detailnya).
+  - REKAP BULAN LALU dan grafik pengunjung 12 bulan.
+
+7.2 TUTUP KASIR TOKO (menu Toko > Tutup kasir), setiap malam
+------------------------------------------------------------
+  1. Pastikan staff sudah mencatat semuanya.
+  2. Buka Tutup kasir. Tanggal terpilih otomatis. Kalau ada hari yang
+     terlewat, aplikasi mulai dari hari pertama yang belum ditutup
+     (tutup susulan satu per satu).
+  3. Langkah 1: isi TOTAL PENJUALAN dan LABA dari iPos.
+  4. Langkah 2: hitung uang di laci, isi UANG FISIK, dan berapa yang
+     DISETOR KE BOS.
+  5. Aplikasi menghitung "Seharusnya" dan menampilkan hasilnya:
+     PAS, KURANG, atau LEBIH. Kalau tidak pas, penjelasannya wajib
+     diisi.
+  6. Tekan "Tutup kasir". Ringkasannya bisa langsung dikirim ke
+     WhatsApp bos.
+  Sisa uang (fisik dikurangi setoran) otomatis menjadi "uang kemarin"
+  untuk besok.
+
+7.3 TUTUP KASIR GYM (menu Gym > Tutup kasir), setiap malam
+----------------------------------------------------------
+Sama seperti toko, tanpa angka iPos: hitung uang laci gym, isi uang
+fisik dan setoran, lalu tutup kasir.
+
+7.4 BUKA ULANG TUTUP KASIR (kalau ada yang salah atau lupa dicatat)
+------------------------------------------------------------------
+  - TOKO: Menu > Riwayat toko > ketuk tutup kasir paling akhir >
+    isi alasan > "Buka ulang tutup kasir" > masukkan password.
+  - GYM: Menu > Riwayat gym > tab "Tutup kasir" > tombol "Buka ulang"
+    pada baris paling akhir > alasan > password.
+  - Hanya tutup kasir TERAKHIR yang bisa dibuka. Untuk tanggal yang
+    lebih lama, buka berurutan dari yang terbaru (contoh: 27, lalu
+    26). Catatan hari ini tetap aman dan tidak tercampur.
+  - Setelah diperbaiki, buka Tutup kasir lagi. Angka iPos, uang fisik,
+    setoran, dan catatan yang tadi SUDAH TERISI OTOMATIS. Cukup ubah
+    yang perlu, lalu tutup lagi.
+  - Bulan yang sudah diarsip tidak bisa dibuka ulang.
+
+7.5 Riwayat (menu Laporan)
+--------------------------
+  - RIWAYAT TOKO   : tutup kasir per hari, semua catatan, cari, unduh
+                     CSV.
+  - RIWAYAT GYM    : per hari, cari tamu/member, tutup kasir.
+  - RIWAYAT HOMESTAY: tamu dan pembayaran per bulan, termasuk rental.
+  Bulan yang sudah diarsip tetap bisa dilihat (hanya lihat).
+
+7.6 Laporan Gabungan (menu Laporan > Laporan gabungan)
+------------------------------------------------------
+  - Bulanan: laba kotor per usaha, biaya operasional, laba bersih.
+  - Tahunan: grafik per usaha. Ketuk batang untuk membuka bulannya.
+  - Unduh CSV (Excel) atau Cetak / simpan PDF.
+
+7.7 Biaya Operasional (menu Laporan > Biaya operasional)
+--------------------------------------------------------
+Catat gaji, listrik, air, internet, sewa, perawatan, pajak, dan lain-
+lain, per usaha atau "umum" (bersama), dengan foto bukti. Masuk ke
+laporan sebagai pengurang laba bersih. Bulan yang sudah diarsip
+terkunci.
+
+7.8 Booking dari aplikasi (Traveloka, Booking.com, dll.)
+--------------------------------------------------------
+Hanya admin yang memasukkannya: Reservasi baru > pilih "Sumber pemesanan".
+Pembayaran "lewat aplikasi pemesanan" tidak masuk laci. Staff lokasi
+itu mendapat pemberitahuan di lonceng.
+
+7.9 Pengaturan Toko (Toko > Pengaturan)
+---------------------------------------
+  - Bank dan jenis penjualan TF/QRIS.
+  - Galon/gas: harga dan stok.
+  - Kasir & WhatsApp: nomor WhatsApp bos, UANG KASIR AWAL (hanya
+    sebelum tutup kasir pertama), dan JAM CLOSING toko.
+
+7.10 Pengaturan Gym (Gym > Pengaturan)
+--------------------------------------
+  - Paket dan harga per kategori (Foreigner, Local, KITAS/KITAB).
+  - Minuman & barang: harga jual, harga modal (= harga scan iPos toko),
+    satuan, kemasan (box/pack), dan stok.
+  - Jam closing gym dan UANG LACI GYM AWAL (modal kembalian di laci
+    saat mulai memakai aplikasi; hanya sebelum tutup kasir gym
+    pertama).
+
+7.11 Pengaturan Homestay (Homestay > Pengaturan)
+------------------------------------------------
+  - Kamar: nama, tipe, harga, lokasi (toko/gym), aktif, dan foto kamar
+    (maksimal 5 per kamar).
+  - Layanan tambahan (laundry, dll.).
+  - Rental motor: nama, plat, harga per hari.
+  - Sumber booking, jam check-out, kop formulir (alamat & kontak),
+    ukuran kertas bawaan, dan jam closing homestay.
+
+
+=====================================================================
+8. UNTUK SUPERADMIN (PEMILIK)
+=====================================================================
+
+8.1 Kelola Akun (menu Sistem > Kelola akun)
+-------------------------------------------
+  - BUAT AKUN: nama, username, peran.
+      Staff Homestay: wajib pilih lokasi (toko atau gym).
+      Akses tambahan: centang kalau orangnya memegang tugas staff lain
+      (misalnya Staff Toko + Staff Homestay lokasi toko).
+      Admin: centang usaha yang dipegang (Toko, Gym, Homestay).
+  - Setelah dibuat, muncul KODE AKTIVASI (berlaku 48 jam). Kirimkan ke
+    orangnya secara pribadi.
+  - UBAH: ganti peran, akses, lokasi, atau usaha.
+  - RESET: untuk yang lupa password atau HP-nya hilang. Akan dibuat
+    kode aktivasi baru, verifikasi 2 langkahnya dimatikan, dan semua
+    perangkatnya keluar.
+  - NONAKTIFKAN / AKTIFKAN LAGI: untuk karyawan yang berhenti.
+
+8.2 Log Aktivitas (menu Sistem > Log aktivitas)
+-----------------------------------------------
+Semua kejadian penting: masuk, mengubah/menghapus catatan (dengan
+alasan), tutup kasir dan buka ulang, perubahan pengaturan, arsip, dan
+backup. Log dikunci berantai sehingga tidak bisa diubah diam-diam.
+
+8.3 Arsip & Backup (menu Sistem > Arsip & backup)
+-------------------------------------------------
+  - ARSIP OTOMATIS setiap tanggal 5: data bulan lalu dipindah ke file
+    arsip di Google Drive (folder TRI PUTRI/Arsip/tahun). Setelah
+    diarsip, data bulan itu terkunci (hanya bisa dilihat).
+  - Sekalian dengan arsip: member gym dan pelanggan bon lunas yang
+    tidak aktif lebih dari 1.000 hari dihapus dari daftar (salinannya
+    tetap ada di file arsip).
+  - BACKUP OTOMATIS setiap minggu (8 terbaru + 1 per bulan selama 24
+    bulan). Unduh satu backup ke komputer setiap 3 bulan; pengingatnya
+    dikirim lewat email.
+  - HITUNG ULANG REKAP: mencocokkan angka laporan dengan catatan
+    aslinya. Hasil "Cocok" berarti aman.
+  - KOSONGKAN DATA LATIHAN: dipakai sebelum mulai pemakaian sungguhan,
+    setelah staff selesai mencoba. Semua catatan transaksi, member,
+    tamu, bon, biaya, dan lonceng dipindah ke file LATIHAN di Drive.
+    Akun, kamar, motor, paket, harga, dan pengaturan tetap. Fitur ini
+    hilang setelah arsip pertama berjalan, jadi jalankan TEPAT SEBELUM
+    pemakaian sungguhan. Setelah itu:
+      - isi uang kasir awal toko dan uang laci gym awal,
+      - hitung ulang stok galon dan minuman lewat Opname,
+      - masukkan bon lama yang belum lunas (Bon pelanggan > Tambah bon
+        lama),
+      - daftarkan ulang member gym yang masih aktif,
+      - masukkan tamu yang sedang menginap dan pesanan yang sudah ada.
+
+8.4 Cek Keamanan (menu Sistem > Cek keamanan)
+---------------------------------------------
+Semua baris harus "Aman": folder & database tidak dibagikan, log utuh,
+arsip tidak diubah, verifikasi 2 langkah admin, pemicu otomatis
+berjalan, arsip tepat waktu, ruang Drive cukup, setup sesuai versi,
+dan email teknis bisa terkirim. Kalau ada yang "Periksa", ikuti
+petunjuk di baris itu.
+
+8.5 Pengaturan Sistem (menu Sistem > Pengaturan sistem)
+-------------------------------------------------------
+  - EMAIL TEKNIS: hal teknis (Drive hampir penuh, backup/arsip gagal,
+    pemicu mati, data diubah di luar aplikasi) dikirim ke email ini,
+    bukan ke lonceng. Tekan "Kirim email uji" untuk mencoba. Kalau
+    gagal, pesan dan cara memperbaikinya ditampilkan.
+  - Status pemicu otomatis dan ruang Google Drive.
+  - Batas angka (pengeluaran kas maksimal, jumlah kamar, bonus member,
+    dll.).
+  Email rekap bulanan juga dikirim otomatis setiap tanggal 1 jam 08.00.
+
+8.6 Memasang versi baru aplikasi (Apps Script)
+----------------------------------------------
+  1. Buka script.google.com > proyek Tri Putri.
+  2. Tempel isi Code.gs yang baru (dari GitHub, folder
+     apps-script-gabungan), lalu simpan.
+  3. Pilih fungsi "setup" > Jalankan. Kalau Google meminta izin,
+     centang "Pilih semua" lalu lanjutkan. Data tidak dihapus.
+  4. Deploy > Manage deployments > pensil > Version: New version >
+     Deploy. JANGAN membuat deployment baru (alamatnya akan berubah).
+  5. Muat ulang aplikasi di HP.
+  Kalau setup lupa dijalankan setelah pembaruan yang menambah kolom,
+  aplikasi menahan penyimpanan dan mengirim email teknis sampai setup
+  dijalankan.
+
+8.7 Superadmin lupa password atau HP hilang
+-------------------------------------------
+Buka editor Apps Script, jalankan fungsi "pulihkanSuperadmin". Kode
+aktivasi baru muncul di Execution log.
+
+
+=====================================================================
+9. ATURAN PENTING YANG WAJIB DIINGAT
+=====================================================================
+
+  1. Catat semuanya di aplikasi, saat itu juga.
+  2. Penjualan toko tetap di iPos. Aplikasi mencatat yang di luar iPos.
+  3. Setelah tutup kasir, catatan hari itu TERKUNCI. Perbaikan lewat
+     admin (buka ulang tutup kasir).
+  4. Setelah tanggal 5 bulan berikutnya, data bulan lalu TERKUNCI
+     selamanya (hanya bisa dilihat). Kalau baru ketahuan ada transaksi
+     bulan lalu yang terlewat, catat sebagai koreksi di hari ini dengan
+     keterangan tanggal aslinya.
+  5. Harga khusus, diskon, bonus member, dan selisih kasir WAJIB diberi
+     alasan.
+  6. Jangan pernah memberi tahu password ke siapa pun.
+  7. Selalu keluar dari HP/komputer bersama. Kalau lupa, keluarkan
+     lewat Akun Saya > Perangkat yang masuk.
+  8. JANGAN mengubah file Google Sheets atau Drive secara langsung.
+     Semua perubahan lewat aplikasi. Perubahan langsung akan ketahuan
+     di Cek Keamanan.
+
+
+=====================================================================
+10. KALAU ADA MASALAH (TANYA-JAWAB)
+=====================================================================
+
+T: Tampilan tidak berubah, atau data yang baru dicatat orang lain
+   belum muncul.
+J: Tekan tombol muat ulang (panah melingkar) di kanan atas. Kalau
+   masih, tutup aplikasi lalu buka lagi.
+
+T: Muncul "Sesi berakhir. Silakan masuk lagi."
+J: Kamu terlalu lama tidak memakai aplikasi, atau dikeluarkan dari
+   perangkat lain. Masuk lagi saja.
+
+T: Lupa mencatat transaksi kemarin.
+J: Pakai "Tanggal catatan" (catat susulan, bagian 3.5). Kalau kasir
+   tanggal itu sudah ditutup, minta admin membuka ulang dulu.
+
+T: Salah memasukkan angka.
+J: Hari yang sama dan kasir belum ditutup: ubah sendiri. Selain itu,
+   minta admin.
+
+T: Uang di laci tidak cocok saat tutup kasir.
+J: Cek dulu apakah ada transaksi yang lupa dicatat (transfer, tarik
+   tunai, bon, pengeluaran). Catat, lalu hasilnya akan berubah. Kalau
+   tetap tidak cocok, tulis penjelasannya di kolom selisih.
+
+T: Muncul "Aplikasi baru diperbarui dan setup belum dijalankan".
+J: Kabari superadmin untuk menjalankan setup di Apps Script.
+
+T: Cetak kwitansi menghasilkan halaman kosong atau ukurannya salah.
+J: Muat ulang aplikasi, lalu cetak lagi. Di dialog cetak, pastikan
+   ukuran kertas di printer sama dengan yang dipilih (F4/A4/A5).
+
+T: HP hilang.
+J: Dari HP/komputer lain, masuk lalu buka Akun Saya > Keluarkan
+   perangkat itu, lalu ganti password. Kalau tidak bisa masuk, minta
+   superadmin menekan Reset pada akunmu.
+
+T: Scan kartu member tidak bisa membuka kamera.
+J: Izinkan akses kamera di browser, atau ketik nomor member secara
+   manual.
+
+T: Ada yang terasa aneh atau salah hitung.
+J: Foto layarnya, catat jam dan apa yang dilakukan, lalu kirim ke
+   superadmin. Jangan coba memperbaiki dengan mengubah data
+   sembarangan.
+
+
+=====================================================================
+11. RUTINITAS HARIAN, MINGGUAN, BULANAN
+=====================================================================
+
+SETIAP HARI
+  Staff toko     : catat semua transaksi di luar iPos, bon, galon,
+                   pengeluaran kas.
+  Staff gym      : catat tamu, member, minuman, pengeluaran kas; tagih
+                   tamu yang belum bayar; ingatkan member yang hampir
+                   habis.
+  Staff homestay : check-in/check-out sesuai jadwal, catat pembayaran,
+                   rental motor, laundry; cek papan kamar pagi dan
+                   sore.
+  Admin          : tutup kasir toko (21.00) dan gym (22.00), cek lonceng
+                   dan kartu "Perlu perhatian" di Beranda.
+
+SETIAP MINGGU
+  Staff          : opname stok galon dan minuman gym.
+  Admin          : cek tamu homestay yang belum lunas, tamu gym yang
+                   belum bayar, dan bon pelanggan yang lama.
+  Otomatis       : backup database.
+
+SETIAP BULAN
+  Tanggal 1      : email rekap bulan lalu masuk ke email pemilik.
+  Tanggal 1-5    : admin melengkapi biaya operasional bulan lalu dan
+                   memastikan semua tutup kasir bulan lalu sudah beres.
+  Tanggal 5      : arsip otomatis. Sesudah ini data bulan lalu
+                   terkunci.
+  Superadmin     : cek Cek Keamanan (semua harus "Aman") dan Laporan
+                   Gabungan.
+
+SETIAP 3 BULAN
+  Superadmin     : unduh satu file backup dari Google Drive ke komputer
+                   (pengingatnya datang lewat email).
+
+
+---------------------------------------------------------------------
+Kalau ada pertanyaan, jangan ragu bertanya. Lebih baik bertanya
+daripada salah catat. Semoga aplikasi ini membuat kerja kita lebih
+mudah, rapi, dan tenang.
+
+Salam,
+Pemilik Tri Putri
+---------------------------------------------------------------------

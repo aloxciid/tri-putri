@@ -11,6 +11,8 @@ Tampilan di GitHub Pages (`docs/`), server di Google Apps Script (`apps-script/`
 | 4 | Homestay: papan kamar, kalender, reservasi tanpa bentrok, extend/pindah kamar, sewa motor, laundry, pembayaran, foto kamar, riwayat | Selesai |
 | 5 | Laporan gabungan: ringkasan bulanan dan tahunan ketiga unit, keadaan hari ini, grafik, unduh CSV, cetak/PDF | Selesai |
 
+Panduan pemakaian untuk semua peran (staff, admin, superadmin): [`PANDUAN-PENGGUNA.txt`](PANDUAN-PENGGUNA.txt).
+
 ## Cara pasang
 
 Lebih mudah lewat laptop. Pakai akun Google yang akan menyimpan semua data, dan aktifkan verifikasi 2 langkah di akun Google itu.
