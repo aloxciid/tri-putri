@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.29.0', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.29.1', user: null, halaman: {} };
   /** Pesan singkat kalau versi Code.gs (server) dan aplikasi berbeda. */
   A.pesanVersi = function (server, aplikasi) {
     var angka = function (v) { return String(v).split('.').map(function (x) { return Number(x) || 0; }); };
@@ -312,9 +312,13 @@
 
   // ---------- Password ----------
   var LEMAH = /(password|sandi|qwerty|asdf|admin|triputri|tri\.?putri|12345|11111|00000|abcde|bismillah|indonesia|lombok)/i;
-  /** Server tidak pernah menerima password asli, jadi kekuatannya diperiksa di sini. */
-  A.cekSandi = function (sandi, username) {
-    if (sandi.length < 10) return 'Password minimal 10 karakter.';
+  /**
+   * Server tidak pernah menerima password asli, jadi kekuatannya diperiksa di sini.
+   * Staff dan admin: bebas, minimal 6 karakter. Superadmin (ketat): minimal 10 karakter, huruf + angka/simbol, tidak mudah ditebak.
+   */
+  A.cekSandi = function (sandi, username, ketat) {
+    if (!ketat) return sandi.length < 6 ? 'Password minimal 6 karakter.' : '';
+    if (sandi.length < 10) return 'Password superadmin minimal 10 karakter.';
     if (!/[a-zA-Z]/.test(sandi) || !/[^a-zA-Z]/.test(sandi)) return 'Pakai gabungan huruf dan angka atau simbol.';
     if (LEMAH.test(sandi) || new Set(sandi).size < 6) return 'Password terlalu mudah ditebak.';
     if (username && sandi.toLowerCase().indexOf(username.toLowerCase()) !== -1) return 'Password tidak boleh memuat username.';

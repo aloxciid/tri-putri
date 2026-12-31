@@ -81,6 +81,14 @@ function buatAktivasi_(u) {
   return kode.replace(/(.{4})(?=.)/g, '$1-');
 }
 
+/**
+ * Password tidak pernah sampai ke server, jadi kekuatannya diperiksa aplikasi. Staff dan admin cukup 6 karakter; untuk superadmin aplikasi
+ * mengirim kuat: false kalau passwordnya tidak memenuhi aturan ketat (10 karakter, huruf + angka/simbol), dan server menolaknya.
+ */
+function cekSandiSuperadmin_(u, d) {
+  if (u.role === 'superadmin' && d.kuat === false) throw tolak_('Password superadmin minimal 10 karakter, gabungan huruf dan angka atau simbol, tidak memuat username, dan tidak mudah ditebak.');
+}
+
 function aksiAktivasi_(d) {
   var username = rapikanUsername_(d.username), kunci = cekKunci_(d.kunci);
   cekTerkunci_(username);
@@ -90,6 +98,7 @@ function aksiAktivasi_(d) {
   var cocok = sama_(hmac_('aktivasi', (u ? u.id : '-') + '|' + kode), u && u.aktivasiHash ? u.aktivasiHash : 'x');
   if (!u) throw salah;
   if (!cocok || u.aktif !== 'TRUE' || Number(u.aktivasiSampai) < Date.now()) { catatGagal_(u, 'kode aktivasi salah'); throw salah; }
+  cekSandiSuperadmin_(u, d);
   u.hash = hashKunci_(u, kunci);
   u.aktivasiHash = ''; u.aktivasiSampai = '';
   ubahBaris_('Users', u);
@@ -119,6 +128,7 @@ function aksiKonfirmasi_(d, sesi) {
 function aksiGantiPassword_(d, sesi) {
   var u = pastikanPassword_(sesi, d.kunci);
   if (cekKunci_(d.kunciBaru) === d.kunci) throw tolak_('Password baru harus berbeda dari yang lama.');
+  cekSandiSuperadmin_(u, d);
   u.salt = acakHex_().slice(0, 32);
   u.hash = hashKunci_(u, d.kunciBaru);
   ubahBaris_('Users', u);

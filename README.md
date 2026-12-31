@@ -305,6 +305,7 @@ Dirancang untuk sampai sekitar 45.000 baris per bulan. Database utama hanya meny
 ## Keamanan
 
 - Tidak ada password bawaan. Akun baru memakai kode sekali pakai (48 jam), dan pemiliknya membuat password sendiri.
+- Aturan password: staff dan admin bebas, minimal 6 karakter. Superadmin tetap ketat: minimal 10 karakter, gabungan huruf dan angka/simbol, tidak memuat username, dan tidak mudah ditebak. Karena password tidak pernah sampai ke server, aplikasi memeriksanya dan mengirim tanda `kuat`; server menolak password superadmin yang ditandai tidak kuat saat aktivasi dan ganti password.
 - Password tidak pernah dikirim. Browser mengolahnya dengan PBKDF2 300.000 putaran, lalu server menyimpan HMAC dengan salt per akun dan kunci rahasia yang terpisah dari database.
 - Verifikasi 2 langkah wajib untuk superadmin dan tersedia untuk semua role.
 - Salah 5 kali: terkunci 15 menit, lalu 1 jam, lalu 6 jam.

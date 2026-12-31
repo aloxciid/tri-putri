@@ -44,8 +44,10 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     await p.click('button:text-is("+ Daftar member baru")'); const d = p.locator('dialog').last();
     await d.getByLabel('Nama member').fill('Siti Rahmawati');
     await d.locator('button:text-is("Simpan")').click();
-    await d.locator('text=sudah terdaftar sebagai member No. 0043').waitFor();
-    await d.locator('button:text-is("Simpan")').click(); await p.waitForSelector('text=Tersimpan. Berlaku sampai');
+    // Dua jalur yang sama-sama benar: pencarian latar belum selesai -> ditolak sekali dengan penjelasan lalu Simpan lagi;
+    // atau sudah selesai sebelum Simpan diproses (HP lambat) -> formulir sudah mengenali member lama dan langsung memperpanjang
+    const jalur = await Promise.race([d.locator('text=sudah terdaftar sebagai member No. 0043').waitFor().then(() => 'tolak'), p.waitForSelector('text=Tersimpan. Berlaku sampai').then(() => 'simpan')]);
+    if (jalur === 'tolak') { await d.locator('button:text-is("Simpan")').click(); await p.waitForSelector('text=Tersimpan. Berlaku sampai'); }
     assert.strictEqual(m.ctx.bacaTabel_('Gym_Member').filter((x) => x.nama === 'Siti Rahmawati').length, 1);
     const k = m.ctx.bacaTabel_('Gym_Kunjungan').find((x) => x.nama === 'Siti Rahmawati'); assert.strictEqual(k.memberId, rows[2].id);
   });

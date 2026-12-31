@@ -41,14 +41,21 @@
       h('button.garis-tepi', { type: 'button', onclick: A.layarAktivasi }, A.ikon('tiket'), 'Aktivasi akun baru')], false, true);
   };
 
-  A.isianSandiBaru = function () {
+  /**
+   * Isian password baru. ketat: true = superadmin (aturan ketat), false = staff/admin (minimal 6), undefined = belum tahu (aktivasi):
+   * minimal 6 di sini, dan server menolak kalau akunnya superadmin tapi passwordnya tidak memenuhi aturan ketat.
+   * .ambil(username) -> Promise { kunci, kuat }.
+   */
+  A.isianSandiBaru = function (ketat) {
     var a = A.sandi({ autocomplete: 'new-password' }), b = A.sandi({ autocomplete: 'new-password' });
+    var bantu = ketat ? 'Minimal 10 karakter, gabungan huruf dan angka atau simbol.' : ketat === false ? 'Minimal 6 karakter.' : 'Minimal 6 karakter. Superadmin: minimal 10 karakter, gabungan huruf dan angka.';
     return {
-      el: [A.kolom('Password baru', a, 'Minimal 10 karakter, gabungan huruf dan angka.'), A.kolom('Ulangi password baru', b)],
+      el: [A.kolom('Password baru', a, bantu), A.kolom('Ulangi password baru', b)],
       ambil: function (username) {
-        var m = A.cekSandi(a.input.value, username) || (a.input.value !== b.input.value ? 'Kedua password tidak sama.' : '');
+        var m = A.cekSandi(a.input.value, username, ketat) || (a.input.value !== b.input.value ? 'Kedua password tidak sama.' : '');
         if (m) throw new Error(m);
-        return A.kunciSandi(a.input.value, username);
+        var kuat = !A.cekSandi(a.input.value, username, true);
+        return A.kunciSandi(a.input.value, username).then(function (k) { return { kunci: k, kuat: kuat }; });
       }
     };
   };
@@ -59,7 +66,7 @@
     layar('Aktivasi akun', 'Pakai kode dari superadmin, lalu buat password Anda sendiri.', [
       A.form([A.kolomIkon('Username', 'user', user), A.kolomIkon('Kode aktivasi', 'tiket', kode), baru.el], 'Aktifkan', function () {
         return Promise.resolve().then(function () { return baru.ambil(user.value); }).then(function (k) {
-          return A.api('aktivasi', { username: user.value, kode: kode.value, kunci: k });
+          return A.api('aktivasi', { username: user.value, kode: kode.value, kunci: k.kunci, kuat: k.kuat });
         }).then(function () { A.layarMasuk(); A.pesan('Akun aktif. Silakan masuk.'); });
       }), h('button.polos', { type: 'button', onclick: A.layarMasuk }, 'Kembali ke halaman masuk')], true);
   };

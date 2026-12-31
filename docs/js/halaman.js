@@ -559,7 +559,7 @@
   // ---------- Akun saya ----------
   P.saya = { nama: 'Akun Saya', sembunyi: true, urut: 90, isi: function () {
     return A.api('akunSaya').then(function (r) {
-      var lama = A.sandi({ autocomplete: 'current-password' }), baru = A.isianSandiBaru();
+      var lama = A.sandi({ autocomplete: 'current-password' }), baru = A.isianSandiBaru(A.user.role === 'superadmin');
       var nama = h('input', { required: true, maxlength: 40, value: r.user.nama, autocomplete: 'name' });
       var u = r.user, peran = (u.peran && u.peran.length ? u.peran : [u.role]);
       var inisial = u.nama.split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase();
@@ -582,7 +582,7 @@
           r.totpAktif && A.user.role !== 'superadmin' && A.form([], 'Matikan verifikasi 2 langkah', function () { return A.api('matikan2fa').then(segarkan); }, 'bahaya'),
           h('details.ganti-sandi', h('summary', 'Ganti password'), A.form([A.kolom('Password sekarang', lama), baru.el], 'Ganti password', function () {
             return Promise.all([A.kunciSandi(lama.input.value, A.user.username), Promise.resolve().then(function () { return baru.ambil(A.user.username); })])
-              .then(function (k) { return A.api('gantiPassword', { kunci: k[0], kunciBaru: k[1] }); })
+              .then(function (k) { return A.api('gantiPassword', { kunci: k[0], kunciBaru: k[1].kunci, kuat: k[1].kuat }); })
               .then(function () { A.pesan('Password diganti. Perangkat lain sudah dikeluarkan.'); segarkan(); });
           }))),
         h('section.kartu-ringkas.saya', judul('kasir', 'Perangkat yang masuk (' + r.sesi.length + ')'),

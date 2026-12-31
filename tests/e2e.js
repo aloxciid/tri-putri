@@ -30,7 +30,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await foto(hp, '1-masuk-hp');
   await hp.click('text=Aktivasi akun baru'); await hp.fill('[name=username]', a.user); await hp.getByLabel('Kode aktivasi').fill(a.kode);
   for (const i of [0, 1]) await hp.locator('.sandi input').nth(i).fill('admin12345');
-  await hp.click('button:text-is("Aktifkan")'); await hp.waitForSelector('text=terlalu mudah ditebak'); await foto(hp, '2-aktivasi-hp');
+  await hp.click('button:text-is("Aktifkan")'); await hp.waitForSelector('text=Password superadmin minimal 10 karakter'); // superadmin tetap ketat (ditolak server) await foto(hp, '2-aktivasi-hp');
   await hp.click('text=Kembali ke halaman masuk');
   const SB = 'Melati7Gunung'; await aktivasi(hp, a.user, a.kode, SB); await masuk(hp, a.user, SB);
   await hp.waitForSelector('text=Superadmin wajib'); await hp.click('button:text-is("Mulai")');

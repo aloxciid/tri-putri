@@ -123,8 +123,10 @@ Setelah itu ikon Tri Putri ada di layar HP-mu.
    AKTIVASI secara pribadi. Kode berlaku 48 jam dan hanya sekali pakai.
 2. Buka aplikasi, pilih "Aktivasi akun baru".
 3. Isi username dan kode aktivasi.
-4. Buat password-mu sendiri. Pilih password yang tidak mudah ditebak,
-   dan jangan beri tahu siapa pun, termasuk teman kerja.
+4. Buat password-mu sendiri, minimal 6 karakter. Bebas, tapi jangan
+   yang gampang ditebak orang lain (misalnya tanggal lahir), dan jangan
+   beri tahu siapa pun, termasuk teman kerja.
+   (Khusus superadmin: minimal 10 karakter, gabungan huruf dan angka.)
 5. Selesai. Mulai sekarang kamu masuk dengan username + password.
 
 Kalau kodenya sudah kedaluwarsa, minta superadmin membuat kode baru.
