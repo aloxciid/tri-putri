@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.29.1',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.29.2',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -1329,15 +1329,48 @@ function buatBackup_(user) {
 var TABEL_LATIHAN = ['Toko_Transaksi', 'Toko_Tutup', 'Toko_Pelanggan', 'Toko_Supplier', 'Toko_Opname', 'Gym_Kunjungan', 'Gym_Member', 'Gym_Mitra',
   'Gym_Penjualan', 'Gym_Opname', 'Gym_Tutup', 'Hs_Reservasi', 'Hs_Tambahan', 'Hs_Rental', 'Hs_Bayar', 'Kas', 'Biaya', 'Rekap_Bulanan', 'Notif'];
 
-// Reboot (d.semua): semua kecuali akun. Pengaturan usaha (harga, kamar, motor, paket, minuman, galon, mitra, bank, kop, jam closing,
+// Reboot (semua): semua kecuali akun. Pengaturan usaha (harga, kamar, motor, paket, minuman, galon, mitra, bank, kop, jam closing,
 // kategori biaya), daftar foto, dan daftar arsip ikut dipindah; yang tetap: akun, log keamanan, dan pengaturan sistem (email teknis, batas angka).
+// Reboot hanya dijalankan pemilik dari editor Apps Script (fungsi rebootAplikasi), tidak dari aplikasi.
 var ATUR_SISTEM = /^(sistem|migrasi)\./;
 function aksiKosongkanLatihan_(d, sesi) {
-  var semua = d.semua === true, kata = semua ? 'REBOOT' : 'KOSONGKAN';
-  if (String(d.konfirmasi || '').trim() !== kata) throw tolak_('Ketik ' + kata + ' (huruf besar) untuk melanjutkan.');
-  if (!semua && bacaTabel_('Arsip_Index').length) {
-    throw tolak_('Arsip bulanan sudah pernah berjalan, artinya aplikasi sudah dipakai sungguhan. Data tidak dikosongkan. Pakai Reboot kalau memang ingin mulai dari nol.');
+  if (String(d.konfirmasi || '').trim() !== 'KOSONGKAN') throw tolak_('Ketik KOSONGKAN (huruf besar) untuk melanjutkan.');
+  if (bacaTabel_('Arsip_Index').length) {
+    throw tolak_('Arsip bulanan sudah pernah berjalan, artinya aplikasi sudah dipakai sungguhan. Data tidak dikosongkan.');
   }
+  return kosongkan_(false, sesi);
+}
+
+/**
+ * REBOOT, dijalankan pemilik dari editor Apps Script: pilih fungsi rebootAplikasi lalu Run.
+ * Run pertama hanya menampilkan apa yang akan dikosongkan (tidak menghapus apa pun). Run kedua dalam 10 menit menjalankan reboot.
+ * Yang tetap: daftar akun (password, peran, perangkat), Log, email teknis, batas angka. Semua yang dipindah tersalin ke file LATIHAN di Drive
+ * (TRI PUTRI/Arsip/Latihan), dan database dibackup dulu.
+ */
+function rebootAplikasi() {
+  var siap = Number(props_().getProperty('REBOOT_SIAP') || 0);
+  if (!siap || Date.now() - siap > 10 * 60000) {
+    props_().setProperty('REBOOT_SIAP', String(Date.now()));
+    var n = {};
+    TABEL_LATIHAN.concat(['Foto', 'Arsip_Index']).forEach(function (t) { var j = bacaTabel_(t).length; if (j) n[t] = j; });
+    var pesan = 'REBOOT BELUM DIJALANKAN. Ini pemeriksaan dulu.\n' +
+      'Yang akan dipindah ke file LATIHAN di Drive: semua catatan toko, gym, homestay, member, bon, biaya, rekap, lonceng, daftar arsip, daftar foto, ' +
+      'dan semua pengaturan usaha (harga, stok, paket gym, mitra, kamar, motor, layanan, kop, bank, jam closing, kategori biaya).\n' +
+      'Jumlah baris sekarang: ' + (Object.keys(n).map(function (t) { return t + ' ' + n[t]; }).join(', ') || 'tidak ada data') + '.\n' +
+      'Yang tetap: daftar akun (password, peran, perangkat), Log, email teknis, batas angka.\n' +
+      'Kalau yakin, jalankan rebootAplikasi SEKALI LAGI dalam 10 menit.';
+    console.log(pesan);
+    return pesan;
+  }
+  props_().deleteProperty('REBOOT_SIAP');
+  var hasil = denganKunci_(function () { return kosongkan_(true, { u: 'SISTEM', k: 'apps-script', n: 'Pemilik (Apps Script)' }); });
+  var selesai = 'REBOOT SELESAI. ' + hasil.total + ' baris dipindah ke file ' + hasil.file + ' (TRI PUTRI/Arsip/Latihan). ' +
+    'Akun tetap; semua orang masuk dengan password lama. Isi ulang Pengaturan Toko, Gym, dan Homestay dari aplikasi.';
+  console.log(selesai);
+  return selesai;
+}
+
+function kosongkan_(semua, sesi) {
   buatBackup_(sesi); // jaga-jaga: salinan lengkap sebelum dikosongkan
   var nama = 'LATIHAN Tri Putri ' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HHmm');
   var ss = SpreadsheetApp.create(nama);

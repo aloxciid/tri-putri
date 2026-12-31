@@ -40,24 +40,34 @@ cek('uji coba November-Desember: pengaturan usaha diubah, transaksi di semua usa
   assert.ok(tabel('Arsip_Index').length >= 1, 'arsip pertama sudah berjalan');
 });
 
-cek('kosongkan biasa ditolak setelah arsip (menyarankan Reboot); reboot butuh REBOOT, superadmin, dan password', () => {
+cek('dari aplikasi: kosongkan ditolak setelah arsip, dan reboot tidak bisa (hanya lewat editor Apps Script)', () => {
   setJam('2026-12-31', '21:00'); masuk();
   sa = ok(api('masuk', { username: bos.user, kunci: KB, kode: totp(RS) })).token; ok(api('konfirmasi', { kunci: KB }, sa));
-  tolak(api('kosongkanLatihan', { konfirmasi: 'KOSONGKAN' }, sa), /Pakai Reboot/);
-  tolak(api('kosongkanLatihan', { konfirmasi: 'KOSONGKAN', semua: true }, sa), /Ketik REBOOT/);
-  assert.strictEqual(api('kosongkanLatihan', { konfirmasi: 'REBOOT', semua: true }, T.admin).ok, false, 'admin tidak boleh');
+  tolak(api('kosongkanLatihan', { konfirmasi: 'KOSONGKAN' }, sa), /sudah pernah berjalan/);
+  tolak(api('kosongkanLatihan', { konfirmasi: 'REBOOT', semua: true }, sa), /Ketik KOSONGKAN/);
+  tolak(api('kosongkanLatihan', { konfirmasi: 'KOSONGKAN', semua: true }, sa), /sudah pernah berjalan/);
+  assert.ok(tabel('Hs_Reservasi').length > 0 && tabel('Arsip_Index').length > 0, 'tidak ada yang dikosongkan');
 });
 
 cek('REBOOT: semua data dan pengaturan usaha pindah ke file LATIHAN; tetap: akun, log, email teknis', () => {
   const users = JSON.stringify(tabel('Users').map((u) => [u.username, u.role, u.unit, u.lokasi, u.akses]));
-  const x = ok(api('kosongkanLatihan', { konfirmasi: 'REBOOT', semua: true }, sa));
-  assert.ok(x.semua && x.total > 10, JSON.stringify(x));
+  // Run pertama di editor: hanya pemeriksaan, tidak ada yang berubah
+  const cekDulu = ctx.rebootAplikasi();
+  assert.match(cekDulu, /REBOOT BELUM DIJALANKAN[\s\S]*Hs_Reservasi 1[\s\S]*SEKALI LAGI dalam 10 menit/);
+  assert.ok(tabel('Hs_Reservasi').length === 1 && tabel('Pengaturan').some((r) => r.kunci === 'homestay.kamar'));
+  // Lebih dari 10 menit kemudian: dianggap pemeriksaan baru lagi
+  setJam('2026-12-31', '21:15'); assert.match(ctx.rebootAplikasi(), /REBOOT BELUM DIJALANKAN/); assert.strictEqual(tabel('Hs_Reservasi').length, 1);
+  // Run kedua dalam 10 menit: reboot berjalan
+  setJam('2026-12-31', '21:20'); const selesai = ctx.rebootAplikasi();
+  assert.match(selesai, /^REBOOT SELESAI\. \d+ baris dipindah ke file LATIHAN Tri Putri/);
+  const x = { file: selesai.match(/file (LATIHAN Tri Putri [^ ]+ \d+)/)[1] };
   ctx.TABEL_LATIHAN.concat(['Foto', 'Arsip_Index']).forEach((t) => assert.strictEqual(tabel(t).length, 0, t));
   assert.strictEqual(JSON.stringify(tabel('Users').map((u) => [u.username, u.role, u.unit, u.lokasi, u.akses])), users, 'akun tidak berubah');
   const sisaAtur = tabel('Pengaturan').map((r) => r.kunci);
   assert.ok(sisaAtur.every((k) => /^(sistem|migrasi)\./.test(k) || /\.(terakhir|dibukaUlang|bonIpos)$/.test(k)), sisaAtur.join(','));
   assert.strictEqual(ok(api('sistemAtur', {}, sa)).emailTeknis, 'teknis@contoh.test');
-  assert.ok(tabel('Log').some((l) => l.aksi === 'REBOOT'));
+  assert.ok(tabel('Log').some((l) => l.aksi === 'REBOOT' && l.username === 'apps-script'));
+  assert.strictEqual(ctx.rebootAplikasi().slice(0, 23), 'REBOOT BELUM DIJALANKAN', 'run berikutnya kembali ke pemeriksaan');
   // Salinan lengkap ada di file LATIHAN
   const id = Object.keys(gas.files).find((k) => gas.files[k].name === x.file && !gas.files[k].trashed); assert.ok(id, 'file LATIHAN ada');
   const ss = gas.files[id].ss;

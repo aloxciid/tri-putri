@@ -62,7 +62,7 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - **Opname bon** (halaman Bon Pelanggan, staff toko dan admin): isi total sisa piutang semua pelanggan dari laporan iPos. Opname pertama menjadi saldo awal. Berikutnya, selisih wajib dijelaskan dan tercatat (Toko_Opname, Log `TOKO_OPNAME_BON`), lalu saldo disamakan dengan iPos. Uang kasir tidak berubah. Beranda mengingatkan kalau belum pernah atau terakhir lebih dari 31 hari lalu.
 - Tutup Kasir menampilkan bon dan pelunasan iPos yang sudah dicatat hari itu, dengan tombol untuk menambahkannya.
 - Bon **atas nama** tetap tersedia (bon lama, sales yang setor belakangan) dan bon **tamu homestay** tetap ditagihkan ke kamar; keduanya tidak memengaruhi saldo bon iPos.
-- Kosongkan data latihan dan Reboot mengosongkan saldo bon iPos.
+- Kosongkan data latihan dan reboot (`rebootAplikasi`) mengosongkan saldo bon iPos.
 
 ## Gym
 
@@ -108,7 +108,7 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - **Pindah kamar kapan saja:** malam sebelum tanggal pindah tetap di kamar lama, tagihan tetap satu, harga lama dipertahankan kecuali dipilih harga kamar baru.
 - **Cari dan unduh CSV** di Riwayat Toko, Riwayat Gym, dan Riwayat Homestay.
 - **Kosongkan data latihan** (Arsip & Backup, superadmin): setelah staff mencoba dengan data pura-pura, semua catatan transaksi, member, tamu, bon, biaya, dan rekap dipindah ke file `LATIHAN` di Drive. Lonceng ikut dibersihkan. Akun, pengaturan, stok, foto, dan log tetap. Database dibackup dulu, perlu password dan mengetik `KOSONGKAN`, dan hanya bisa dipakai sebelum arsip bulanan pertama.
-- **Reboot** (pilihan kedua di kartu yang sama): semua kecuali akun. Selain data di atas, daftar arsip bulanan, daftar foto, dan semua pengaturan usaha (harga, stok, paket gym, mitra, kamar, motor, layanan, kop, bank, jam closing, kategori biaya) ikut dipindah ke file `LATIHAN`, lalu pengaturan kembali ke bawaan. Yang tetap: akun (password, peran, perangkat), Log, email teknis, dan batas angka. Perlu password dan mengetik `REBOOT`; tetap tersedia setelah arsip bulanan berjalan. Nomor kartu member mulai lagi dari 0001.
+- **Reboot** (semua kecuali akun) **hanya dari editor Apps Script**, tidak ada di aplikasi: pilih fungsi `rebootAplikasi` lalu Run. Run pertama hanya menampilkan (di Execution log) apa yang akan dikosongkan dan jumlah barisnya; tidak ada yang berubah. Run kedua **dalam 10 menit** menjalankan reboot. Selain data latihan, daftar arsip bulanan, daftar foto, dan semua pengaturan usaha (harga, stok, paket gym, mitra, kamar, motor, layanan, kop, bank, jam closing, kategori biaya) ikut dipindah ke file `LATIHAN`, lalu pengaturan kembali ke bawaan. Yang tetap: akun (password, peran, perangkat), Log, email teknis, dan batas angka. Database dibackup dulu; Log mencatat `REBOOT` oleh `apps-script`. Bisa juga setelah arsip bulanan berjalan. Nomor kartu member mulai lagi dari 0001.
 
 Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta izin baru (mengirim email atas nama Anda dan melihat alamat email akun) untuk email laporan bulanan.
 
@@ -353,8 +353,8 @@ node tests/mitra.test.js             # mitra gym: tamu mitra, paket bersama, tag
 node tests/e2e-mitra.js              # mitra gym di HP
 node tests/e2e-papan-pindah.js       # pindah ke kamar yang tamunya check-out hari ini: kedua tamu tampil di papan
 node tests/paket-hapus.test.js       # hapus paket gym: member aktif tetap, penjagaan paket 1 hari/mitra
-node tests/reboot.test.js            # reboot: hanya akun yang tersisa, aplikasi dipakai dari nol
-node tests/e2e-reboot.js             # reboot di HP
+node tests/reboot.test.js            # rebootAplikasi (editor): dua kali Run, hanya akun yang tersisa, aplikasi dipakai dari nol
+node tests/e2e-kosongkan.js          # kosongkan data latihan di HP (tanpa pilihan reboot)
 node tests/log-besar.test.js         # 300.000 baris log sebulan: catat, rantai, halaman Log, Cek Keamanan, arsip
 node tests/bon-ipos.test.js          # bon total iPos, saldo berjalan, opname bon, tutup kasir
 node tests/e2e-bon-ipos.js           # bon iPos dan opname bon di HP

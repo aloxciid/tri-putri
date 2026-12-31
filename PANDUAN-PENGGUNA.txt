@@ -689,12 +689,17 @@ backup. Log dikunci berantai sehingga tidak bisa diubah diam-diam.
     dikirim lewat email.
   - HITUNG ULANG REKAP: mencocokkan angka laporan dengan catatan
     aslinya. Hasil "Cocok" berarti aman.
-  - REBOOT (pilihan "Reboot: semua kecuali akun" di kartu Zona
-    berbahaya): semua data DAN semua pengaturan usaha (harga, paket,
+  - REBOOT (khusus pemilik, dari editor Apps Script, tidak ada di
+    aplikasi): semua data DAN semua pengaturan usaha (harga, paket,
     mitra, kamar, motor, galon, minuman, dll.) dipindah ke file
     LATIHAN di Drive. Yang tersisa hanya daftar akun (dengan password
-    masing-masing), log, dan email teknis. Ketik REBOOT lalu password.
-    Setelah itu isi ulang semua pengaturan dari awal.
+    masing-masing), log, dan email teknis. Caranya:
+      1. Buka script.google.com > proyek Tri Putri.
+      2. Pilih fungsi "rebootAplikasi" > Run. Ini baru pemeriksaan:
+         Execution log menampilkan apa yang akan dikosongkan.
+      3. Kalau yakin, Run "rebootAplikasi" SEKALI LAGI dalam 10 menit.
+         Log menulis "REBOOT SELESAI".
+    Setelah itu isi ulang semua pengaturan dari aplikasi.
   - KOSONGKAN DATA LATIHAN: dipakai sebelum mulai pemakaian sungguhan,
     setelah staff selesai mencoba. Semua catatan transaksi, member,
     tamu, bon, biaya, dan lonceng dipindah ke file LATIHAN di Drive.

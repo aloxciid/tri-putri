@@ -1,6 +1,6 @@
 'use strict';
-/* Reboot di HP (superadmin, halaman Arsip & Backup): pilihan "Data transaksi saja" / "Reboot: semua kecuali akun", ketik REBOOT,
-   password, lalu hanya akun yang tersisa. Foto: tests/out/reboot-*.png */
+/* Kosongkan data latihan di HP (superadmin, halaman Arsip & Backup): tidak ada pilihan Reboot di aplikasi (reboot hanya lewat fungsi
+   rebootAplikasi di editor Apps Script); ketik KOSONGKAN + password -> data pindah, akun dan pengaturan tetap. Foto: tests/out/kosongkan-*.png */
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { mulai } = require('./server');
@@ -29,27 +29,25 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   const cek = async (nama, fn) => { try { await fn(); n++; console.log('ok   ' + nama); } catch (e) { console.log('GAGAL ' + nama + ': ' + e.message.split('\n').slice(0, 3).join(' ')); await p.screenshot({ path: path.join(OUT, 'reboot-gagal.png'), fullPage: true }); await br.close(); tutup(); process.exit(1); } };
   const kartu = () => p.locator('section.kartu.latihan');
 
-  await cek('Arsip & Backup: dua pilihan; Reboot menjelaskan yang dipindah dan yang tetap; kata konfirmasi REBOOT', async () => {
+  await cek('Arsip & Backup: kartu Kosongkan data latihan saja, tanpa pilihan Reboot', async () => {
     await p.evaluate(() => A.buka('arsip')); await kartu().waitFor();
-    assert.match(await kartu().innerText(), /Data transaksi saja[\s\S]*Reboot: semua kecuali akun/);
-    assert.strictEqual(await kartu().locator('input[placeholder="KOSONGKAN"]').count(), 1);
-    await kartu().locator('input[value="semua"]').check({ force: true });
-    assert.match(await kartu().innerText(), /SEMUA pengaturan usaha[\s\S]*Tetap: daftar akun/);
-    assert.strictEqual(await kartu().getByPlaceholder('REBOOT').count(), 1);
-    await kartu().screenshot({ path: path.join(OUT, 'reboot-pilihan.png') });
+    const t = await kartu().innerText();
+    assert.match(t, /Kosongkan data latihan[\s\S]*Tetap: akun, harga, stok, kamar, paket, layanan, foto, dan log/);
+    assert.ok(!/reboot/i.test(t), 'tidak ada pilihan reboot di aplikasi');
+    assert.strictEqual(await kartu().locator('input[type=radio]').count(), 0);
+    await kartu().screenshot({ path: path.join(OUT, 'kosongkan-kartu.png') });
   });
-  await cek('ketik REBOOT + password -> selesai; hanya akun yang tersisa', async () => {
-    await kartu().getByPlaceholder('REBOOT').fill('REBOOT');
+  await cek('ketik KOSONGKAN + password -> data latihan pindah; akun dan pengaturan (kamar, mitra) tetap', async () => {
+    await kartu().getByPlaceholder('KOSONGKAN').fill('KOSONGKAN');
     await kartu().locator('button[type=submit]').click();
     const pw = p.getByLabel('Password Anda'); await pw.waitFor(); await pw.fill(SB); await p.click('dialog button:text-is("Lanjutkan")');
-    await p.locator('dialog[open] h2:has-text("Aplikasi sudah di-reboot")').waitFor({ timeout: 30000 });
-    assert.match(await p.locator('dialog[open]').innerText(), /Pengaturan Homestay: kamar/);
-    await p.screenshot({ path: path.join(OUT, 'reboot-selesai.png') });
+    await p.locator('dialog[open] h2:has-text("Data latihan sudah dikosongkan")').waitFor({ timeout: 30000 });
+    assert.match(await p.locator('dialog[open]').innerText(), /Opname bon/);
     assert.strictEqual(JSON.stringify(ctx.bacaTabel_('Users').map((u) => [u.username, u.role])), users);
-    ['Gym_Member', 'Gym_Kunjungan', 'Foto', 'Arsip_Index'].forEach((t) => assert.strictEqual(ctx.bacaTabel_(t).length, 0, t));
-    assert.strictEqual(ctx.aturGym_('mitra').length, 0); assert.strictEqual(ctx.ambilAtur_('homestay.kamar', []).length, 0);
+    ['Gym_Member', 'Gym_Kunjungan'].forEach((t) => assert.strictEqual(ctx.bacaTabel_(t).length, 0, t));
+    assert.strictEqual(ctx.aturGym_('mitra').length, 1); assert.strictEqual(ctx.ambilAtur_('homestay.kamar', []).length, 1);
   });
   assert.deepStrictEqual(galat, []);
   await br.close(); tutup();
-  console.log(n + ' pengujian tampilan reboot lulus');
+  console.log(n + ' pengujian tampilan kosongkan data latihan lulus');
 })().catch((e) => { console.error(e); process.exit(1); });
