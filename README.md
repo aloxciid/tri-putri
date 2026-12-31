@@ -198,6 +198,13 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 - **Sales yang setor belakangan (misalnya sales rokok):** catat **Bon pelanggan** atas namanya senilai barang yang di-scan saat dia mengambil barang, lalu **Bayar bon** (tunai dan/atau TF) saat dia menyetor. Jangan dicatat lagi sebagai Penjualan TF/QRIS.
 
+## Gym: menghapus paket
+
+- Paket member yang tidak dijual lagi (misalnya 1/2/3 Week Pass) dihapus dengan tombol × di Pengaturan Gym > Paket & harga, lalu Simpan paket.
+- Member yang masih aktif dengan paket itu tetap aktif sampai tanggal berakhirnya; riwayat dan laporan tetap menulis nama paket lamanya. Saat perpanjang, pilih paket yang masih ada.
+- Paket 1 hari (tamu harian) dan paket member terakhir tidak bisa dihapus; paket yang dipakai paket bersama mitra harus diganti dulu di tab Mitra.
+- Catatan lama dengan paket yang sudah dihapus tidak berganti paket diam-diam: mengubahnya ditolak dengan penjelasan (hapus lalu catat ulang kalau perlu).
+
 ## Gym: harga khusus
 
 - **Tamu harian dan member**: kolom Harga terisi harga paket menurut kategori. Boleh diubah (diskon, pelajar, keluarga, promo); kalau berbeda dari harga normal, **alasan wajib** dan tercatat di Log beserta harga normalnya. Masa aktif member tidak berubah.
@@ -334,6 +341,7 @@ node tests/e2e-admin-hs-lokasi.js    # admin Gym + Homestay lokasi gym di HP
 node tests/mitra.test.js             # mitra gym: tamu mitra, paket bersama, tagihan, bayar, arsip
 node tests/e2e-mitra.js              # mitra gym di HP
 node tests/e2e-papan-pindah.js       # pindah ke kamar yang tamunya check-out hari ini: kedua tamu tampil di papan
+node tests/paket-hapus.test.js       # hapus paket gym: member aktif tetap, penjagaan paket 1 hari/mitra
 node tests/e2e-sibuk.js             # server diperlambat, tombol diketuk dua kali: satu permintaan; lonceng latar tidak menahan
 node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
 node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)

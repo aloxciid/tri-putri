@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.27.1',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.27.2',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -2390,7 +2390,7 @@ function aksiGymSimpan_(d, sesi) {
   var alasan = lama ? alasanAdmin_(d, sesi, lama.oleh === sesi.u && lama.tanggal === hari) : '';
   var kategori = cekPilihan_(d.kategori, Object.keys(GYM_KATEGORI), 'Kategori tamu');
   var p = aturGym_('paket').filter(function (x) { return x.id === String(d.paket); })[0];
-  if (!p) throw tolak_('Pilih paket.');
+  if (!p) throw tolak_(lama && lama.paket === String(d.paket) ? 'Paket ' + lama.paketNama + ' sudah dihapus dari Pengaturan Gym, jadi catatan ini tidak bisa diubah. Hapus lalu catat ulang dengan paket yang ada.' : 'Pilih paket.');
   // Mitra: tamu mitra (pola 1, dibayar mitra per kunjungan) atau paket bersama (pola 2, bagian mitra)
   var mitra = null, paketMitra = null;
   if (d.mitra) {
@@ -2751,6 +2751,14 @@ function aksiGymSimpanAtur_(d, sesi) {
       return { id: ada ? ada.id : 'p' + acakHex_().slice(0, 8), nama: nama, jenis: jenis, n: n, harga: harga };
     });
     if (!baru.some(satuHari_)) throw tolak_('Harus ada satu paket 1 hari untuk tamu harian.');
+    if (!baru.some(function (x) { return !satuHari_(x); })) throw tolak_('Harus ada minimal satu paket member.');
+    // Paket yang dihapus: tidak boleh masih dipakai paket bersama mitra
+    lama.forEach(function (x) {
+      if (baru.some(function (y) { return y.id === x.id; })) return;
+      ubah.push('hapus paket ' + x.nama);
+      var m = mitraGym_().filter(function (mt) { return (mt.paket || []).some(function (b) { return b.paket === x.id; }); });
+      if (m.length) throw tolak_(x.nama + ' dipakai paket bersama ' + m.map(function (mt) { return mt.nama; }).join(', ') + '. Ganti dulu di tab Mitra.');
+    });
     setAtur_('gym.paket', baru);
   }
   if (d.barang) setAtur_('gym.barang', aturBarang_(aturGym_('barang'), d.barang, 'barang', ubah));

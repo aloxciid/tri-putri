@@ -593,6 +593,9 @@ itu mendapat pemberitahuan di lonceng.
 7.10 Pengaturan Gym (Gym > Pengaturan)
 --------------------------------------
   - Paket dan harga per kategori (Foreigner, Local, KITAS/KITAB).
+    Paket yang tidak dijual lagi: tekan × di paketnya, lalu "Simpan
+    paket". Member yang masih aktif dengan paket itu tetap aktif sampai
+    tanggal berakhirnya. Paket 1 hari (tamu harian) tidak bisa dihapus.
   - Minuman & barang: harga jual, harga modal (= harga scan iPos toko),
     satuan, kemasan (box/pack), dan stok.
   - Jam closing gym dan UANG LACI GYM AWAL (modal kembalian di laci

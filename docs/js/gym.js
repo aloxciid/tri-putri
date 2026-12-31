@@ -95,7 +95,9 @@
       if (gp0) BUNDEL.push({ kunci: 'B:' + t.mitra + ':' + t.paketMitra, m: { id: t.mitra, nama: t.mitraNama }, b: { id: t.paketMitra, nama: t.paketNama, harga: t.hargaNormal, bagian: t.bagianMitra }, p: gp0 });
     }
     var awalPaket = t.paketMitra ? 'B:' + t.mitra + ':' + t.paketMitra : t.paket || (paketMember[paketMember.length - 1] || {}).id;
-    var paket = A.pilihan({ required: true }, paketMember.map(function (p) { return [p.id, p.nama + ' (' + lamaPaket(p) + ')']; })
+    // Ubah catatan lama yang paketnya sudah dihapus: paketnya tetap tertulis (tidak diganti diam-diam ke paket lain)
+    var paketHilang = t.id && !t.paketMitra && !paketMember.some(function (p) { return p.id === t.paket; }) ? [[t.paket, t.paketNama + ' (sudah dihapus)']] : [];
+    var paket = A.pilihan({ required: true }, paketHilang.concat(paketMember.map(function (p) { return [p.id, p.nama + ' (' + lamaPaket(p) + ')']; }))
       .concat(BUNDEL.map(function (x) { return [x.kunci, 'Paket bersama: ' + x.b.nama + ' · ' + x.m.nama + ' (' + lamaPaket(x.p) + ')']; })), awalPaket);
     var pilih = function () {
       var x = BUNDEL.filter(function (y) { return y.kunci === paket.value; })[0];
@@ -185,7 +187,7 @@
     }));
     function simpanMember() {
       var pl = pilih();
-      var kirim = Object.assign({ id: t.id, memberId: member ? member.id : '', nama: member ? '' : cari.value.trim(), hp: hp.value, kategori: kat.nilai(), paket: pl.p.id,
+      var kirim = Object.assign({ id: t.id, memberId: member ? member.id : '', nama: member ? '' : cari.value.trim(), hp: hp.value, kategori: kat.nilai(), paket: pl.p ? pl.p.id : paket.value,
         mitra: pl.bundel ? pl.bundel.m.id : '', paketMitra: pl.bundel ? pl.bundel.b.id : '',
         mulai: mulai.value, bonus: Number(bonus.value) || 0, bonusAlasan: alasan.value, catatan: catatan.value, tanggal: tglBayar ? tglBayar.nilai() : undefined,
         harga: isianHarga.nilai(), alasanHarga: isianHarga.alasan() }, kirimBayar(bayar.nilai()));
@@ -914,8 +916,17 @@
           jenis: A.pilihan({ 'aria-label': 'Satuan' }, [['hari', 'hari'], ['bulan', 'bulan']], p.jenis), harga: {} };
         kat.forEach(function (k) { o.harga[k] = A.uang({ required: true, 'aria-label': 'Harga ' + d.kategori[k] + (p.nama ? ' ' + p.nama : '') }, p.harga[k]); });
         o.el = h('div.galon-baris.paket-gym', A.kolom('Nama paket', o.nama), h('div.kolom.kolom-lama', h('span', 'Lama'), h('div.lama', o.n, o.jenis)),
-          kat.map(function (k) { return A.kolom(d.kategori[k], o.harga[k]); }), baru && batal(paket, o));
+          kat.map(function (k) { return A.kolom(d.kategori[k], o.harga[k]); }), baru ? batal(paket, o) : !satuHari(p) && hapusPaket(p, o));
         return o;
+      };
+      // Paket lama yang tidak dijual lagi: dihapus dari pilihan. Member yang masih aktif dengan paket itu tidak berubah.
+      var hapusPaket = function (p, o) {
+        return h('button.hapus-baris', { type: 'button', 'aria-label': 'Hapus paket ' + p.nama, title: 'Hapus paket', onclick: function () {
+          var dipakai = (d.mitra || []).filter(function (m) { return (m.paket || []).some(function (b) { return b.paket === p.id; }); });
+          if (dipakai.length) { A.pesan(p.nama + ' dipakai paket bersama ' + dipakai.map(function (m) { return m.nama; }).join(', ') + '. Ganti dulu di tab Mitra.', true); return; }
+          A.yakin('Hapus ' + p.nama + '?', p.nama + ' tidak muncul lagi saat daftar/perpanjang member. Member yang masih aktif dengan paket ini tetap aktif sampai tanggal berakhirnya, dan riwayatnya tetap tersimpan. Perubahan tersimpan setelah Anda menekan Simpan paket.', 'Hapus', true)
+            .then(function (ya) { if (ya) { paket.splice(paket.indexOf(o), 1); o.el.remove(); } });
+        } }, '×');
       };
       paket = d.paket.map(barisPaket);
       var wadahPaket = h('div.galon-atur', paket.map(function (o) { return o.el; }));

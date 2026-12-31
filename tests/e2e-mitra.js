@@ -53,6 +53,29 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     assert.strictEqual(JSON.stringify([mt[1].paket[0].harga, mt[1].paket[0].bagian]), '[500000,200000]');
   });
 
+  await cek('Pengaturan Gym, Paket: 1 Time Pass tanpa tombol hapus; hapus 1/2/3 Week Pass lalu simpan', async () => {
+    await bukaTab(p, 'Paket');
+    const tab = p.locator('.tab-panel:not([hidden])');
+    const baris = async (nama) => {
+      const semua = tab.locator('.paket-gym'), n = await semua.count();
+      for (let i = 0; i < n; i++) if (await semua.nth(i).locator('input[aria-label="Nama paket"]').inputValue() === nama) return semua.nth(i);
+      return null;
+    };
+    assert.strictEqual(await (await baris('1 Time Pass')).locator('.hapus-baris').count(), 0, 'paket 1 hari tidak bisa dihapus');
+    const minggu = m.ctx.aturGym_('paket').filter((x) => x.jenis === 'hari' && x.n > 1).map((x) => x.nama);
+    assert.ok(minggu.length >= 1, 'ada paket mingguan bawaan');
+    for (const nama of minggu) {
+      await (await baris(nama)).locator('.hapus-baris').click();
+      await dlg().locator('button:text-is("Hapus")').click();
+      await dlg().waitFor({ state: 'detached' }).catch(() => {}); await p.waitForTimeout(200);
+      assert.strictEqual(await baris(nama), null, nama + ' hilang dari daftar');
+    }
+    await p.screenshot({ path: path.join(OUT, 'mitra-paket-hapus.png'), fullPage: true });
+    await tab.locator('button:text-is("Simpan paket")').click(); await p.waitForSelector('text=Pengaturan disimpan.');
+    const sisa = m.ctx.aturGym_('paket').map((x) => x.nama);
+    minggu.forEach((nama) => assert.ok(!sisa.includes(nama), nama + ' terhapus'));
+  });
+
   const staf = await buka('dewi.gym', 'Bunga9Sawah'); p = staf.p;
   await cek('Kasir Gym (staff): tombol tamu mitra; catat tamu hostel; tampil "Ditagihkan ke", tanpa Kwitansi, tidak menambah pendapatan', async () => {
     await bukaHalaman(p, 'Kasir Gym');
