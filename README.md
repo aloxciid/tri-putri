@@ -212,6 +212,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 - Member boleh didaftarkan atau diperpanjang dengan tanggal mulai di masa depan (misalnya daftar 1 Januari, mulai 28 Januari). Gym_Member menyimpan `mulai` (awal masa aktif yang sedang atau akan berjalan; kosong = sudah mulai).
 - Sebelum tanggal mulai: Daftar member, detail, dan scan kartu menampilkan **Belum mulai, mulai 28 Jan, 7 hari** (sisa = lama paket, bukan dihitung dari hari ini); scan menyatakan belum boleh masuk; tidak dihitung "member aktif" di Beranda. Perpanjangan menyambung setelah tanggal berakhirnya.
+- Detail member (Daftar member) punya tombol Ubah dan Hapus di riwayat paket, dengan aturan yang sama seperti di Kasir Gym (staff: catatannya sendiri di hari yang sama; admin dengan alasan).
 - Formulir member tidak lagi mengembalikan tanggal mulai ke hari ini ketika pencarian member lama di latar selesai belakangan.
 - Setup (v2.30.0) mengisi `mulai` untuk member yang paketnya sudah tercatat dan mulainya nanti.
 

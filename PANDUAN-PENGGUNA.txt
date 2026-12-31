@@ -393,6 +393,9 @@ PAKET BERSAMA (misalnya gym + sasana tinju):
   - SCAN KARTU: tombol "Scan kartu" > arahkan kamera ke QR di kartu.
     Status member langsung tampil (AKTIF + sisa hari, atau SUDAH
     HABIS). Kalau kamera bermasalah, ketik nomor membernya.
+  - SALAH TANGGAL MULAI ATAU PAKET: ketuk member, lalu di "Riwayat
+    paket" tekan Ubah (atau Hapus). Staff: catatannya sendiri di hari
+    yang sama; setelah itu admin, dengan alasan.
   - PAKET YANG MULAINYA NANTI (misalnya daftar 1 Januari, mulai 28
     Januari): sampai tanggal mulainya tampil "Belum mulai, mulai 28 Jan,
     7 hari", dan saat scan kartu "BELUM MULAI": belum boleh masuk.

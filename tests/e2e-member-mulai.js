@@ -48,6 +48,23 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     await p.screenshot({ path: path.join(OUT, 'member-mulai-detail.png') });
     await dlg().locator('.dialog-kepala button').click();
   });
+  await cek('salah tanggal mulai: Daftar member > detail > riwayat paket > Ubah > ganti tanggal mulai > Simpan', async () => {
+    const baru = ctx.geserHari_(hari, 10), baruAkhir = ctx.geserHari_(hari, 16);
+    await p.locator('li.member-baris:has-text("Ana Nanti")').click();
+    const ubah = dlg().locator('ul.catatan-daftar li.catatan button:text-is("Ubah")'); await ubah.waitFor();
+    assert.strictEqual(await dlg().locator('ul.catatan-daftar li.catatan button:text-is("Hapus")').count(), 1);
+    await p.screenshot({ path: path.join(OUT, 'member-mulai-ubah.png') });
+    await ubah.click();
+    await p.locator('dialog[open] h2:text-is("Ubah paket member")').waitFor();
+    await dlg().getByLabel('Tanggal mulai').fill(baru); await dlg().getByLabel('Tanggal mulai').dispatchEvent('change');
+    await dlg().locator('button:text-is("Simpan")').click(); await p.waitForSelector('text=Berlaku sampai');
+    const mb = ctx.bacaTabel_('Gym_Member').find((x) => x.nama === 'Ana Nanti');
+    assert.deepStrictEqual([mb.mulai, mb.sampai], [baru, baruAkhir], 'tanggal mulai dan berakhir ikut berubah');
+    assert.strictEqual(ctx.bacaTabel_('Gym_Kunjungan').filter((x) => x.memberId === mb.id).length, 1, 'tidak membuat paket baru');
+    await bukaHalaman(p, 'Member Gym'); await p.locator('li.member-baris:has-text("Ana Nanti")').click();
+    assert.match(await dlg().locator('.status-member').innerText(), /Belum mulai · mulai .*, 7 hari/);
+    await dlg().locator('.dialog-kepala button').click();
+  });
   await cek('Scan kartu (ketik nomor): BELUM MULAI, belum boleh masuk', async () => {
     await p.click('button.scan-kartu'); await p.waitForSelector('h1:text-is("Scan Kartu Member")');
     await p.click('summary:has-text("Ketik nomor member")'); await p.getByLabel('Nomor member').fill(nomor); await p.click('button:text-is("Cari member")');

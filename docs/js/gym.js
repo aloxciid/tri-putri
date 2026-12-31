@@ -434,7 +434,16 @@
         } }, 'Kartu member'),
         m.hp && A.tombolWa(m.aktif && m.sisa > 3 ? 'WhatsApp' : 'Ingatkan', m.hp, function () { return m.aktif && m.sisa > 3 ? 'Halo ' + m.nama + ', ' : pengingatGym(m); })),
       h('h3', 'Riwayat paket (' + (m.riwayat || []).length + ')'),
-      A.daftarCari({ data: m.riwayat, kelas: 'ul.daftar.catatan-daftar', per: 5, kosong: 'Riwayat lama sudah diarsip.', baris: function (t) { return barisKunjungan(t, null, { tanggal: true, hp: m.hp, tanpaNama: true }); } }),
+      A.daftarCari({ data: m.riwayat, kelas: 'ul.daftar.catatan-daftar', per: 5, kosong: 'Riwayat lama sudah diarsip.', baris: function (t) {
+        var li = barisKunjungan(t, null, { tanggal: true, hp: m.hp, tanpaNama: true });
+        // Ubah / hapus paket dari sini juga (misalnya tanggal mulai salah), dengan aturan yang sama seperti di Kasir Gym
+        if (t.bolehUbah && !terkunciMitra(t)) li.querySelector('.aksi').append(
+          h('button', { type: 'button', onclick: function () {
+            dlg.close(); A.tunggu(function () { return A.api('gymHariIni').then(function (x) { formMember(x, { ubah: t }); }); });
+          } }, 'Ubah'),
+          h('button', { type: 'button', onclick: function () { dlg.close(); hapusKunjungan(t); } }, 'Hapus'));
+        return li;
+      } }),
       h('details', h('summary', 'Ubah data member'), A.form([A.kolom('Nama', nama), A.kolom('Nomor HP', hp), A.kolom('Catatan', catatan)], 'Simpan', function () {
         return A.api('gymUbahMember', { id: m.id, nama: nama.value, hp: hp.value, catatan: catatan.value }).then(function () { dlg.close(); A.pesan('Tersimpan.'); segarkan(); });
       }))));
