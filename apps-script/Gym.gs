@@ -348,6 +348,7 @@ function aksiGymLunas_(d, sesi) {
   k.status = 'lunas'; k.metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'); k.dibayar = hariIni_(); k.diubah = sekarangIso_();
   k.tutup = k.metode === 'tunai' ? '' : '-'; // uang tunainya masuk tutup kasir gym hari ini
   ubahBaris_('Gym_Kunjungan', k);
+  segarkanRekapGymArsip_([k]);
   catat_(sesi, 'GYM_LUNAS', k.paketNama + ' ' + k.nama + ' ' + rp_(Number(k.harga)) + ' (' + (k.metode === 'tf' ? 'transfer' : 'tunai') + '), dicatat ' + k.tanggal);
   return {};
 }
@@ -526,6 +527,21 @@ REKAP_ULANG.gym = function (bulan, ss) {
   return rekapGym_(gabung('Gym_Kunjungan'), gabung('Gym_Penjualan'));
 };
 SETELAH_ARSIP.push(function (bulan, ss) { simpanRekap_(bulan, 'gym', REKAP_ULANG.gym(bulan, ss)); });
+
+/**
+ * Pelunasan belakangan (tamu belum bayar, atau tamu mitra yang dibayar mitra) untuk kunjungan di bulan yang sudah diarsip:
+ * rekap gym bulan itu dihitung ulang saat itu juga (arsip + database utama), supaya grafik dan rekap tahunan langsung benar,
+ * tidak menunggu arsip bulan berikutnya.
+ */
+function segarkanRekapGymArsip_(kunjungan) {
+  var bulan = {};
+  kunjungan.forEach(function (k) { bulan[String(k.tanggal).slice(0, 7)] = true; });
+  var idx = bacaTabel_('Arsip_Index');
+  Object.keys(bulan).forEach(function (b) {
+    var x = idx.filter(function (r) { return r.bulan === b; })[0];
+    if (x) simpanRekap_(b, 'gym', REKAP_ULANG.gym(b, bukaSS_(x.fileId)));
+  });
+}
 
 /** Kunjungan dan penjualan satu bulan: arsip bulan itu (kalau ada) + database utama. */
 function dataGymBulan_(bulan) {

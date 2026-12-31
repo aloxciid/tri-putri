@@ -199,10 +199,13 @@ function masalahTeknis_(lengkap) {
       m.push({ kode: 'galat_' + p.fn, judul: p.nama + ' gagal pada percobaan terakhir', isi: 'Percobaan ' + waktuTeks_(p.terakhirGagal) + ' gagal: ' + p.galat + '. Akan dicoba lagi di jadwal berikutnya.' });
     }
   });
-  // Arsip: bulan yang sudah lewat (sebelum bulan lalu) belum diarsip, atau bulan lalu belum diarsip setelah tanggal arsip + 1
+  // Arsip: bulan yang sudah lewat (sebelum bulan lalu) belum diarsip, atau bulan lalu belum diarsip setelah tanggal arsip + 1.
+  // Bulan yang SUDAH diarsip tapi punya catatan susulan (misalnya tamu mitra yang dibayar hostel tanggal 10, atau tamu yang dilunasi
+  // belakangan) bukan terlambat: catatan itu ikut ke file arsip bulannya pada arsip berikutnya.
   try {
+    var sudah = {}; bacaTabel_('Arsip_Index').forEach(function (r) { sudah[r.bulan] = true; });
     var siap = bulanSiapArsip_(), lalu = geserBulan_(bulanIni_(), -1), tgl = Number(hariIni_().slice(8, 10));
-    var telat = siap.filter(function (b) { return b < lalu || (b === lalu && tgl > APP.TANGGAL_ARSIP + 1); });
+    var telat = siap.filter(function (b) { return !sudah[b] && (b < lalu || (b === lalu && tgl > APP.TANGGAL_ARSIP + 1)); });
     if (telat.length) m.push({ kode: 'arsip_' + telat.join('_'), judul: 'Arsip bulanan terlambat',
       isi: 'Bulan ' + telat.join(', ') + ' seharusnya sudah diarsip tanggal ' + APP.TANGGAL_ARSIP + '. Buka aplikasi, menu Arsip & Backup, lalu tekan Arsipkan sekarang. Kalau gagal, lihat menu Eksekusi di Apps Script.' });
   } catch (e) { m.push({ kode: 'arsip_cek', judul: 'Arsip tidak bisa diperiksa', isi: String(e && e.message || e) }); }

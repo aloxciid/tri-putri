@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.29.2', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.29.3', user: null, halaman: {} };
   /** Pesan singkat kalau versi Code.gs (server) dan aplikasi berbeda. */
   A.pesanVersi = function (server, aplikasi) {
     var angka = function (v) { return String(v).split('.').map(function (x) { return Number(x) || 0; }); };

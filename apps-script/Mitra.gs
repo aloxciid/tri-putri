@@ -105,6 +105,7 @@ function aksiGymMitraTerima_(d, sesi) {
   var metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), kini = sekarangIso_();
   rows.forEach(function (k) { k.status = 'lunas'; k.metode = metode; k.dibayar = hari; k.tutup = metode === 'tunai' ? '' : '-'; k.diubah = kini; });
   ubahBanyak_('Gym_Kunjungan', rows);
+  segarkanRekapGymArsip_(rows); // kunjungan bulan yang sudah diarsip: rekapnya langsung benar
   tambahBaris_('Gym_Mitra', [{ id: 'Q' + Date.now().toString(36) + acakHex_().slice(0, 6), mitra: m.id, mitraNama: m.nama, tanggal: hari, jenis: 'bayar_masuk', jumlah: String(total),
     kunjungan: '', nama: rows.length + ' kunjungan s.d. ' + sampai, metode: metode, catatan: cekTeks_(d.catatan, 'Catatan', 200), oleh: sesi.u, olehNama: sesi.n, dibuat: kini }]);
   catat_(sesi, 'GYM_MITRA_TERIMA', m.nama + ': ' + rows.length + ' kunjungan s.d. ' + sampai + ' = ' + rp_(total) + (metode === 'tf' ? ' (transfer)' : ' (tunai, masuk laci gym)'));

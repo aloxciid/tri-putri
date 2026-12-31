@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.29.2',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.29.3',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -2572,6 +2572,7 @@ function aksiGymLunas_(d, sesi) {
   k.status = 'lunas'; k.metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'); k.dibayar = hariIni_(); k.diubah = sekarangIso_();
   k.tutup = k.metode === 'tunai' ? '' : '-'; // uang tunainya masuk tutup kasir gym hari ini
   ubahBaris_('Gym_Kunjungan', k);
+  segarkanRekapGymArsip_([k]);
   catat_(sesi, 'GYM_LUNAS', k.paketNama + ' ' + k.nama + ' ' + rp_(Number(k.harga)) + ' (' + (k.metode === 'tf' ? 'transfer' : 'tunai') + '), dicatat ' + k.tanggal);
   return {};
 }
@@ -2750,6 +2751,21 @@ REKAP_ULANG.gym = function (bulan, ss) {
   return rekapGym_(gabung('Gym_Kunjungan'), gabung('Gym_Penjualan'));
 };
 SETELAH_ARSIP.push(function (bulan, ss) { simpanRekap_(bulan, 'gym', REKAP_ULANG.gym(bulan, ss)); });
+
+/**
+ * Pelunasan belakangan (tamu belum bayar, atau tamu mitra yang dibayar mitra) untuk kunjungan di bulan yang sudah diarsip:
+ * rekap gym bulan itu dihitung ulang saat itu juga (arsip + database utama), supaya grafik dan rekap tahunan langsung benar,
+ * tidak menunggu arsip bulan berikutnya.
+ */
+function segarkanRekapGymArsip_(kunjungan) {
+  var bulan = {};
+  kunjungan.forEach(function (k) { bulan[String(k.tanggal).slice(0, 7)] = true; });
+  var idx = bacaTabel_('Arsip_Index');
+  Object.keys(bulan).forEach(function (b) {
+    var x = idx.filter(function (r) { return r.bulan === b; })[0];
+    if (x) simpanRekap_(b, 'gym', REKAP_ULANG.gym(b, bukaSS_(x.fileId)));
+  });
+}
 
 /** Kunjungan dan penjualan satu bulan: arsip bulan itu (kalau ada) + database utama. */
 function dataGymBulan_(bulan) {
@@ -2959,6 +2975,7 @@ function aksiGymMitraTerima_(d, sesi) {
   var metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar'), kini = sekarangIso_();
   rows.forEach(function (k) { k.status = 'lunas'; k.metode = metode; k.dibayar = hari; k.tutup = metode === 'tunai' ? '' : '-'; k.diubah = kini; });
   ubahBanyak_('Gym_Kunjungan', rows);
+  segarkanRekapGymArsip_(rows); // kunjungan bulan yang sudah diarsip: rekapnya langsung benar
   tambahBaris_('Gym_Mitra', [{ id: 'Q' + Date.now().toString(36) + acakHex_().slice(0, 6), mitra: m.id, mitraNama: m.nama, tanggal: hari, jenis: 'bayar_masuk', jumlah: String(total),
     kunjungan: '', nama: rows.length + ' kunjungan s.d. ' + sampai, metode: metode, catatan: cekTeks_(d.catatan, 'Catatan', 200), oleh: sesi.u, olehNama: sesi.n, dibuat: kini }]);
   catat_(sesi, 'GYM_MITRA_TERIMA', m.nama + ': ' + rows.length + ' kunjungan s.d. ' + sampai + ' = ' + rp_(total) + (metode === 'tf' ? ' (transfer)' : ' (tunai, masuk laci gym)'));
@@ -4924,10 +4941,13 @@ function masalahTeknis_(lengkap) {
       m.push({ kode: 'galat_' + p.fn, judul: p.nama + ' gagal pada percobaan terakhir', isi: 'Percobaan ' + waktuTeks_(p.terakhirGagal) + ' gagal: ' + p.galat + '. Akan dicoba lagi di jadwal berikutnya.' });
     }
   });
-  // Arsip: bulan yang sudah lewat (sebelum bulan lalu) belum diarsip, atau bulan lalu belum diarsip setelah tanggal arsip + 1
+  // Arsip: bulan yang sudah lewat (sebelum bulan lalu) belum diarsip, atau bulan lalu belum diarsip setelah tanggal arsip + 1.
+  // Bulan yang SUDAH diarsip tapi punya catatan susulan (misalnya tamu mitra yang dibayar hostel tanggal 10, atau tamu yang dilunasi
+  // belakangan) bukan terlambat: catatan itu ikut ke file arsip bulannya pada arsip berikutnya.
   try {
+    var sudah = {}; bacaTabel_('Arsip_Index').forEach(function (r) { sudah[r.bulan] = true; });
     var siap = bulanSiapArsip_(), lalu = geserBulan_(bulanIni_(), -1), tgl = Number(hariIni_().slice(8, 10));
-    var telat = siap.filter(function (b) { return b < lalu || (b === lalu && tgl > APP.TANGGAL_ARSIP + 1); });
+    var telat = siap.filter(function (b) { return !sudah[b] && (b < lalu || (b === lalu && tgl > APP.TANGGAL_ARSIP + 1)); });
     if (telat.length) m.push({ kode: 'arsip_' + telat.join('_'), judul: 'Arsip bulanan terlambat',
       isi: 'Bulan ' + telat.join(', ') + ' seharusnya sudah diarsip tanggal ' + APP.TANGGAL_ARSIP + '. Buka aplikasi, menu Arsip & Backup, lalu tekan Arsipkan sekarang. Kalau gagal, lihat menu Eksekusi di Apps Script.' });
   } catch (e) { m.push({ kode: 'arsip_cek', judul: 'Arsip tidak bisa diperiksa', isi: String(e && e.message || e) }); }

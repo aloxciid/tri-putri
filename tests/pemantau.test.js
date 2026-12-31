@@ -239,6 +239,23 @@ cek('arsip terlambat terdeteksi (bulan lalu belum diarsip lewat tanggal 6), lalu
   assert.strictEqual(ctx.masalahTeknis_(false).filter((x) => /^arsip_/.test(x.kode)).length, 0);
 });
 
+cek('bulan yang SUDAH diarsip lalu dapat pelunasan susulan (tamu belum bayar, tamu mitra) bukan "arsip terlambat"; ikut arsip berikutnya', () => {
+  setJam('2027-03-08T10:00:00+08:00'); masuk(); semuaJalan();
+  // Tamu gym Februari yang belum bayar (tetap di database utama setelah arsip 5 Maret), dilunasi transfer 8 Maret
+  const id = ok(api('gymSimpan', { kategori: 'local', paket: '1x', status: 'belum', tanggal: '2027-02-27' }, T.admin)).id;
+  setJam('2027-03-05T02:00:00+08:00'); ctx.arsipOtomatis();
+  setJam('2027-03-08T10:00:00+08:00'); masuk(); semuaJalan();
+  assert.ok(tabel('Arsip_Index').some((x) => x.bulan === '2027-02'));
+  ok(api('gymLunas', { id, metode: 'tf' }, T.admin));
+  assert.strictEqual(ctx.masalahTeknis_(false).filter((x) => /^arsip_/.test(x.kode)).length, 0, 'bukan arsip terlambat');
+  // Rekap Februari langsung benar (tidak menunggu arsip April)
+  assert.strictEqual(ctx.hitungUlangRekap_('2027-02').berubah.length, 0);
+  // Arsip 5 April memindahkannya ke file arsip Februari
+  setJam('2027-04-05T02:00:00+08:00'); ctx.arsipOtomatis();
+  assert.ok(!tabel('Gym_Kunjungan').some((x) => x.id === id), 'pindah ke arsip Februari');
+  assert.ok(ctx.bacaTabel_('Gym_Kunjungan', ctx.bukaSS_(tabel('Arsip_Index').find((x) => x.bulan === '2027-02').fileId)).some((x) => x.id === id));
+});
+
 cek('backup: 8 terbaru + backup pertama tiap bulan selama 24 bulan (simulasi 30 bulan backup mingguan)', () => {
   Object.values(gas.files).filter((f) => /^Backup_/.test(f.name)).forEach((f) => { f.trashed = true; });
   setJam('2027-03-07T03:00:00+08:00');
