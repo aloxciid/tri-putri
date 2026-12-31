@@ -339,8 +339,8 @@ DAFTAR / PERPANJANG MEMBER:
   2. Ketik nama. Kalau orangnya sudah pernah jadi member (termasuk
      member lama), namanya muncul. Pilih namanya supaya nomor kartunya
      tetap sama dan tidak terdaftar dua kali.
-  3. Pilih kategori, paket (1 minggu, 2 minggu, 3 minggu, 1 bulan),
-     dan tanggal mulai. Perpanjangan otomatis menyambung setelah
+  3. Pilih kategori, paket (sesuai paket yang dijual di Pengaturan
+     Gym), dan tanggal mulai. Perpanjangan otomatis menyambung setelah
      tanggal berakhir.
   4. Bonus hari: staff paling banyak 2 hari, alasannya wajib diisi.
   5. Harga terisi otomatis. Kalau memberi harga khusus, ubah angkanya
@@ -529,7 +529,8 @@ tertentu, menu dan laporan hanya berisi usaha itu.
 7.1 Beranda admin
 -----------------
   - PERLU PERHATIAN: kasir yang belum ditutup, tamu gym belum bayar,
-    tamu homestay belum lunas.
+    tamu homestay belum lunas, tagihan mitra gym, dan pengingat
+    opname bon iPos.
   - HARI INI: uang kasir toko di luar iPos, pendapatan gym, kamar
     terisi, uang masuk homestay.
   - MEMBER GYM: jumlah member aktif dan 5 member yang paling cepat
@@ -845,12 +846,15 @@ SETIAP HARI
 
 SETIAP MINGGU
   Staff          : opname stok galon dan minuman gym.
-  Admin          : cek tamu homestay yang belum lunas, tamu gym yang
-                   belum bayar, dan bon pelanggan yang lama.
+  Admin          : cek tamu homestay yang belum lunas dan tamu gym yang
+                   belum bayar.
   Otomatis       : backup database.
 
 SETIAP BULAN
   Tanggal 1      : email rekap bulan lalu masuk ke email pemilik.
+  Admin/staff    : OPNAME BON dari laporan piutang iPos.
+  Admin          : tagih mitra gym (kirim tagihan, terima pembayaran)
+                   dan bayar bagian mitra paket bersama.
   Tanggal 1-5    : admin melengkapi biaya operasional bulan lalu dan
                    memastikan semua tutup kasir bulan lalu sudah beres.
   Tanggal 5      : arsip otomatis. Sesudah ini data bulan lalu
