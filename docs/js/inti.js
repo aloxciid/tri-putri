@@ -3,6 +3,14 @@
   'use strict';
   var KUNCI = 'triputri_sesi';
   var A = window.A = { VERSI: '2.29.0', user: null, halaman: {} };
+  /** Pesan singkat kalau versi Code.gs (server) dan aplikasi berbeda. */
+  A.pesanVersi = function (server, aplikasi) {
+    var angka = function (v) { return String(v).split('.').map(function (x) { return Number(x) || 0; }); };
+    var a = angka(server), b = angka(aplikasi), lama = false;
+    for (var i = 0; i < 3; i++) { if (a[i] !== b[i]) { lama = a[i] < b[i]; break; } }
+    return lama ? 'Aplikasi belum di-update dari versi ' + server + ' ke ' + aplikasi + '.' // Code.gs belum ditempel
+      : 'Muat ulang aplikasi: versi di HP ' + aplikasi + ', server sudah ' + server + '.'; // HP masih menyimpan aplikasi lama
+  };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */

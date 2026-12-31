@@ -305,7 +305,7 @@
     A.api('profil').then(function (r) {
       A.user = r.user;
       A.tampil();
-      if (r.versi !== A.VERSI) A.pesan('Versi server (' + r.versi + ') berbeda dengan aplikasi (' + A.VERSI + '). Muat ulang halaman, atau perbarui Apps Script.', true);
+      if (r.versi && r.versi !== A.VERSI) A.pesan(A.pesanVersi(r.versi, A.VERSI), true);
     }, function (e) {
       if (e.kode === 'SESI') { A.simpanToken(''); A.layarMasuk(); return; }
       A.ganti(akar, h('div.tunggu', h('p.galat', e.message), h('button', { type: 'button', onclick: A.mulai }, 'Coba lagi')));

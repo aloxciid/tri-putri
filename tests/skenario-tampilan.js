@@ -99,7 +99,7 @@ const cek = async (kode, fn) => {
   await cek('V-04', async () => {
     const { p, c } = await buka({ viewport: { width: 390, height: 844 }, isMobile: true }); await masuk(p, 'uji.toko', SANDI('uji.toko'));
     const awal = await p.locator('h1').first().innerText();
-    await bukaHalaman(p, 'Bon Pelanggan'); await siap(p); await p.click('text=Catat bon'); await p.waitForSelector('dialog[open]');
+    await bukaHalaman(p, 'Bon Pelanggan'); await siap(p); await p.click('button:text-is("+ Bon (total iPos)")'); await p.waitForSelector('dialog[open]');
     await p.goBack(); await p.waitForTimeout(300); assert.strictEqual(await p.locator('dialog[open]').count(), 0, 'dialog tidak tertutup');
     assert.strictEqual(await p.locator('h1').first().innerText(), 'Bon Pelanggan', 'dialog ditutup dulu, halaman tetap');
     await p.goBack(); await siap(p); await p.waitForTimeout(300); const h1 = await p.locator('h1').first().innerText(); await c.close();
@@ -138,14 +138,14 @@ const cek = async (kode, fn) => {
   // V-08: internet putus saat menyimpan
   await cek('V-08', async () => {
     const { p, c } = await buka({ viewport: { width: 390, height: 844 }, isMobile: true }); await masuk(p, 'uji.toko', SANDI('uji.toko'));
-    await bukaHalaman(p, 'Bon Pelanggan'); await siap(p); await p.click('text=Catat bon'); const d = p.locator('dialog[open]');
-    await d.getByLabel(/Nama/).first().fill('Pak Offline'); await d.getByLabel(/Jumlah/).first().fill('15000');
+    await bukaHalaman(p, 'Bon Pelanggan'); await siap(p); await p.click('button:text-is("+ Bon (total iPos)")'); const d = p.locator('dialog[open]');
+    await d.getByLabel(/Jumlah/).first().fill('15000');
     await c.setOffline(true); await d.locator('button[type=submit], button:text-is("Simpan")').first().click(); await p.waitForTimeout(1500);
     const teks = await p.locator('#pesan, dialog[open]').allInnerTexts(); await c.setOffline(false);
     const jelas = teks.some((x) => /internet|koneksi|gagal|jaringan/i.test(x)); await d.locator('button[type=submit], button:text-is("Simpan")').first().click(); await p.waitForTimeout(1500);
-    await c.close(); const adm = ok(api('masuk', { username: 'uji.admin', kunci: kunci(SANDI('uji.admin'), 'uji.admin') })).token; const bon = ok(api('tokoBon', {}, adm)).pelanggan.filter((x) => x.nama === 'Pak Offline');
-    assert.ok(jelas, 'pesan gagal tidak jelas: ' + teks.join(' / ').slice(0, 150)); assert.strictEqual(bon.length, 1);
-    const n = ok(api('tokoHariIni', {}, adm)).transaksi.filter((t) => t.nama === 'Pak Offline').length; assert.strictEqual(n, 1, 'tersimpan ' + n + ' kali');
+    await c.close(); const adm = ok(api('masuk', { username: 'uji.admin', kunci: kunci(SANDI('uji.admin'), 'uji.admin') })).token;
+    assert.ok(jelas, 'pesan gagal tidak jelas: ' + teks.join(' / ').slice(0, 150));
+    const n = ok(api('tokoHariIni', {}, adm)).transaksi.filter((t) => t.cara === 'ipos' && t.jenis === 'bon' && t.nominal === 15000).length; assert.strictEqual(n, 1, 'tersimpan ' + n + ' kali');
     return 'Pesan gagal muncul saat internet mati; setelah internet kembali tersimpan satu kali.';
   });
   await cek('V-11', async () => {
@@ -164,10 +164,25 @@ const cek = async (kode, fn) => {
   // V-10: tidak ada peringatan beda versi
   await cek('V-10', async () => {
     const { p, c } = await buka({ viewport: { width: 390, height: 844 } }); await masuk(p, 'uji.toko', SANDI('uji.toko')); await p.waitForTimeout(600);
-    const t = await p.locator('#pesan').innerText(); await c.close(); assert.ok(!/berbeda dengan aplikasi/.test(t), t); return 'Versi aplikasi sama dengan server; tidak ada peringatan.';
+    const t = await p.locator('#pesan').innerText(); await c.close(); assert.ok(!/belum di-update|Muat ulang aplikasi/.test(t), t); return 'Versi aplikasi sama dengan server; tidak ada peringatan.';
+  });
+  // V-10b: Code.gs belum ditempel (server versi lama) -> pesan singkat "Aplikasi belum di-update dari versi X ke Y."
+  await cek('V-10b', async () => {
+    const { p, c } = await buka({ viewport: { width: 390, height: 844 } });
+    await p.route('**/api', async (route) => {
+      const isi = route.request().postDataJSON() || {}, r = await route.fetch(), j = await r.json();
+      if (isi.aksi === 'profil' && j.ok) j.data.versi = '2.28.1';
+      await route.fulfill({ response: r, body: JSON.stringify(j) });
+    });
+    await masuk(p, 'uji.toko', SANDI('uji.toko')); await p.waitForTimeout(600);
+    await p.evaluate(() => A.mulai()); const pesan = p.locator('#pesan .roti.salah'); await pesan.waitFor();
+    const t = await pesan.innerText(), v = await p.evaluate(() => A.VERSI); await c.close();
+    assert.strictEqual(t, 'Aplikasi belum di-update dari versi 2.28.1 ke ' + v + '.');
+    return 'Server versi lama: pesan singkat "' + t + '"';
   });
   await br.close(); tutup();
   Object.keys(HASIL).filter((k) => k.startsWith('_')).forEach((k) => delete HASIL[k]);
   fs.writeFileSync(path.join(OUT, 'skenario-tampilan.json'), JSON.stringify(HASIL, null, 1));
   const n = {}; Object.values(HASIL).forEach((h) => { n[h.hasil] = (n[h.hasil] || 0) + 1; }); console.log('\nSkenario tampilan: ' + JSON.stringify(n));
+  if (n.Gagal) process.exit(1); // skenario yang gagal harus menggagalkan putaran tes
 })().catch((e) => { console.error(e); process.exit(1); });

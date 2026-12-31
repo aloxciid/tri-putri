@@ -735,6 +735,11 @@ petunjuk di baris itu.
   4. Deploy > Manage deployments > pensil > Version: New version >
      Deploy. JANGAN membuat deployment baru (alamatnya akan berubah).
   5. Muat ulang aplikasi di HP.
+  Pesan merah saat aplikasi dibuka:
+    "Aplikasi belum di-update dari versi X ke Y" = Code.gs belum
+    ditempel atau New version belum dibuat (langkah 2-4).
+    "Muat ulang aplikasi: versi di HP ..." = HP masih menyimpan
+    aplikasi lama; tutup lalu buka lagi aplikasinya.
   Kalau setup lupa dijalankan setelah pembaruan yang menambah kolom,
   aplikasi menahan penyimpanan dan mengirim email teknis sampai setup
   dijalankan.

@@ -345,3 +345,4 @@ fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'out/skenario-server.json'), JSON.stringify(HASIL, null, 1));
 const c = {}; Object.values(HASIL).forEach((h) => { c[h.hasil] = (c[h.hasil] || 0) + 1; });
 console.log('\nSkenario server: ' + JSON.stringify(c));
+if (c.Gagal) process.exit(1); // skenario yang gagal harus menggagalkan putaran tes
