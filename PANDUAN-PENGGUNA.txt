@@ -393,6 +393,9 @@ PAKET BERSAMA (misalnya gym + sasana tinju):
   - SCAN KARTU: tombol "Scan kartu" > arahkan kamera ke QR di kartu.
     Status member langsung tampil (AKTIF + sisa hari, atau SUDAH
     HABIS). Kalau kamera bermasalah, ketik nomor membernya.
+  - PAKET YANG MULAINYA NANTI (misalnya daftar 1 Januari, mulai 28
+    Januari): sampai tanggal mulainya tampil "Belum mulai, mulai 28 Jan,
+    7 hari", dan saat scan kartu "BELUM MULAI": belum boleh masuk.
   - MEMBER LAMA: member yang habis lebih dari setahun tidak tampil di
     daftar utama, tapi bisa dicari di kotak "Member lama" di bawah.
   - Member yang tidak aktif lebih dari 1.000 hari dihapus otomatis dari

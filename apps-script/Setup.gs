@@ -4,6 +4,22 @@
  *   pulihkanSuperadmin : bila superadmin lupa password atau kehilangan HP.
  * Kode aktivasi hanya muncul di Execution log milik pemilik script.
  */
+/** Member yang masa aktifnya belum selesai dan belum punya tanggal mulai: dihitung dari rantai paketnya (yang masih ada di database utama). */
+function migrasiMulaiMember_() {
+  var hari = hariIni_(), per = {}, n = 0;
+  bacaTabel_('Gym_Kunjungan').forEach(function (k) { if (k.memberId && k.mulai && k.sampai) (per[k.memberId] = per[k.memberId] || []).push(k); });
+  bacaTabel_('Gym_Member').forEach(function (m) {
+    if (m.mulai || !m.sampai || m.sampai < hari || !per[m.id]) return;
+    var awal = '', akhir = '';
+    per[m.id].sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; }).forEach(function (k) {
+      if (!akhir || geserHari_(akhir, 1) < k.mulai) awal = k.mulai;
+      if (k.sampai > akhir) akhir = k.sampai;
+    });
+    if (akhir === m.sampai && awal > hari) { m.mulai = awal; ubahBaris_('Gym_Member', m); n++; }
+  });
+  return n;
+}
+
 function setup() {
   // Layar izin Google bercentang (sejak 2025): izin yang tidak dicentang (misalnya "Kirim email atas nama Anda") membuat fitur itu gagal.
   // Perintah ini menghentikan setup dan menampilkan lagi layar izin sampai SEMUA izin di appsscript.json disetujui.
@@ -62,6 +78,10 @@ function setup() {
       setAtur_('migrasi.staffGymHomestay', true);
       if (dipindah.length) catat_(SISTEM, 'MIGRASI', 'Staff Gym diberi akses tambahan Staff Homestay lokasi gym: ' + dipindah.join(', '));
     }
+
+    // v2.30: tanggal mulai masa aktif member (paket yang mulainya nanti). Diisi dari catatan paket di database utama.
+    var diisi = migrasiMulaiMember_();
+    if (diisi) catat_(SISTEM, 'MIGRASI', diisi + ' member diberi tanggal mulai masa aktif.');
 
     // Sekali (v2.11): nomor member untuk kartu
     var bernomor = migrasiNomorMember_();

@@ -58,6 +58,15 @@ function dbUtama_() {
 function tz_() { return Session.getScriptTimeZone() || 'Asia/Makassar'; }
 function sekarangIso_() { return Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'HH:mm:ss"); }
 function bulanIni_() { return sekarangIso_().slice(0, 7); }
+/**
+ * Bulan bawaan daftar tutup kasir: jam 00.00-06.00 tanggal 1 masih hari usaha tanggal terakhir bulan lalu, jadi tutup kasir malam itu
+ * (milik tanggal 31) harus tetap terlihat. Diambil yang paling akhir dari bulan hari usaha dan bulan tutup kasir terakhir.
+ * Catatan gym, homestay, biaya, dan laporan tetap memakai bulan kalender.
+ */
+function bulanTutup_(terakhir) {
+  var a = hariUsaha_(sekarangIso_()).slice(0, 7), b = String(terakhir || '').slice(0, 7);
+  return b > a ? b : a;
+}
 
 /**
  * Hari usaha sebuah catatan: tanggal waktu dibuat, tapi yang dibuat sebelum jam 06.00 masuk hari sebelumnya

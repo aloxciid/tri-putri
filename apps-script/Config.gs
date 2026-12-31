@@ -6,7 +6,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.29.3',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.30.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -62,7 +62,7 @@ var SKEMA = {
                   'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah', 'tutup',
                   'hargaNormal', 'alasanHarga', // harga khusus: harga paket saat itu dan alasannya (kosong = harga normal)
                   'mitra', 'mitraNama', 'paketMitra', 'bagianMitra'], // mitra gym: tamu mitra (status 'mitra', dibayar mitra) atau paket bersama (bagian mitra)
-  Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah', 'nomor'],
+  Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah', 'nomor', 'mulai'], // mulai: awal masa aktif yang sedang/akan berjalan (kosong = sudah mulai)
   // modal: harga modal per botol saat terjual ('' = modal belum diisi waktu itu; dihitung pakai modal sekarang)
   Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup', 'modal', 'isi',
                   'hargaNormal', 'alasanHarga'],

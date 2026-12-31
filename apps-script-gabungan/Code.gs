@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.29.3',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.30.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -65,7 +65,7 @@ var SKEMA = {
                   'bonus', 'bonusAlasan', 'memberId', 'sebelum', 'catatan', 'oleh', 'olehNama', 'dibuat', 'diubah', 'tutup',
                   'hargaNormal', 'alasanHarga', // harga khusus: harga paket saat itu dan alasannya (kosong = harga normal)
                   'mitra', 'mitraNama', 'paketMitra', 'bagianMitra'], // mitra gym: tamu mitra (status 'mitra', dibayar mitra) atau paket bersama (bagian mitra)
-  Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah', 'nomor'],
+  Gym_Member: ['id', 'nama', 'kategori', 'hp', 'sampai', 'catatan', 'dibuat', 'diubah', 'nomor', 'mulai'], // mulai: awal masa aktif yang sedang/akan berjalan (kosong = sudah mulai)
   // modal: harga modal per botol saat terjual ('' = modal belum diisi waktu itu; dihitung pakai modal sekarang)
   Gym_Penjualan: ['id', 'nota', 'tanggal', 'item', 'nama', 'jumlah', 'harga', 'total', 'metode', 'oleh', 'olehNama', 'dibuat', 'tutup', 'modal', 'isi',
                   'hargaNormal', 'alasanHarga'],
@@ -189,6 +189,15 @@ function dbUtama_() {
 function tz_() { return Session.getScriptTimeZone() || 'Asia/Makassar'; }
 function sekarangIso_() { return Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'HH:mm:ss"); }
 function bulanIni_() { return sekarangIso_().slice(0, 7); }
+/**
+ * Bulan bawaan daftar tutup kasir: jam 00.00-06.00 tanggal 1 masih hari usaha tanggal terakhir bulan lalu, jadi tutup kasir malam itu
+ * (milik tanggal 31) harus tetap terlihat. Diambil yang paling akhir dari bulan hari usaha dan bulan tutup kasir terakhir.
+ * Catatan gym, homestay, biaya, dan laporan tetap memakai bulan kalender.
+ */
+function bulanTutup_(terakhir) {
+  var a = hariUsaha_(sekarangIso_()).slice(0, 7), b = String(terakhir || '').slice(0, 7);
+  return b > a ? b : a;
+}
 
 /**
  * Hari usaha sebuah catatan: tanggal waktu dibuat, tapi yang dibuat sebelum jam 06.00 masuk hari sebelumnya
@@ -2080,7 +2089,7 @@ function deltaRekapToko_(k, rows) {
 
 function aksiTokoRiwayat_(d, sesi) {
   sesiToko_(sesi);
-  var bulan = String(d.bulan || bulanIni_());
+  var bulan = String(d.bulan || bulanTutup_(terakhirToko_().tanggal));
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
   var idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0];
   var ss = idx ? bukaSS_(idx.fileId) : null, akhir = terakhirToko_();
@@ -2115,7 +2124,7 @@ function aksiTokoDetail_(d, sesi) {
 
 /** Cari catatan toko dalam satu bulan (admin). q kosong + semua = untuk unduh CSV. */
 function aksiTokoCari_(d) {
-  var bulan = String(d.bulan || bulanIni_());
+  var bulan = String(d.bulan || bulanTutup_(terakhirToko_().tanggal));
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
   var q = cekTeks_(d.q, 'Kata kunci', 60).toLowerCase(), idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0];
   var rows = (idx ? bacaTabel_('Toko_Transaksi', bukaSS_(idx.fileId)) : []).concat(bacaTabel_('Toko_Transaksi')).filter(function (t) {
@@ -2288,9 +2297,22 @@ function publikKunjungan_(k, sesi, hariIni) {
   };
 }
 
+/**
+ * aktif: masa aktif sedang berjalan hari ini. belumMulai: paket sudah dibayar tapi tanggal mulainya nanti (misalnya mulai 28 Januari):
+ * belum boleh masuk gym, dan sisa harinya = lama paket (dari tanggal mulai), bukan dihitung dari hari ini.
+ */
 function publikMember_(m, hariIni) {
-  var sisa = m.sampai ? Math.round((Date.parse(m.sampai) - Date.parse(hariIni)) / 86400000) + 1 : 0;
-  return { id: m.id, nomor: m.nomor || '', nama: m.nama, kategori: m.kategori, kategoriNama: GYM_KATEGORI[m.kategori] || m.kategori, hp: m.hp, sampai: m.sampai, sisa: Math.max(0, sisa), aktif: sisa > 0, catatan: m.catatan };
+  var hari = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1; };
+  var belum = !!(m.mulai && m.sampai && m.mulai > hariIni && m.sampai >= m.mulai);
+  var sisa = !m.sampai ? 0 : belum ? hari(m.mulai, m.sampai) : hari(hariIni, m.sampai);
+  return { id: m.id, nomor: m.nomor || '', nama: m.nama, kategori: m.kategori, kategoriNama: GYM_KATEGORI[m.kategori] || m.kategori, hp: m.hp, sampai: m.sampai,
+    mulai: belum ? m.mulai : '', belumMulai: belum, sisa: Math.max(0, sisa), aktif: !belum && sisa > 0, catatan: m.catatan };
+}
+
+/** Awal masa aktif member setelah paket k: menyambung dari masa aktif sebelumnya (k.sebelum) atau mulai baru kalau ada jeda. */
+function mulaiMember_(m, k) {
+  if (k.sebelum && geserHari_(k.sebelum, 1) >= k.mulai) return m.mulai || ''; // menyambung: awalnya tetap
+  return k.mulai;
 }
 
 /**
@@ -2535,6 +2557,7 @@ function aksiGymSimpan_(d, sesi) {
     k.bonusAlasan = cekTeks_(d.bonusAlasan, 'Alasan bonus', 100, bonus > 0);
     k.sampai = geserHari_(akhirPaket_(k.mulai, p), bonus);
     member.sampai = !k.sebelum || k.sampai > k.sebelum ? k.sampai : k.sebelum;
+    member.mulai = mulaiMember_(member, k);
     member.diubah = sekarangIso_();
   }
 
@@ -2557,7 +2580,12 @@ function aksiGymHapus_(d, sesi) {
   if (Number(k.bagianMitra)) sinkronBagianMitra_(k, sesi, true);
   if (k.memberId) {
     var m = cariMember_(k.memberId);
-    if (m) { m.sampai = k.sebelum; m.diubah = sekarangIso_(); ubahBaris_('Gym_Member', m); }
+    if (m) {
+      m.sampai = k.sebelum;
+      // Paket yang dihapus adalah awal masa aktif: masa aktif sebelumnya (kalau masih ada) dianggap sudah mulai
+      if (m.mulai === k.mulai) m.mulai = '';
+      m.diubah = sekarangIso_(); ubahBaris_('Gym_Member', m);
+    }
   }
   hapusBaris_('Gym_Kunjungan', [k]);
   catat_(sesi, 'GYM_HAPUS', k.paketNama + ' ' + k.nama + ' ' + rp_(Number(k.harga)) + ', dicatat ' + k.olehNama + ' ' + k.tanggal + alasan);
@@ -4213,7 +4241,7 @@ function pengingatTutupKasirIsi_() {
 }
 
 function aksiGymRiwayatTutup_(d) {
-  var akhir = terakhirGym_(), bulan = String(d.bulan || bulanIni_());
+  var akhir = terakhirGym_(), bulan = String(d.bulan || bulanTutup_(akhir.tanggal));
   return { tutup: bacaTabel_('Gym_Tutup').filter(function (k) { return k.tanggal.slice(0, 7) === bulan; }).map(function (k) {
     return { id: k.id, tanggal: k.tanggal, seharusnya: Number(k.seharusnya), fisik: Number(k.fisik), selisih: Number(k.selisih), setor: Number(k.setor),
       masuk: Number(k.masuk), keluar: Number(k.keluar), rincian: JSON.parse(k.rincian || '{}'), catatan: k.catatan, olehNama: k.olehNama, terakhir: k.id === akhir.id };
@@ -5183,6 +5211,22 @@ function ujiBebanJumlah_(jumlah) {
  *   pulihkanSuperadmin : bila superadmin lupa password atau kehilangan HP.
  * Kode aktivasi hanya muncul di Execution log milik pemilik script.
  */
+/** Member yang masa aktifnya belum selesai dan belum punya tanggal mulai: dihitung dari rantai paketnya (yang masih ada di database utama). */
+function migrasiMulaiMember_() {
+  var hari = hariIni_(), per = {}, n = 0;
+  bacaTabel_('Gym_Kunjungan').forEach(function (k) { if (k.memberId && k.mulai && k.sampai) (per[k.memberId] = per[k.memberId] || []).push(k); });
+  bacaTabel_('Gym_Member').forEach(function (m) {
+    if (m.mulai || !m.sampai || m.sampai < hari || !per[m.id]) return;
+    var awal = '', akhir = '';
+    per[m.id].sort(function (a, b) { return a.mulai < b.mulai ? -1 : 1; }).forEach(function (k) {
+      if (!akhir || geserHari_(akhir, 1) < k.mulai) awal = k.mulai;
+      if (k.sampai > akhir) akhir = k.sampai;
+    });
+    if (akhir === m.sampai && awal > hari) { m.mulai = awal; ubahBaris_('Gym_Member', m); n++; }
+  });
+  return n;
+}
+
 function setup() {
   // Layar izin Google bercentang (sejak 2025): izin yang tidak dicentang (misalnya "Kirim email atas nama Anda") membuat fitur itu gagal.
   // Perintah ini menghentikan setup dan menampilkan lagi layar izin sampai SEMUA izin di appsscript.json disetujui.
@@ -5241,6 +5285,10 @@ function setup() {
       setAtur_('migrasi.staffGymHomestay', true);
       if (dipindah.length) catat_(SISTEM, 'MIGRASI', 'Staff Gym diberi akses tambahan Staff Homestay lokasi gym: ' + dipindah.join(', '));
     }
+
+    // v2.30: tanggal mulai masa aktif member (paket yang mulainya nanti). Diisi dari catatan paket di database utama.
+    var diisi = migrasiMulaiMember_();
+    if (diisi) catat_(SISTEM, 'MIGRASI', diisi + ' member diberi tanggal mulai masa aktif.');
 
     // Sekali (v2.11): nomor member untuk kartu
     var bernomor = migrasiNomorMember_();

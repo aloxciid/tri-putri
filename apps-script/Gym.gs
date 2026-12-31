@@ -64,9 +64,22 @@ function publikKunjungan_(k, sesi, hariIni) {
   };
 }
 
+/**
+ * aktif: masa aktif sedang berjalan hari ini. belumMulai: paket sudah dibayar tapi tanggal mulainya nanti (misalnya mulai 28 Januari):
+ * belum boleh masuk gym, dan sisa harinya = lama paket (dari tanggal mulai), bukan dihitung dari hari ini.
+ */
 function publikMember_(m, hariIni) {
-  var sisa = m.sampai ? Math.round((Date.parse(m.sampai) - Date.parse(hariIni)) / 86400000) + 1 : 0;
-  return { id: m.id, nomor: m.nomor || '', nama: m.nama, kategori: m.kategori, kategoriNama: GYM_KATEGORI[m.kategori] || m.kategori, hp: m.hp, sampai: m.sampai, sisa: Math.max(0, sisa), aktif: sisa > 0, catatan: m.catatan };
+  var hari = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1; };
+  var belum = !!(m.mulai && m.sampai && m.mulai > hariIni && m.sampai >= m.mulai);
+  var sisa = !m.sampai ? 0 : belum ? hari(m.mulai, m.sampai) : hari(hariIni, m.sampai);
+  return { id: m.id, nomor: m.nomor || '', nama: m.nama, kategori: m.kategori, kategoriNama: GYM_KATEGORI[m.kategori] || m.kategori, hp: m.hp, sampai: m.sampai,
+    mulai: belum ? m.mulai : '', belumMulai: belum, sisa: Math.max(0, sisa), aktif: !belum && sisa > 0, catatan: m.catatan };
+}
+
+/** Awal masa aktif member setelah paket k: menyambung dari masa aktif sebelumnya (k.sebelum) atau mulai baru kalau ada jeda. */
+function mulaiMember_(m, k) {
+  if (k.sebelum && geserHari_(k.sebelum, 1) >= k.mulai) return m.mulai || ''; // menyambung: awalnya tetap
+  return k.mulai;
 }
 
 /**
@@ -311,6 +324,7 @@ function aksiGymSimpan_(d, sesi) {
     k.bonusAlasan = cekTeks_(d.bonusAlasan, 'Alasan bonus', 100, bonus > 0);
     k.sampai = geserHari_(akhirPaket_(k.mulai, p), bonus);
     member.sampai = !k.sebelum || k.sampai > k.sebelum ? k.sampai : k.sebelum;
+    member.mulai = mulaiMember_(member, k);
     member.diubah = sekarangIso_();
   }
 
@@ -333,7 +347,12 @@ function aksiGymHapus_(d, sesi) {
   if (Number(k.bagianMitra)) sinkronBagianMitra_(k, sesi, true);
   if (k.memberId) {
     var m = cariMember_(k.memberId);
-    if (m) { m.sampai = k.sebelum; m.diubah = sekarangIso_(); ubahBaris_('Gym_Member', m); }
+    if (m) {
+      m.sampai = k.sebelum;
+      // Paket yang dihapus adalah awal masa aktif: masa aktif sebelumnya (kalau masih ada) dianggap sudah mulai
+      if (m.mulai === k.mulai) m.mulai = '';
+      m.diubah = sekarangIso_(); ubahBaris_('Gym_Member', m);
+    }
   }
   hapusBaris_('Gym_Kunjungan', [k]);
   catat_(sesi, 'GYM_HAPUS', k.paketNama + ' ' + k.nama + ' ' + rp_(Number(k.harga)) + ', dicatat ' + k.olehNama + ' ' + k.tanggal + alasan);

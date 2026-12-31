@@ -203,7 +203,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await foto(pc, 't19b-menu-toko');
   await pc.click('nav .grup-kepala:has-text("Laporan")'); assert.ok(await biayaMenu.isVisible()); assert.ok(await riwayatMenu.isHidden(), 'satu kelompok terbuka: Toko tertutup saat Laporan dibuka');
   await pc.reload(); await pc.waitForSelector('nav .grup-kepala'); assert.ok(await biayaMenu.isVisible()); // diingat
-  await nav(pc, 'Riwayat Toko'); await siap(pc); await pc.waitForSelector('.riwayat-hero'); await foto(pc, 't12-riwayat');
+  await nav(pc, 'Riwayat Toko'); await siap(pc); await pc.waitForSelector('.riwayat-hero').catch(async (e) => { await pc.screenshot({ path: require('path').join(__dirname, 'out', 'toko-riwayat-gagal.png'), fullPage: true }); throw e; }); await foto(pc, 't12-riwayat');
   await pc.click('li.klik'); await pc.waitForSelector('dialog .hasil-kas'); await foto(pc, 't13-detail');
   await pc.locator('dialog [name=alasan]').fill('Harga breakfast salah'); await pc.click('dialog >> button:text-is("Buka ulang tutup kasir")');
   await pc.locator('dialog .sandi input').fill('Pohon9Kelapa'); await pc.click('button:text-is("Lanjutkan")');

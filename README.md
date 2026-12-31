@@ -50,6 +50,7 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - Yang dibayar lewat transfer (supplier TF, bayar bon TF, isi saldo agen lewat m-banking) dicatat, tapi tidak mengubah uang kasir.
 - Uang kemarin terisi otomatis dari tutup kasir sebelumnya: uang fisik dikurangi yang disetor ke bos.
 - Kalau hasilnya kurang atau lebih, penjelasannya wajib diisi.
+- Riwayat Toko dan tab Tutup kasir di Riwayat Gym membuka bulan hari usaha (jam 00.00-06.00 tanggal 1 masih bulan lalu) atau bulan tutup kasir terakhir, mana yang lebih akhir, jadi tutup kasir tanggal 31 yang dilakukan lewat tengah malam tetap terlihat.
 - Setelah tutup kasir, catatan hari itu terkunci. Hanya admin yang bisa membuka ulang tutup kasir terakhir, dengan password dan alasan yang tercatat di log.
 - Foto nota dan bukti transfer dikecilkan otomatis di HP (target 80 KB), lalu disimpan privat di Drive `TRI PUTRI/Foto/YYYY-MM`.
 - Harga galon/gas dikunci dari Pengaturan Toko, dan stoknya berkurang sendiri.
@@ -207,6 +208,13 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 
 - **Sales yang setor belakangan (misalnya sales rokok):** catat **Bon pelanggan** atas namanya senilai barang yang di-scan saat dia mengambil barang, lalu **Bayar bon** (tunai dan/atau TF) saat dia menyetor. Jangan dicatat lagi sebagai Penjualan TF/QRIS.
 
+## Gym: paket yang mulainya nanti
+
+- Member boleh didaftarkan atau diperpanjang dengan tanggal mulai di masa depan (misalnya daftar 1 Januari, mulai 28 Januari). Gym_Member menyimpan `mulai` (awal masa aktif yang sedang atau akan berjalan; kosong = sudah mulai).
+- Sebelum tanggal mulai: Daftar member, detail, dan scan kartu menampilkan **Belum mulai, mulai 28 Jan, 7 hari** (sisa = lama paket, bukan dihitung dari hari ini); scan menyatakan belum boleh masuk; tidak dihitung "member aktif" di Beranda. Perpanjangan menyambung setelah tanggal berakhirnya.
+- Formulir member tidak lagi mengembalikan tanggal mulai ke hari ini ketika pencarian member lama di latar selesai belakangan.
+- Setup (v2.30.0) mengisi `mulai` untuk member yang paketnya sudah tercatat dan mulainya nanti.
+
 ## Gym: menghapus paket
 
 - Paket member yang tidak dijual lagi (misalnya 1/2/3 Week Pass) dihapus dengan tombol × di Pengaturan Gym > Paket & harga, lalu Simpan paket.
@@ -360,6 +368,9 @@ node tests/log-besar.test.js         # 300.000 baris log sebulan: catat, rantai,
 node tests/bon-ipos.test.js          # bon total iPos, saldo berjalan, opname bon, tutup kasir
 node tests/e2e-bon-ipos.js           # bon iPos dan opname bon di HP
 node tests/umur-akhir.test.js        # UJI AKHIR: uji coba -> rebootAplikasi -> 3 tahun 1 bulan semua usaha + semua pemicu; laporan, rekap, bon iPos, mitra, member, email
+node tests/member-mulai.test.js      # member yang paketnya mulai nanti: belum mulai, sisa = lama paket, perpanjang, hapus, setup
+node tests/e2e-member-mulai.js       # member mulai nanti di HP (daftar, detail, scan)
+node tests/bulan-usaha.test.js       # tengah malam tanggal 1: riwayat tutup kasir membuka bulan hari usaha
 node tests/e2e-sibuk.js             # server diperlambat, tombol diketuk dua kali: satu permintaan; lonceng latar tidak menahan
 node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
 node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)

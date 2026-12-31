@@ -184,7 +184,7 @@ function pengingatTutupKasirIsi_() {
 }
 
 function aksiGymRiwayatTutup_(d) {
-  var akhir = terakhirGym_(), bulan = String(d.bulan || bulanIni_());
+  var akhir = terakhirGym_(), bulan = String(d.bulan || bulanTutup_(akhir.tanggal));
   return { tutup: bacaTabel_('Gym_Tutup').filter(function (k) { return k.tanggal.slice(0, 7) === bulan; }).map(function (k) {
     return { id: k.id, tanggal: k.tanggal, seharusnya: Number(k.seharusnya), fisik: Number(k.fisik), selisih: Number(k.selisih), setor: Number(k.setor),
       masuk: Number(k.masuk), keluar: Number(k.keluar), rincian: JSON.parse(k.rincian || '{}'), catatan: k.catatan, olehNama: k.olehNama, terakhir: k.id === akhir.id };

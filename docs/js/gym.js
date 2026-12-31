@@ -80,7 +80,7 @@
     var t = opsi.ubah || {}, hari = d.hariIni;
     var member = opsi.member || (t.memberId ? d.member.filter(function (m) { return m.id === t.memberId; })[0] : null);
     var paketMember = d.paket.filter(function (p) { return !satuHari(p); });
-    var label = function (m) { return m.nama + (m.hp ? ' · ' + m.hp : '') + (m.aktif ? ' (aktif s.d. ' + tglPendek(m.sampai) + ')' : ''); };
+    var label = function (m) { return m.nama + (m.hp ? ' · ' + m.hp : '') + (m.aktif ? ' (aktif s.d. ' + tglPendek(m.sampai) + ')' : m.belumMulai ? ' (mulai ' + tglPendek(m.mulai) + ')' : ''); };
     var cari = h('input', { list: 'daftar-member', autocomplete: 'off', maxlength: 80, placeholder: 'Ketik nama member lama, atau nama baru' });
     var hp = h('input', { type: 'tel', maxlength: 20, autocomplete: 'off', value: member ? member.hp : '' });
     var kat = A.pilihTombol('kategori', Object.keys(d.kategori).map(function (k) { return [k, d.kategori[k]]; }), t.kategori || (member && member.kategori) || 'local', hitung);
@@ -114,13 +114,19 @@
     var isianHarga = null; // harga khusus (diisi setelah paket dipilih)
     var kolomBaru = h('div.kolom-grup', A.kolom('Nomor HP (boleh kosong)', hp));
 
+    // Data yang diisi otomatis (HP, kategori, tanggal mulai) hanya diganti kalau member yang dikenali BERUBAH. Pencarian member lama di latar
+    // yang selesai belakangan (atau saat Simpan) tidak boleh menimpa tanggal mulai yang sudah diketik (misalnya mulai tanggal 28).
+    var memberTadi;
     function pilihMember() {
       member = d.member.filter(function (m) { return label(m) === cari.value || m.nama.toLowerCase() === cari.value.trim().toLowerCase(); })[0] || null;
+      var ganti = member !== memberTadi; memberTadi = member;
+      if (!ganti) { infoMember.textContent = member ? infoMember.textContent : (cari.value.trim() ? 'Member baru.' : ''); hitung(); return; }
       if (member) {
-        infoMember.textContent = member.aktif ? 'Member lama, masih aktif ' + member.sisa + ' hari lagi. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.' : 'Member lama, paketnya sudah habis.';
+        infoMember.textContent = member.aktif ? 'Member lama, masih aktif ' + member.sisa + ' hari lagi. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.'
+          : member.belumMulai ? 'Member lama, paketnya mulai ' + tglPendek(member.mulai) + ' sampai ' + tglPendek(member.sampai) + '. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.' : 'Member lama, paketnya sudah habis.';
         hp.value = member.hp || ''; kat.querySelector('input[value="' + member.kategori + '"]').checked = true;
       } else infoMember.textContent = cari.value.trim() ? 'Member baru.' : '';
-      mulai.value = member && member.aktif ? geser(member.sampai, 1) : hari;
+      mulai.value = berlaku(member) ? geser(member.sampai, 1) : hari;
       hitung();
     }
     function hitung() {
@@ -162,12 +168,13 @@
     var isian = [];
     if (member || t.id) {
       isian.push(h('div.member-pilih', h('b', member ? member.nama : t.nama), member && member.hp && h('span.redup', member.hp)));
-      mulai.value = t.mulai || (member && member.aktif ? geser(member.sampai, 1) : hari);
+      mulai.value = t.mulai || (berlaku(member) ? geser(member.sampai, 1) : hari);
     } else {
       isian.push(A.kolom('Nama member', cari), daftarMember, infoMember, kolomBaru);
       mulai.value = hari;
     }
     if (member && !t.id && member.aktif) isian.push(h('p.redup', 'Masih aktif ' + member.sisa + ' hari lagi. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.'));
+    if (member && !t.id && member.belumMulai) isian.push(h('p.redup', 'Paketnya mulai ' + tglPendek(member.mulai) + ' sampai ' + tglPendek(member.sampai) + '. Paket baru menyambung setelah ' + tglPendek(member.sampai) + '.'));
     isianHarga = A.isianHarga(hargaPaket(), t.id ? t.harga : undefined, t.alasanHarga, function () { hitung(); });
     isian.push(A.kolom('Kategori', kat), A.kolom('Paket', paket), isianHarga, A.kolom('Tanggal mulai', mulai),
       A.kolom('Bonus hari', bonus, ADMIN_ROLE() ? 'Admin bisa memberi sampai ' + maksBonus + ' hari.' : 'Staff paling banyak ' + maksBonus + ' hari. Lebih dari itu minta admin.'), kolomAlasan,
@@ -224,8 +231,13 @@
       (en ? 'Amount: ' : 'Jumlah: ') + A.rp(t.harga), (en ? 'Payment: ' : 'Pembayaran: ') + (t.metode === 'tf' ? (en ? 'Transfer / QRIS' : 'Transfer / QRIS') : (en ? 'Cash' : 'Tunai')),
       garis, en ? 'Thank you, see you at the gym!' : 'Terima kasih, sampai jumpa lagi!'].filter(function (x) { return x !== null; }).join('\n');
   }
+  // Member yang paketnya sudah dibayar tapi mulainya nanti: belum boleh masuk, tapi masa aktifnya sudah ada (perpanjangan menyambung)
+  var berlaku = function (m) { return !!m && (m.aktif || m.belumMulai); };
+  var teksBelum = function (m) { return 'Belum mulai · mulai ' + tglPendek(m.mulai) + ', ' + m.sisa + ' hari'; };
   function pengingatGym(m) {
     var en = m.kategori === 'foreigner';
+    if (m.belumMulai) return en ? 'Hi ' + m.nama + ', this is The Central Gym. Your membership starts on ' + tglPendek(m.mulai) + ' and ends on ' + tglPendek(m.sampai) + '. See you at the gym!'
+      : 'Halo ' + m.nama + ', dari The Central Gym. Masa aktif member Anda mulai ' + tglPendek(m.mulai) + ' sampai ' + tglPendek(m.sampai) + '. Sampai jumpa di gym!';
     if (en) return 'Hi ' + m.nama + ', this is The Central Gym. ' + (m.aktif ? 'Your membership ends on ' + tglPendek(m.sampai) + ' (' + m.sisa + ' day/s left).' : 'Your membership ended on ' + tglPendek(m.sampai) + '.') + ' Would you like to renew? We would love to see you again!';
     return 'Halo ' + m.nama + ', dari The Central Gym. ' + (m.aktif ? 'Masa aktif member Anda berakhir ' + tglPendek(m.sampai) + ' (sisa ' + m.sisa + ' hari).' : 'Masa aktif member Anda sudah berakhir ' + tglPendek(m.sampai) + '.') + ' Mau diperpanjang? Kami tunggu kedatangannya.';
   }
@@ -405,9 +417,9 @@
     var catatan = h('input', { maxlength: 200, value: m.catatan || '' });
     var akhir = (m.riwayat || [])[0] || {};
     var dlg = A.dialog(m.nama, h('div.member-detail',
-      h('div.status-member.' + (m.aktif ? (m.sisa <= 3 ? 'lebih' : 'pas') : 'kurang'),
-        h('p.hasil-kas.' + (m.aktif ? (m.sisa <= 3 ? 'lebih' : 'pas') : 'kurang'), m.aktif ? 'Aktif, sisa ' + m.sisa + ' hari' : 'Sudah habis'),
-        m.sampai && h('span', (m.aktif ? 'Berlaku sampai ' : 'Habis ') + A.tglPanjang(m.sampai))),
+      h('div.status-member.' + (m.belumMulai ? 'lebih' : m.aktif ? (m.sisa <= 3 ? 'lebih' : 'pas') : 'kurang'),
+        h('p.hasil-kas.' + (m.belumMulai ? 'lebih' : m.aktif ? (m.sisa <= 3 ? 'lebih' : 'pas') : 'kurang'), m.belumMulai ? teksBelum(m) : m.aktif ? 'Aktif, sisa ' + m.sisa + ' hari' : 'Sudah habis'),
+        m.sampai && h('span', m.belumMulai ? 'Berlaku ' + A.tglPanjang(m.mulai) + ' sampai ' + A.tglPanjang(m.sampai) : (m.aktif ? 'Berlaku sampai ' : 'Habis ') + A.tglPanjang(m.sampai))),
       h('div.info-member',
         h('div.baris-hasil', h('span', 'Nomor member'), h('b', m.nomor || '-')),
         h('div.baris-hasil', h('span', 'Kategori'), h('b', m.kategoriNama)),
@@ -436,19 +448,20 @@
         return h('li.klik.member-baris', { tabindex: 0, role: 'button', onclick: function () { detailMember(m, d); }, onkeydown: function (e) { if (e.key === 'Enter') detailMember(m, d); } },
           h('span.avatar.k-' + m.kategori, { 'aria-hidden': 'true' }, inisial),
           h('div.member-info', h('b', m.nama, m.nomor && h('span.no-member', 'No. ' + m.nomor)), h('span.redup', m.kategoriNama + (m.hp ? ' · ' + m.hp : '')),
-            m.sampai && h('span.redup', (m.aktif ? 's.d. ' : 'habis ') + tglPendek(m.sampai))),
-          h('div.kanan', h('span.tanda.' + (!m.aktif ? '' : m.sisa <= 3 ? 'awas' : 'baik'), m.aktif ? 'sisa ' + m.sisa + ' hari' : 'Habis'),
+            m.sampai && h('span.redup', m.belumMulai ? tglPendek(m.mulai) + ' – ' + tglPendek(m.sampai) : (m.aktif ? 's.d. ' : 'habis ') + tglPendek(m.sampai))),
+          h('div.kanan', h('span.tanda.' + (m.belumMulai ? 'awas' : !m.aktif ? '' : m.sisa <= 3 ? 'awas' : 'baik'), m.belumMulai ? 'mulai ' + tglPendek(m.mulai) : m.aktif ? 'sisa ' + m.sisa + ' hari' : 'Habis'),
             m.hp && ((m.aktif && m.sisa <= 3) || (!m.aktif && m.sampai && m.sampai >= baruHabis)) && A.tombolWa('Ingatkan', m.hp, function () { return pengingatGym(m); })));
       };
       var baruHabis = new Date(Date.parse(d.hariIni + 'T00:00:00Z') - 7 * 864e5).toISOString().slice(0, 10); // habis dalam 7 hari terakhir
-      var aktif = d.member.filter(function (m) { return m.aktif; }), segera = aktif.filter(function (m) { return m.sisa <= 3; });
+      var belumMulai = d.member.filter(function (m) { return m.belumMulai; }).length;
+      var aktif = d.member.filter(berlaku), segera = d.member.filter(function (m) { return m.aktif && m.sisa <= 3; }); // tab Aktif: termasuk yang belum mulai
       var tab = A.pilihTombol('member-tab', [['aktif', 'Aktif (' + aktif.length + ')'], ['segera', 'Hampir habis (' + segera.length + ')'], ['habis', 'Sudah habis (' + (d.member.length - aktif.length) + ')']],
         'aktif', function () { daftar.segarkan(); });
       tab.classList.add('pil');
       // Dibuka dari kode QR kartu member: langsung cari nomornya, pilih tab yang berisi member itu, dan buka detailnya
       var awal = A.cariMemberAwal || ''; A.cariMemberAwal = '';
       var dariKartu = awal && d.member.filter(function (m) { return m.nomor === awal; })[0];
-      if (dariKartu) { tab.querySelector('input[value="' + (!dariKartu.aktif ? 'habis' : dariKartu.sisa <= 3 ? 'segera' : 'aktif') + '"]').checked = true; setTimeout(function () { detailMember(dariKartu, d); }, 0); }
+      if (dariKartu) { tab.querySelector('input[value="' + (!berlaku(dariKartu) ? 'habis' : dariKartu.aktif && dariKartu.sisa <= 3 ? 'segera' : 'aktif') + '"]').checked = true; setTimeout(function () { detailMember(dariKartu, d); }, 0); }
       else if (awal) {
         // Kartu member lama (habis lebih dari setahun): dicari di server
         A.api('gymCariMember', { q: awal }).then(function (r) {
@@ -469,10 +482,10 @@
           }), hasilLama);
       }
       var daftar = A.daftarCari({ data: d.member, per: 15, alat: tab, awal: awal, placeholder: 'Cari nama, nomor member, atau HP', cari: function (m) { return m.nama + ' ' + (m.nomor || '') + ' ' + (m.hp || '') + ' ' + (m.hp || '').replace(/\D/g, ''); },
-        saring: function (m) { var t = tab.nilai(); return t === 'habis' ? !m.aktif : t === 'segera' ? m.aktif && m.sisa <= 3 : m.aktif; },
+        saring: function (m) { var t = tab.nilai(); return t === 'habis' ? !berlaku(m) : t === 'segera' ? m.aktif && m.sisa <= 3 : berlaku(m); },
         baris: item, kosong: 'Tidak ada member di sini.' });
       return h('div.sempit.halaman-member',
-        h('div.member-atas', h('div.member-ringkas', h('b', String(aktif.length)), h('span', 'member aktif'), segera.length > 0 && h('span.tanda.awas', segera.length + ' hampir habis')),
+        h('div.member-atas', h('div.member-ringkas', h('b', String(aktif.length - belumMulai)), h('span', 'member aktif'), belumMulai > 0 && h('span.tanda', belumMulai + ' belum mulai'), segera.length > 0 && h('span.tanda.awas', segera.length + ' hampir habis')),
           h('div.member-tombol', h('button.scan-kartu', { type: 'button', onclick: function () { A.buka('gymScan'); } }, A.ikon('pindai'), 'Scan kartu'),
             h('button.utama', { type: 'button', onclick: function () { A.tunggu(function () { return A.api('gymHariIni').then(function (x) { formMember(x); }); }); } }, '+ Daftar member baru'))),
         daftar, kotakLama);
@@ -663,13 +676,13 @@
           A.ganti(hasil, h('div.kartu-scan.kurang', h('p.hasil-kas.kurang', 'TIDAK DITEMUKAN'), h('p', 'Tidak ada member dengan No. ' + nomor + '.')), h('div.aksi-member', tombolLagi()));
           return;
         }
-        var kelas = m.aktif ? (m.sisa <= 3 ? 'lebih' : 'pas') : 'kurang';
+        var kelas = m.belumMulai ? 'kurang' : m.aktif ? (m.sisa <= 3 ? 'lebih' : 'pas') : 'kurang';
         A.ganti(hasil,
           h('div.kartu-scan.' + kelas,
-            h('p.hasil-kas.' + kelas, m.aktif ? 'AKTIF · sisa ' + m.sisa + ' hari' : 'SUDAH HABIS'),
+            h('p.hasil-kas.' + kelas, m.belumMulai ? 'BELUM MULAI · mulai ' + tglPendek(m.mulai) : m.aktif ? 'AKTIF · sisa ' + m.sisa + ' hari' : 'SUDAH HABIS'),
             h('b.nama-scan', m.nama),
             h('span', 'No. ' + m.nomor + ' · ' + m.kategoriNama),
-            m.sampai && h('span', (m.aktif ? 'Berlaku sampai ' : 'Habis sejak ') + A.tglPanjang(m.sampai)),
+            m.sampai && h('span', m.belumMulai ? 'Berlaku ' + A.tglPanjang(m.mulai) + ' sampai ' + A.tglPanjang(m.sampai) + ' (' + m.sisa + ' hari). Belum boleh masuk sebelum tanggal mulai.' : (m.aktif ? 'Berlaku sampai ' : 'Habis sejak ') + A.tglPanjang(m.sampai)),
             m.aktif && m.sisa <= 3 && h('span.redup', 'Masa aktif hampir habis. Tawarkan perpanjangan.')),
           h('div.aksi-member.dua',
             h('button.utama', { type: 'button', onclick: function () { A.cariMemberAwal = m.nomor; A.buka('gymMember'); } }, m.aktif ? 'Buka detail member' : 'Perpanjang / buka detail'),

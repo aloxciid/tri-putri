@@ -460,7 +460,7 @@ function deltaRekapToko_(k, rows) {
 
 function aksiTokoRiwayat_(d, sesi) {
   sesiToko_(sesi);
-  var bulan = String(d.bulan || bulanIni_());
+  var bulan = String(d.bulan || bulanTutup_(terakhirToko_().tanggal));
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
   var idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0];
   var ss = idx ? bukaSS_(idx.fileId) : null, akhir = terakhirToko_();
@@ -495,7 +495,7 @@ function aksiTokoDetail_(d, sesi) {
 
 /** Cari catatan toko dalam satu bulan (admin). q kosong + semua = untuk unduh CSV. */
 function aksiTokoCari_(d) {
-  var bulan = String(d.bulan || bulanIni_());
+  var bulan = String(d.bulan || bulanTutup_(terakhirToko_().tanggal));
   if (!/^\d{4}-\d{2}$/.test(bulan)) throw tolak_('Bulan tidak valid.');
   var q = cekTeks_(d.q, 'Kata kunci', 60).toLowerCase(), idx = bacaTabel_('Arsip_Index').filter(function (r) { return r.bulan === bulan; })[0];
   var rows = (idx ? bacaTabel_('Toko_Transaksi', bukaSS_(idx.fileId)) : []).concat(bacaTabel_('Toko_Transaksi')).filter(function (t) {
