@@ -290,6 +290,7 @@ Dirancang untuk sampai sekitar 45.000 baris per bulan. Database utama hanya meny
 - Mengubah atau menghapus satu catatan mencarinya langsung lewat ID, tanpa membaca seluruh tabel.
 - Rekap toko ditambah saat tutup kasir, tidak dihitung ulang sebulan penuh.
 - Halaman bulanan untuk admin (riwayat, laporan) tetap membaca data sebulan, jadi wajar kalau lebih lama.
+- **Log aktivitas** ikut arsip bulanan: database utama hanya menyimpan log bulan berjalan, log bulan lalu pindah ke file arsip bulannya. Menulis log tidak membaca tabel log, halaman Log hanya mengirim 300 baris terakhir sebulan, dan Cek Keamanan memeriksa rantai log bulan berjalan. Diuji dengan 300.000 baris log dalam sebulan (`tests/log-besar.test.js`). Batas Google: 10 juta sel per file, jadi satu file arsip bulanan muat sekitar 1 juta baris log (8 kolom) ditambah data bulan itu.
 
 **Mengukur di Google asli:** di editor Apps Script, pilih fungsi `ujiBeban` lalu Run. Fungsi ini membuat file terpisah berisi 45.000 baris data palsu, mengukur lama setiap aksi, lalu membuang file itu ke sampah Drive. Database asli, log, dan sesi tidak disentuh. Hasilnya ada di Execution log (sekitar 2 sampai 5 menit).
 
@@ -345,6 +346,7 @@ node tests/e2e-papan-pindah.js       # pindah ke kamar yang tamunya check-out ha
 node tests/paket-hapus.test.js       # hapus paket gym: member aktif tetap, penjagaan paket 1 hari/mitra
 node tests/reboot.test.js            # reboot: hanya akun yang tersisa, aplikasi dipakai dari nol
 node tests/e2e-reboot.js             # reboot di HP
+node tests/log-besar.test.js         # 300.000 baris log sebulan: catat, rantai, halaman Log, Cek Keamanan, arsip
 node tests/e2e-sibuk.js             # server diperlambat, tombol diketuk dua kali: satu permintaan; lonceng latar tidak menahan
 node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
 node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)

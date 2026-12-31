@@ -71,7 +71,7 @@ function buatGas(opsi) {
       }
       return 0;
     }
-    getLastColumn() { return Math.max(0, ...this.data.map((r) => r.length)); }
+    getLastColumn() { let n = 0; for (const r of this.data) if (r.length > n) n = r.length; return n; }
     getMaxRows() { return this.maxRows; }
     insertRowsAfter(after, n) { this.maxRows += n; }
     insertColumnsAfter(after, n) { this.maxCols = this.getMaxColumns() + n; }
