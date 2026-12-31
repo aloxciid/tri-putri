@@ -61,7 +61,7 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     await d.getByText('Gratis biaya admin').click(); await d.getByLabel('Digratiskan oleh').fill('Hana'); });
   await catat(hp, 'Galon / gas', async (d) => { await d.getByLabel('Galon / tabung').selectOption('narmada'); await d.getByLabel('Jumlah', { exact: true }).fill('2');
     assert.match(await d.locator('.total').innerText(), /Rp140\.000/); });
-  await catat(hp, 'Bon pelanggan', async (d) => { await d.getByLabel('Nama pelanggan').fill('Bu Sabar'); await d.getByLabel('Jumlah bon').fill('250000'); });
+  await catat(hp, 'Bon pelanggan', async (d) => { await d.locator('input[value="biasa"]').check({ force: true }); await d.getByLabel('Nama pelanggan').fill('Bu Sabar'); await d.getByLabel('Jumlah bon').fill('250000'); });
   await catat(hp, 'Breakfast', async (d) => { await d.getByLabel('Nama barang').fill('Telur 1 tray'); await d.getByLabel('Harga total').fill('53000'); });
   // Minuman untuk stok gym: total terisi dari harga modal, stok gym bertambah; lalu dihapus lagi supaya hitungan berikutnya tetap
   await catat(hp, 'Minuman untuk gym', async (d) => {

@@ -253,9 +253,9 @@ Pilih tombol yang sesuai, isi, lalu simpan.
                       tunai. Isi nominal, bank, biaya admin.
   BAYAR SUPPLIER      Bayar barang ke supplier (tunai atau TF), dengan
                       foto nota.
-  BON PELANGGAN       Pelanggan ambil barang dan bayar belakangan
+  BON PELANGGAN       Total penjualan kredit (bon) dari iPos
                       (lihat 4.2).
-  BAYAR BON           Pelanggan melunasi atau mencicil bonnya.
+  BAYAR BON           Total pelunasan bon dari iPos (tunai / TF).
   RUMAH               Barang toko yang diambil untuk rumah. Barangnya
                       tetap di-scan di iPos.
   BREAKFAST           Barang toko untuk sarapan tamu homestay.
@@ -276,9 +276,23 @@ Ketuk catatan untuk melihat, mengubah, atau menghapusnya.
 
 4.2 Bon Pelanggan (menu Toko > Bon pelanggan)
 ---------------------------------------------
-  - Daftar semua pelanggan yang masih punya bon, beserta riwayatnya.
-  - BON: pilih pelanggan lama atau ketik nama baru, isi nominal.
-  - BAYAR BON: pilih pelanggan, isi nominal, pilih tunai atau TF.
+  Siapa ngebon berapa dicatat di iPos (jual kredit dengan nama
+  pelanggan). Di aplikasi cukup TOTALNYA:
+  - BON (pilihan "Total dari iPos"): total penjualan kredit hari itu
+    yang belum dicatat. Tanpa nama.
+  - BAYAR BON (pilihan "Total dari iPos"): total pelunasan bon hari
+    itu, pisahkan yang tunai dan yang transfer.
+  - Di Tutup Kasir terlihat bon dan pelunasan yang sudah dicatat.
+    "Total penjualan di iPos" TERMASUK penjualan kredit, TIDAK
+    termasuk pelunasan bon.
+  - OPNAME BON (kartu "Bon di iPos"), minimal sebulan sekali: buka
+    laporan piutang per pelanggan di iPos, isi TOTAL sisa piutang
+    semua pelanggan. Pertama kali = saldo awal. Kalau berbeda dengan
+    aplikasi, tulis penjelasannya (misalnya pelunasan yang lupa
+    dicatat); saldo aplikasi lalu disamakan dengan iPos.
+  - Siapa yang masih berutang dan sisanya: lihat di iPos.
+  Pilihan lain di formulir bon:
+  - ATAS NAMA: bon lama yang tercatat di aplikasi.
   - TAMU HOMESTAY: saat mencatat bon, pilih "Tamu homestay". Bonnya
     ditagihkan ke kamar tamu dan bisa dilunasi bersama tagihan
     menginap.

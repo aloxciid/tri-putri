@@ -50,6 +50,7 @@ function rute_() {
     tokoStok:      { f: aksiTokoStok_, role: T, unit: 'toko' },
     tokoOpname:    { f: aksiTokoOpname_, role: T, tulis: true, unit: 'toko' },
     tokoBon:       { f: aksiTokoBon_, role: T, unit: 'toko' },
+    tokoOpnameBon: { f: aksiTokoOpnameBon_, role: T, tulis: true, unit: 'toko' },
     tokoRiwayat:   { f: aksiTokoRiwayat_, role: A, unit: 'toko' },
     tokoDetail:    { f: aksiTokoDetail_, role: A, unit: 'toko' },
     tokoBukaUlang: { f: aksiTokoBukaUlang_, role: A, tulis: true, ulang: true, unit: 'toko' },

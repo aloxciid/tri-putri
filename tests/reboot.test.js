@@ -55,7 +55,7 @@ cek('REBOOT: semua data dan pengaturan usaha pindah ke file LATIHAN; tetap: akun
   ctx.TABEL_LATIHAN.concat(['Foto', 'Arsip_Index']).forEach((t) => assert.strictEqual(tabel(t).length, 0, t));
   assert.strictEqual(JSON.stringify(tabel('Users').map((u) => [u.username, u.role, u.unit, u.lokasi, u.akses])), users, 'akun tidak berubah');
   const sisaAtur = tabel('Pengaturan').map((r) => r.kunci);
-  assert.ok(sisaAtur.every((k) => /^(sistem|migrasi)\./.test(k) || /\.(terakhir|dibukaUlang)$/.test(k)), sisaAtur.join(','));
+  assert.ok(sisaAtur.every((k) => /^(sistem|migrasi)\./.test(k) || /\.(terakhir|dibukaUlang|bonIpos)$/.test(k)), sisaAtur.join(','));
   assert.strictEqual(ok(api('sistemAtur', {}, sa)).emailTeknis, 'teknis@contoh.test');
   assert.ok(tabel('Log').some((l) => l.aksi === 'REBOOT'));
   // Salinan lengkap ada di file LATIHAN
@@ -71,6 +71,7 @@ cek('setelah reboot: pengaturan kembali ke bawaan, semua akun masuk dengan passw
   const g = ok(api('gymAtur', {}, T.admin)); assert.ok(g.paket.some((p) => p.jenis === 'hari' && p.n === 7), 'paket gym bawaan kembali'); assert.strictEqual(g.mitra.length, 0);
   const t = ok(api('tokoHariIni', {}, T.admin)); assert.strictEqual(t.uangKemarin, 0); assert.strictEqual(t.terakhir, ''); assert.strictEqual(t.pelanggan.length, 0);
   assert.strictEqual(ok(api('daftarArsip', {}, sa)).arsip.length, 0);
+  assert.strictEqual(ctx.bonIpos_().saldo, 0, 'saldo bon iPos kosong');
   const B = ok(api('beranda', {}, T.admin)); assert.strictEqual(B.hariIni.homestay.kamar, 0); assert.strictEqual(B.hariIni.gym.member.aktif, 0);
   // Mulai lagi
   setJam('2027-01-01', '09:00'); masuk();

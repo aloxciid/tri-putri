@@ -56,6 +56,14 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - Stok galon/gas bisa diopname di menu Stok Galon. Stok disamakan dengan hasil hitung, selisihnya wajib dijelaskan dan tercatat.
 - Riwayat dan rekap bulanan hanya untuk admin dan superadmin.
 
+### Bon pelanggan lewat iPos dan opname bon
+- Siapa berutang berapa dicatat di **iPos** (penjualan kredit dengan nama pelanggan, laporan piutang per pelanggan). Di aplikasi, bon baru dan pelunasan dicatat sebagai **total dari iPos** tanpa nama (pilihan bawaan di formulir Bon pelanggan dan Bayar bon). Uang laci tetap benar karena yang dibutuhkan hanya totalnya. Penjualan iPos yang diisi di tutup kasir termasuk kredit; pelunasan bon tidak.
+- Aplikasi menyimpan **saldo bon iPos berjalan**: saldo opname terakhir + bon baru − pelunasan.
+- **Opname bon** (halaman Bon Pelanggan, staff toko dan admin): isi total sisa piutang semua pelanggan dari laporan iPos. Opname pertama menjadi saldo awal. Berikutnya, selisih wajib dijelaskan dan tercatat (Toko_Opname, Log `TOKO_OPNAME_BON`), lalu saldo disamakan dengan iPos. Uang kasir tidak berubah. Beranda mengingatkan kalau belum pernah atau terakhir lebih dari 31 hari lalu.
+- Tutup Kasir menampilkan bon dan pelunasan iPos yang sudah dicatat hari itu, dengan tombol untuk menambahkannya.
+- Bon **atas nama** tetap tersedia (bon lama, sales yang setor belakangan) dan bon **tamu homestay** tetap ditagihkan ke kamar; keduanya tidak memengaruhi saldo bon iPos.
+- Kosongkan data latihan dan Reboot mengosongkan saldo bon iPos.
+
 ## Gym
 
 - **Tamu harian:** satu tombol per kategori (Foreigner, Local, KITAS/KITAB), harga otomatis dari paket 1 hari.
@@ -347,6 +355,8 @@ node tests/paket-hapus.test.js       # hapus paket gym: member aktif tetap, penj
 node tests/reboot.test.js            # reboot: hanya akun yang tersisa, aplikasi dipakai dari nol
 node tests/e2e-reboot.js             # reboot di HP
 node tests/log-besar.test.js         # 300.000 baris log sebulan: catat, rantai, halaman Log, Cek Keamanan, arsip
+node tests/bon-ipos.test.js          # bon total iPos, saldo berjalan, opname bon, tutup kasir
+node tests/e2e-bon-ipos.js           # bon iPos dan opname bon di HP
 node tests/e2e-sibuk.js             # server diperlambat, tombol diketuk dua kali: satu permintaan; lonceng latar tidak menahan
 node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
 node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)

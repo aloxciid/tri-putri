@@ -7,7 +7,7 @@
 function lihatStok_(cfg, bawaan) {
   return {
     barang: ambilAtur_(cfg.kunci, bawaan),
-    opname: bacaTabel_(cfg.tabel).slice(-60).reverse().map(function (o) {
+    opname: bacaTabel_(cfg.tabel).filter(function (o) { return o.item !== 'bonipos'; }).slice(-60).reverse().map(function (o) { // opname bon iPos punya riwayat sendiri
       return { tanggal: o.tanggal, nama: o.nama, sistem: Number(o.sistem), fisik: Number(o.fisik), selisih: Number(o.selisih), catatan: o.catatan, olehNama: o.olehNama, dibuat: o.dibuat };
     })
   };

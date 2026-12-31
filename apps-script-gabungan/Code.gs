@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.28.1',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.29.0',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -1353,6 +1353,7 @@ function aksiKosongkanLatihan_(d, sesi) {
   setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });
   setAtur_('gym.terakhir', { tanggal: '', sisa: 0, id: '' });
   setAtur_('toko.dibukaUlang', null); setAtur_('gym.dibukaUlang', null);
+  setAtur_('toko.bonIpos', null); // saldo bon iPos latihan ikut bersih; diisi lagi lewat Opname bon (saldo awal)
   props_().deleteProperty('NOTIF_MEMBER'); // lonceng latihan ikut bersih; member baru diingatkan dari awal
   props_().deleteProperty('GYM_NOMOR');    // nomor kartu member sungguhan mulai dari 0001
   var total = Object.keys(jumlah).reduce(function (a, t) { return a + jumlah[t]; }, 0);
@@ -1505,7 +1506,7 @@ function aksiLihatFoto_(d, sesi) {
 function lihatStok_(cfg, bawaan) {
   return {
     barang: ambilAtur_(cfg.kunci, bawaan),
-    opname: bacaTabel_(cfg.tabel).slice(-60).reverse().map(function (o) {
+    opname: bacaTabel_(cfg.tabel).filter(function (o) { return o.item !== 'bonipos'; }).slice(-60).reverse().map(function (o) { // opname bon iPos punya riwayat sendiri
       return { tanggal: o.tanggal, nama: o.nama, sistem: Number(o.sistem), fisik: Number(o.fisik), selisih: Number(o.selisih), catatan: o.catatan, olehNama: o.olehNama, dibuat: o.dibuat };
     })
   };
@@ -1742,11 +1743,13 @@ function cariPelanggan_(nama) {
  * ke "baru" (atau null bila dihapus). Semua diperiksa dulu, baru ditulis, supaya tidak setengah jadi.
  */
 function terapkanToko_(lama, baru) {
-  var bon = {}, galon = {}, stokGym = {};
+  var bon = {}, galon = {}, stokGym = {}, ipos = 0;
   [[lama, -1], [baru, 1]].forEach(function (x) {
     var t = x[0], arah = x[1];
     if (!t) return;
-    if (t.jenis === 'bon' || t.jenis === 'bayarbon') {
+    if ((t.jenis === 'bon' || t.jenis === 'bayarbon') && t.cara === 'ipos') {
+      ipos += Number(t.nominal) * arah * (t.jenis === 'bon' ? 1 : -1); // saldo bon iPos berjalan
+    } else if (t.jenis === 'bon' || t.jenis === 'bayarbon') {
       var k = t.nama.toLowerCase();
       bon[k] = bon[k] || { nama: t.nama, n: 0, bayar: false, kembali: 0 };
       var d = Number(t.nominal) * arah * (t.jenis === 'bon' ? 1 : -1);
@@ -1785,6 +1788,25 @@ function terapkanToko_(lama, baru) {
   });
   if (ubahGalon) setAtur_('toko.galon', daftar);
   ubahStokGym_(stokGym);
+  if (ipos) { var bi = bonIpos_(); bi.saldo = Number(bi.saldo) + ipos; setAtur_('toko.bonIpos', bi); }
+}
+
+// ---------- Bon pelanggan lewat iPos (total tanpa nama) dan opname bon ----------
+// Siapa berutang berapa dicatat di iPos (piutang per pelanggan). Aplikasi menyimpan saldo bon iPos berjalan:
+// saldo terakhir opname + bon baru (total iPos) - pelunasan (total iPos). Opname bon mencocokkannya dengan total sisa piutang di laporan iPos.
+function bonIpos_() { return ambilAtur_('toko.bonIpos', null) || { saldo: 0, tanggal: '', oleh: '' }; }
+
+function aksiTokoOpnameBon_(d, sesi) {
+  sesiToko_(sesi);
+  var b = bonIpos_(), sistem = Number(b.saldo) || 0, ipos = cekUang_(d.ipos, 'Total sisa bon (piutang) di iPos', true);
+  if (d.sistem !== undefined && Number(d.sistem) !== sistem) throw tolak_('Saldo bon berubah sejak layar dibuka (ada catatan bon baru). Muat ulang lalu ulangi.', 'BERUBAH');
+  var selisih = ipos - sistem, pertama = !b.tanggal;
+  var catatan = cekTeks_(d.catatan, 'Penjelasan selisih', 200, selisih !== 0 && !pertama);
+  tambahBaris_('Toko_Opname', [{ id: 'O' + Date.now().toString(36) + acakHex_().slice(0, 6), tanggal: hariIni_(), item: 'bonipos', nama: 'Bon pelanggan (iPos)',
+    sistem: String(sistem), fisik: String(ipos), selisih: String(selisih), catatan: catatan || (pertama ? 'Saldo awal' : ''), oleh: sesi.u, olehNama: sesi.n, dibuat: sekarangIso_() }]);
+  setAtur_('toko.bonIpos', { saldo: ipos, tanggal: hariIni_(), oleh: sesi.n });
+  catat_(sesi, 'TOKO_OPNAME_BON', 'Sisa bon di iPos ' + rp_(ipos) + ', di aplikasi ' + rp_(sistem) + (selisih ? ', selisih ' + (selisih > 0 ? '+' : '-') + rp_(Math.abs(selisih)) + ': ' + catatan : ' (cocok)') + (pertama ? ' (saldo awal)' : ''));
+  return { selisih: selisih, pertama: pertama };
 }
 
 function pelangganGrup_(grup) { return bacaTabel_('Toko_Pelanggan').filter(function (p) { return p.grup && p.grup === grup; })[0] || null; }
@@ -1841,6 +1863,12 @@ function aksiTokoSimpan_(d, sesi) {
     if (t.metode === 'tunai') t.foto2 = '';
     if (!t.foto1) throw tolak_('Foto nota wajib dilampirkan.');
     if (t.metode === 'tf' && !t.foto2) throw tolak_('Foto bukti transfer wajib dilampirkan.');
+  } else if ((jenis === 'bon' || jenis === 'bayarbon') && (d.ipos || (lama && lama.cara === 'ipos'))) {
+    // Total dari iPos (tanpa nama): siapa berutang berapa dicatat di iPos; di sini hanya totalnya untuk uang laci dan saldo bon iPos
+    if (!d.ipos || (lama && lama.cara !== 'ipos')) throw tolak_('Jenis bon tidak bisa diubah. Hapus lalu buat baru.');
+    t.cara = 'ipos'; t.nama = jenis === 'bon' ? 'Bon baru (total iPos)' : 'Pelunasan bon (total iPos)';
+    t.nominal = String(cekUang_(d.nominal, 'Jumlah'));
+    if (jenis === 'bayarbon') t.metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar');
   } else if ((jenis === 'bon' || jenis === 'bayarbon') && d.grup) {
     // Belanja tamu homestay yang ditagihkan ke kamarnya
     var seg = bacaTabel_('Hs_Reservasi').filter(function (r) { return r.grup === String(d.grup); });
@@ -1855,6 +1883,7 @@ function aksiTokoSimpan_(d, sesi) {
     t.nominal = String(cekUang_(d.nominal, 'Jumlah'));
     if (jenis === 'bayarbon') t.metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar');
   } else if (jenis === 'bon' || jenis === 'bayarbon') {
+    if (lama && lama.cara === 'ipos') throw tolak_('Jenis bon tidak bisa diubah. Hapus lalu buat baru.');
     t.nama = cekTeks_(d.nama, 'Nama pelanggan', 40, true);
     t.nominal = String(cekUang_(d.nominal, 'Jumlah'));
     if (jenis === 'bayarbon') t.metode = cekPilihan_(d.metode, ['tunai', 'tf'], 'Cara bayar');
@@ -2070,10 +2099,16 @@ function aksiTokoBon_(d, sesi) {
   var semua = bacaEkor_('Toko_Transaksi', function () { return false; }, null, 4000); // riwayat terbaru saja
   // Riwayat dikelompokkan per nama sekali jalan (dulu: setiap pelanggan menyaring 4.000 catatan, makin lambat seiring pelanggan bertambah)
   var perNama = {};
-  semua.forEach(function (t) { if (t.jenis === 'bon' || t.jenis === 'bayarbon') { var k = String(t.nama).toLowerCase(); (perNama[k] = perNama[k] || []).push(t); } });
-  var semuaP = bacaTabel_('Toko_Pelanggan'), tampil = pelangganAktual_(semuaP);
+  semua.forEach(function (t) { if ((t.jenis === 'bon' || t.jenis === 'bayarbon') && t.cara !== 'ipos') { var k = String(t.nama).toLowerCase(); (perNama[k] = perNama[k] || []).push(t); } });
+  var semuaP = bacaTabel_('Toko_Pelanggan'), tampil = pelangganAktual_(semuaP), bi = bonIpos_(), bulan = bulanIni_();
+  var iposBulan = { bon: 0, bayar: 0 };
+  semua.forEach(function (t) { if (t.cara === 'ipos' && t.tanggal.slice(0, 7) === bulan) iposBulan[t.jenis === 'bon' ? 'bon' : 'bayar'] += Number(t.nominal); });
   return {
-    admin: adminRole_(sesi), pelangganLama: semuaP.length - tampil.length,
+    admin: adminRole_(sesi), pelangganLama: semuaP.length - tampil.length, hariIni: hariIni_(),
+    bonIpos: { saldo: Number(bi.saldo) || 0, tanggal: bi.tanggal, oleh: bi.oleh, bulanIni: iposBulan,
+      opname: bacaTabel_('Toko_Opname').filter(function (o) { return o.item === 'bonipos'; }).slice(-6).reverse().map(function (o) {
+        return { tanggal: o.tanggal, sistem: Number(o.sistem), ipos: Number(o.fisik), selisih: Number(o.selisih), catatan: o.catatan, olehNama: o.olehNama };
+      }) },
     pelanggan: tampil.map(function (p) {
       var riwayat = (perNama[String(p.nama).toLowerCase()] || []).slice(-20).reverse()
         .map(function (t) { return { tanggal: t.tanggal, jenis: t.jenis, nominal: Number(t.nominal), metode: t.metode, olehNama: t.olehNama }; });
@@ -4536,7 +4571,7 @@ function laporanHariIni_() {
   var g = rekapGym_(k, j), res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar'), rental = bacaTabel_('Hs_Rental');
   return {
     tanggal: hari, tutup: keadaanTutup_(),
-    toko: { terakhir: akhir.tanggal, catatan: buka.length, kas: (Number(akhir.sisa) || 0) + buka.reduce(function (a, t) { return a + efekKas_(t); }, 0) },
+    toko: { terakhir: akhir.tanggal, catatan: buka.length, bonIpos: (function () { var b = bonIpos_(); return { saldo: Number(b.saldo) || 0, tanggal: b.tanggal }; })(), kas: (Number(akhir.sisa) || 0) + buka.reduce(function (a, t) { return a + efekKas_(t); }, 0) },
     gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: jumlahStatus.belum, tagihanMitra: jumlahStatus.mitra, member: ringkasMember_(hari) },
     homestay: hsHariIni_(hari, null, res, tambah, bayar, rental)
   };
@@ -5238,6 +5273,7 @@ function rute_() {
     tokoStok:      { f: aksiTokoStok_, role: T, unit: 'toko' },
     tokoOpname:    { f: aksiTokoOpname_, role: T, tulis: true, unit: 'toko' },
     tokoBon:       { f: aksiTokoBon_, role: T, unit: 'toko' },
+    tokoOpnameBon: { f: aksiTokoOpnameBon_, role: T, tulis: true, unit: 'toko' },
     tokoRiwayat:   { f: aksiTokoRiwayat_, role: A, unit: 'toko' },
     tokoDetail:    { f: aksiTokoDetail_, role: A, unit: 'toko' },
     tokoBukaUlang: { f: aksiTokoBukaUlang_, role: A, tulis: true, ulang: true, unit: 'toko' },

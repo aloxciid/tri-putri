@@ -22,7 +22,7 @@
   var BANTU = {
     transfer: 'Pelanggan menyerahkan uang tunai, toko mentransfer.',
     tarik: 'Pelanggan mentransfer ke toko, toko menyerahkan uang tunai.',
-    bon: 'Barang sudah di-scan di iPos tapi belum dibayar.',
+    bon: 'Barang sudah di-scan di iPos tapi belum dibayar (kredit).',
     rumah: 'Barang toko yang diambil untuk rumah bos (sudah di-scan di iPos).',
     breakfast: 'Barang toko untuk breakfast homestay (sudah di-scan di iPos).',
     untukgym: 'Barang toko yang habis dipakai gym, misalnya tisu, sabun, atau galon (sudah di-scan di iPos). Langsung jadi biaya gym.',
@@ -75,23 +75,39 @@
       bukti.hidden = (t.metode || 'tunai') !== 'tf';
       isian.push(f.nota, bukti);
     } else if (jenis === 'bon') {
+      // Bon baru: total dari iPos (siapa berutang dicatat di iPos), tamu homestay (ditagihkan ke kamar), atau atas nama (bon lama)
       var tamu = data.tamuHomestay || [];
-      f.siapa = A.pilihTombol('bon-siapa', [['biasa', 'Pelanggan biasa'], ['tamu', 'Tamu homestay']], 'biasa', function (v) { kolomNama.hidden = v === 'tamu'; kolomTamu.hidden = v !== 'tamu'; f.nama.required = v !== 'tamu'; f.grup.required = v === 'tamu'; });
+      var mode = t.id ? (t.cara === 'ipos' ? 'ipos' : 'biasa') : t.nama ? 'biasa' : 'ipos';
+      f.siapa = A.pilihTombol('bon-siapa', [['ipos', 'Total dari iPos'], ['tamu', 'Tamu homestay'], ['biasa', 'Atas nama']], mode, aturBon);
+      if (!t.id) isian.push(A.kolom('Bon untuk', f.siapa));
+      var infoIpos = h('p.redup.info-ipos', 'Isi total penjualan kredit (merah) di iPos yang belum dicatat. Nama pelanggannya cukup di iPos. Jangan termasuk belanja tamu homestay yang ditagihkan ke kamar.');
+      isian.push(infoIpos);
       teks('nama', 'Nama pelanggan', true, data.pelanggan.map(function (p) { return p.nama; }));
       var kolomNama = isian[isian.length - 2];
       f.grup = A.pilihan({}, [['', tamu.length ? 'Pilih tamu' : 'Tidak ada tamu yang sedang menginap']].concat(tamu.map(function (x) { return [x.grup, x.tamu + ' · kamar ' + x.kamar]; })), '');
       var kolomTamu = A.kolom('Tamu (belanjanya ditagihkan ke kamar)', f.grup, 'Dilunasi nanti bersama tagihan menginap, dari detail tamu homestay.');
-      kolomTamu.hidden = true;
-      if (!t.id) isian.splice(isian.length - 2, 0, A.kolom('Bon untuk', f.siapa));
       isian.push(kolomTamu);
       uang('nominal', 'Jumlah bon');
+      function aturBon(v) {
+        infoIpos.hidden = v !== 'ipos'; kolomNama.hidden = v !== 'biasa'; kolomTamu.hidden = v !== 'tamu';
+        f.nama.required = v === 'biasa'; f.grup.required = v === 'tamu';
+      }
+      aturBon(mode);
     } else if (jenis === 'bayarbon') {
+      // Pelunasan: total dari iPos, atau atas nama untuk bon yang tercatat bernama di aplikasi (bon lama)
       var punya = data.pelanggan.filter(function (p) { return p.saldo > 0 || p.nama === t.nama; });
-      if (!punya.length) return A.dialog(NAMA[jenis], h('p', 'Belum ada pelanggan yang punya bon.'));
-      f.nama = A.pilihan({ required: true }, [['', 'Pilih pelanggan']].concat(punya.map(function (p) { return [p.nama, p.nama + ' (sisa ' + A.rp(p.saldo) + ')']; })), t.nama || '');
-      isian.push(A.kolom('Pelanggan', f.nama));
+      var modeB = t.id ? (t.cara === 'ipos' ? 'ipos' : 'nama') : t.nama ? 'nama' : 'ipos';
+      f.siapa = A.pilihTombol('bayar-siapa', [['ipos', 'Total dari iPos']].concat(punya.length ? [['nama', 'Atas nama']] : []), modeB, aturBayar);
+      if (!t.id && punya.length) isian.push(A.kolom('Pelunasan', f.siapa));
+      var infoBayar = h('p.redup.info-ipos', 'Isi total pelunasan bon (piutang) yang diterima hari ini menurut iPos, dipisah tunai dan transfer.');
+      isian.push(infoBayar);
+      f.nama = A.pilihan({}, [['', 'Pilih pelanggan']].concat(punya.map(function (p) { return [p.nama, p.nama + ' (sisa ' + A.rp(p.saldo) + ')']; })), t.nama || '');
+      var kolomPel = A.kolom('Pelanggan', f.nama);
+      isian.push(kolomPel);
       uang('nominal', 'Jumlah dibayar');
       pilih('metode', 'Dibayar dengan', [['tunai', 'Tunai'], ['tf', 'Transfer']], 'tunai');
+      function aturBayar(v) { infoBayar.hidden = v !== 'ipos'; kolomPel.hidden = v !== 'nama'; f.nama.required = v === 'nama'; }
+      aturBayar(modeB);
     } else if (jenis === 'rumah' || jenis === 'breakfast' || jenis === 'untukgym') {
       teks('nama', 'Nama barang', true);
       f.jumlah = h('input', { type: 'number', min: 1, max: 9999, inputmode: 'numeric', value: t.jumlah || '' });
@@ -154,7 +170,13 @@
         kirim[k] = el.nilai ? el.nilai() : el.value;
       });
       if (f.gratisCek) { if (f.gratisCek.checked) kirim.admin = 0; else kirim.gratis = ''; }
-      if (f.siapa) { if (f.siapa.nilai() === 'tamu') { kirim.nama = ''; if (!kirim.grup) throw new Error('Pilih tamu homestay.'); } else kirim.grup = ''; }
+      if (f.siapa) {
+        var sp = f.siapa.nilai();
+        kirim.ipos = sp === 'ipos';
+        if (sp === 'ipos') { kirim.nama = ''; kirim.grup = ''; }
+        else if (sp === 'tamu') { kirim.nama = ''; if (!kirim.grup) throw new Error('Pilih tamu homestay.'); }
+        else kirim.grup = '';
+      }
       if (f.nota) {
         if (!f.nota.ada()) throw new Error('Foto nota wajib dilampirkan.');
         if (kirim.metode === 'tf' && !f.bukti.ada()) throw new Error('Foto bukti transfer wajib dilampirkan.');
@@ -345,7 +367,7 @@
         A.ganti(infoSusulan, A.tandaMuat('Memuat catatan ' + A.tglPanjang(t) + '…'));
         return A.api('tokoHariIni', t < d.hariIni ? { sampai: t } : {}).then(function (x) {
           if (tanggal.value !== t) return;
-          d = x; memuat = false; A.kunciMuat(terkunci, false); isiLama(); hitung();
+          d = x; memuat = false; A.kunciMuat(terkunci, false); isiLama(); hitung(); gambarBon();
           A.ganti(infoSusulan, infoLama, t < d.hariIni && h('p.catatan-susulan', 'Tutup susulan ' + A.tglPanjang(t) + ': hanya catatan hari itu (termasuk yang dicatat sebelum jam 06.00 besoknya). ' +
             (d.sesudahnya ? d.sesudahnya + ' catatan sesudahnya tetap terbuka untuk tutup kasir berikutnya. ' : '') + 'Isi penjualan iPos dan uang fisik untuk tanggal itu.'));
         }, function (e) {
@@ -374,7 +396,19 @@
       isiLama(); if (infoLama) A.ganti(infoSusulan, infoLama);
       hitung();
       var langkah = function (no, judul, isi) { return h('div.langkah', h('h3', h('span.no-langkah', no), judul), isi); };
-      var l1 = langkah('1', 'Angka dari iPos', h('div.dua', A.kolom('Total penjualan di iPos', penjualan), A.kolom('Laba di iPos', laba)));
+      // Bon lewat iPos: total kredit dan pelunasan hari itu harus sudah dicatat di Catatan Toko (bon mengurangi uang yang seharusnya ada)
+      var infoBon = h('div.info-bon-ipos');
+      var gambarBon = function () {
+        var tr = (d.transaksi || []).filter(function (x) { return x.cara === 'ipos'; });
+        var bon = tr.filter(function (x) { return x.jenis === 'bon'; }).reduce(function (a, x) { return a + x.nominal; }, 0);
+        var bayar = tr.filter(function (x) { return x.jenis === 'bayarbon'; }).reduce(function (a, x) { return a + x.nominal; }, 0);
+        var buka = function (j) { return function () { formulir(j, d); }; };
+        A.ganti(infoBon, h('p.redup', tr.length ? 'Bon dari iPos sudah dicatat: bon baru ' + A.rp(bon) + ', pelunasan ' + A.rp(bayar) + '.'
+            : 'Ada penjualan kredit (bon) atau pelunasan bon di iPos? Catat totalnya dulu supaya uang kasir cocok.'),
+          h('div.tombol-dua', h('button', { type: 'button', onclick: buka('bon') }, '+ Bon (total iPos)'), h('button', { type: 'button', onclick: buka('bayarbon') }, '+ Pelunasan (total iPos)')));
+      };
+      gambarBon();
+      var l1 = langkah('1', 'Angka dari iPos', h('div', h('div.dua', A.kolom('Total penjualan di iPos', penjualan, 'Termasuk penjualan kredit (bon). Pelunasan bon tidak termasuk.'), A.kolom('Laba di iPos', laba)), infoBon));
       var l2 = langkah('2', 'Hitung uang di kasir', h('div.dua', A.kolom('Uang fisik di kasir (hasil hitung)', fisik), A.kolom('Disetor ke bos', setor)));
       var form = A.form([
           A.kolom('Tanggal', tanggal, 'Catatan setelah tengah malam (sampai jam 06.00) masuk ke tanggal sebelumnya.'), infoSusulan, l1, l2, hasil, catatanLabel
@@ -468,6 +502,54 @@
 
   P.tokoStok = { nama: 'Stok Galon', label: 'Stok galon', grup: 'Toko', urut: 13, role: TOKO, isi: function () { return A.layarStok('tokoStok', 'tokoOpname'); } };
 
+  // ---------- Bon di iPos: saldo berjalan dan opname bon ----------
+  // Siapa berutang berapa dicatat di iPos. Aplikasi menyimpan totalnya: saldo opname terakhir + bon baru - pelunasan (total iPos).
+  // Opname bon: total sisa piutang di laporan iPos dicocokkan dengan saldo itu, selisihnya dijelaskan.
+  var umurHari = function (a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); };
+  A.perluOpnameBon = function (b, hari) { return !b.tanggal ? b.saldo !== 0 : umurHari(b.tanggal, hari) > 31; };
+  function kartuBonIpos(d, catat) {
+    var b = d.bonIpos, perlu = A.perluOpnameBon(b, d.hariIni);
+    return h('section.kartu.bon-ipos',
+      h('h2', 'Bon di iPos'),
+      h('div.baris-ringkas.besar', h('span', 'Sisa bon menurut aplikasi'), h('b' + (b.saldo < 0 ? '.minus' : ''), A.rp(b.saldo))),
+      h('p.redup', 'Bulan ini: bon baru ' + A.rp(b.bulanIni.bon) + ' · pelunasan ' + A.rp(b.bulanIni.bayar) + '. Rincian per pelanggan ada di laporan piutang iPos.'),
+      b.tanggal ? h('p' + (perlu ? '.peringatan-stok' : '.redup'), 'Opname bon terakhir ' + A.tglPanjang(b.tanggal) + ' oleh ' + b.oleh + (perlu ? '. Sudah lebih dari sebulan: lakukan opname bon.' : '.'))
+        : h('p.peringatan-stok', 'Belum pernah opname bon. Lakukan sekali sekarang: isi total sisa piutang di iPos sebagai saldo awal.'),
+      b.saldo < 0 && h('p.galat.kecil', 'Saldo minus: pelunasan yang dicatat lebih besar dari bon. Lakukan opname bon untuk mencocokkan dengan iPos.'),
+      h('div.aksi-mitra',
+        h('button.utama', { type: 'button', onclick: function () { opnameBon(d); } }, 'Opname bon'),
+        h('button', { type: 'button', onclick: function () { catat('bon'); } }, '+ Bon (total iPos)'),
+        h('button', { type: 'button', onclick: function () { catat('bayarbon'); } }, 'Pelunasan (total iPos)')),
+      b.opname.length > 0 && h('details.mitra-riwayat', h('summary', 'Riwayat opname bon (' + b.opname.length + ' terakhir)'),
+        h('ul.daftar.catatan-daftar', b.opname.map(function (o) {
+          return h('li.catatan', h('div', h('b', A.tglPanjang(o.tanggal)), h('span', 'iPos ' + A.rp(o.ipos) + ' · aplikasi ' + A.rp(o.sistem)), o.catatan && h('span.redup', o.catatan), h('span.redup', o.olehNama)),
+            h('div.kanan', o.selisih ? h('b.nominal.' + (o.selisih > 0 ? 'minus' : 'plus'), (o.selisih > 0 ? '+' : '−') + A.rp(Math.abs(o.selisih))) : h('span.tanda.baik', 'Cocok')));
+        }))));
+  }
+  function opnameBon(d) {
+    var b = d.bonIpos, pertama = !b.tanggal;
+    var ipos = A.uang({ required: true }), catatan = h('input', { maxlength: 200, placeholder: 'Misalnya: pelunasan Pak Budi tgl 12 lupa dicatat' });
+    var hasil = h('div.kotak-hasil', { 'aria-live': 'polite' }), kolomCatatan = A.kolom('Penjelasan selisih', catatan);
+    var hitung = function () {
+      var v = ipos.nilai(), s = v - b.saldo, ada = ipos.value !== '';
+      kolomCatatan.hidden = !ada || !s || pertama; catatan.required = ada && !!s && !pertama;
+      A.ganti(hasil, h('div.baris-hasil', h('span', 'Menurut aplikasi'), h('b', A.rp(b.saldo))),
+        ada && h('div.baris-hasil', h('span', 'Selisih'), h('b' + (s ? '.minus' : ''), s ? (s > 0 ? '+' : '−') + A.rp(Math.abs(s)) : 'Cocok')),
+        ada && s !== 0 && h('p.redup', pertama ? 'Opname pertama: angka iPos dipakai sebagai saldo awal.' : s > 0
+          ? 'Di iPos lebih besar: kemungkinan ada bon baru yang belum dicatat di aplikasi, atau pelunasan tercatat terlalu besar.'
+          : 'Di iPos lebih kecil: kemungkinan ada pelunasan yang belum dicatat di aplikasi (uang tunainya mungkin sudah masuk laci sebagai lebih kas).'));
+    };
+    ipos.addEventListener('input', hitung); hitung();
+    var dlg = A.dialog('Opname bon', A.form([
+      h('p', 'Buka laporan piutang per pelanggan di iPos, lalu isi TOTAL sisa piutang semua pelanggan saat ini.'),
+      A.kolom('Total sisa bon (piutang) di iPos', ipos), hasil, kolomCatatan,
+      h('p.redup', 'Setelah disimpan, saldo di aplikasi disamakan dengan iPos. Uang kasir tidak berubah.')], 'Simpan opname', function () {
+      return A.api('tokoOpnameBon', { ipos: ipos.nilai(), sistem: b.saldo, catatan: catatan.value }).then(function (x) {
+        dlg.close(); A.pesan(x.pertama ? 'Saldo awal bon disimpan.' : x.selisih ? 'Opname bon disimpan, selisih tercatat.' : 'Cocok. Opname bon disimpan.'); segarkan();
+      }, function (e) { if (e.kode === 'BERUBAH') { dlg.close(); A.pesan(e.message, true); segarkan(); } throw e; });
+    }));
+  }
+
   // ---------- Bon pelanggan ----------
   P.tokoBon = { nama: 'Bon Pelanggan', label: 'Bon pelanggan', grup: 'Toko', urut: 12, role: TOKO, isi: function () {
     return A.api('tokoBon').then(function (d) {
@@ -503,11 +585,11 @@
         alat: lunas.length > 0 && tab, saring: function (p) { return (tab.nilai() === 'lunas') === (p.saldo <= 0); }, baris: item,
         kosong: 'Tidak ada bon yang belum dibayar.' });
       return h('div.sempit.halaman-bon',
-        h('section.ringkas-kas.bon-hero',
-          h('div.ringkas-kas-isi', h('p', 'Total bon belum dibayar'), h('p.besar', A.rp(total)), h('p.redup', ada.length + ' pelanggan belum lunas' + (ada.length ? ' · terbesar ' + ada[0].nama + ' ' + A.rp(ada[0].saldo) : ''))),
-          h('div.bon-tombol', h('button.tutup-di-kas', { type: 'button', onclick: function () { catat('bon'); } }, '+ Catat bon'),
-            h('button.bon-bayar', { type: 'button', onclick: function () { catat('bayarbon'); } }, 'Bayar bon'))),
-        w,
+        kartuBonIpos(d, catat),
+        // Bon yang tercatat bernama di aplikasi: bon lama dan belanja tamu homestay yang ditagihkan ke kamar
+        d.pelanggan.length > 0 && h('section.ringkas-kas.bon-hero',
+          h('div.ringkas-kas-isi', h('p', 'Bon atas nama & tamu homestay (belum dibayar)'), h('p.besar', A.rp(total)), h('p.redup', ada.length + ' pelanggan belum lunas' + (ada.length ? ' · terbesar ' + ada[0].nama + ' ' + A.rp(ada[0].saldo) : '') + '. Ketuk nama untuk bayar atau tambah bon.'))),
+        d.pelanggan.length > 0 && w,
         d.admin && h('button.polos.bon-lama', { type: 'button', onclick: function () {
           var nama = h('input', { required: true, maxlength: 40 }), n = A.uang({ required: true });
           var dlg = A.dialog('Bon lama', A.form([h('p', 'Untuk bon yang sudah ada sebelum aplikasi dipakai. Tidak memengaruhi uang kasir.'),

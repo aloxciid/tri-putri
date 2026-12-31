@@ -191,6 +191,7 @@ function aksiKosongkanLatihan_(d, sesi) {
   setAtur_('toko.terakhir', { tanggal: '', sisa: 0, id: '' });
   setAtur_('gym.terakhir', { tanggal: '', sisa: 0, id: '' });
   setAtur_('toko.dibukaUlang', null); setAtur_('gym.dibukaUlang', null);
+  setAtur_('toko.bonIpos', null); // saldo bon iPos latihan ikut bersih; diisi lagi lewat Opname bon (saldo awal)
   props_().deleteProperty('NOTIF_MEMBER'); // lonceng latihan ikut bersih; member baru diingatkan dari awal
   props_().deleteProperty('GYM_NOMOR');    // nomor kartu member sungguhan mulai dari 0001
   var total = Object.keys(jumlah).reduce(function (a, t) { return a + jumlah[t]; }, 0);

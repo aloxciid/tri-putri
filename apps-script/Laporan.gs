@@ -101,7 +101,7 @@ function laporanHariIni_() {
   var g = rekapGym_(k, j), res = bacaTabel_('Hs_Reservasi'), tambah = bacaTabel_('Hs_Tambahan'), bayar = bacaTabel_('Hs_Bayar'), rental = bacaTabel_('Hs_Rental');
   return {
     tanggal: hari, tutup: keadaanTutup_(),
-    toko: { terakhir: akhir.tanggal, catatan: buka.length, kas: (Number(akhir.sisa) || 0) + buka.reduce(function (a, t) { return a + efekKas_(t); }, 0) },
+    toko: { terakhir: akhir.tanggal, catatan: buka.length, bonIpos: (function () { var b = bonIpos_(); return { saldo: Number(b.saldo) || 0, tanggal: b.tanggal }; })(), kas: (Number(akhir.sisa) || 0) + buka.reduce(function (a, t) { return a + efekKas_(t); }, 0) },
     gym: { pendapatan: g.total, tamu: g.tamu, paket: g.paket, belum: jumlahStatus.belum, tagihanMitra: jumlahStatus.mitra, member: ringkasMember_(hari) },
     homestay: hsHariIni_(hari, null, res, tambah, bayar, rental)
   };
