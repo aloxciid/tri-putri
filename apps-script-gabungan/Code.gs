@@ -9,7 +9,7 @@
 
 var APP = {
   NAMA: 'Tri Putri',
-  VERSI: '2.28.0',             // samakan dengan VERSI di docs/js/app.js
+  VERSI: '2.28.1',             // samakan dengan VERSI di docs/js/app.js
   FOLDER: 'TRI PUTRI',
   DB_NAMA: 'DB_TriPutri',
   SIMPAN_BACKUP: 8,            // backup mingguan terbaru
@@ -4185,13 +4185,23 @@ function pengingatClosingIsi_() {
     var hariIt = tutup <= JAM_GANTI_HARI * 60 ? geserHari_(hari, -1) : hari;
     if (m < tutup - 30 || m >= tutup || sudah[u] === hariIt) return;
     sudah[u] = hariIt;
+    if (u === 'homestay') {
+      // Per lokasi homestay: admin yang memegang satu homestay hanya menerima lokasinya
+      var ada = false;
+      ['toko', 'gym'].forEach(function (l) {
+        var q = isiPengingatClosing_(u, hariIt, jt, l);
+        if (q) { kirimNotif_('admin:homestay:' + l, q.judul, q.isi, '', sistem); ada = true; }
+      });
+      if (ada) terkirim.push(u);
+      return;
+    }
     var p = isiPengingatClosing_(u, hariIt, jt);
     if (p) { kirimNotif_('admin:' + u, p.judul, p.isi, '', sistem); terkirim.push(u); }
   });
   props_().setProperty('PENGINGAT_CLOSING', JSON.stringify(sudah));
   return terkirim;
 }
-function isiPengingatClosing_(u, hari, jt) {
+function isiPengingatClosing_(u, hari, jt, lokasi) {
   var jam = jamTitik_(jt), susul = ' Yang lupa dicatat (juga dari hari sebelumnya yang belum ditutup) bisa ditambahkan dengan memilih tanggalnya di formulir.';
   if (u === 'toko') {
     if ((terakhirToko_().tanggal || '') >= hari) return null;
@@ -4202,14 +4212,16 @@ function isiPengingatClosing_(u, hari, jt) {
     return { judul: 'Gym tutup jam ' + jam + ': tutup kasir gym', isi: '30 menit lagi gym tutup. Sebelum tutup kasir gym, pastikan tamu harian, member, dan penjualan minuman hari ini sudah dicatat.' + susul };
   }
   // Homestay: tidak punya kasir sendiri (uang tunainya masuk laci toko atau gym); diingatkan kalau ada tamu yang menunggu dicatat
-  var res = bacaTabel_('Hs_Reservasi');
+  var kamar = {};
+  aturHs_('kamar').forEach(function (k) { kamar[k.id] = lokasiKamar_(k); });
+  var res = bacaTabel_('Hs_Reservasi').filter(function (r) { return kamar[r.kamar] === lokasi; });
   var datang = res.filter(function (r) { return r.status === 'pesan' && r.checkin <= hari; }).length;
   var pulang = res.filter(function (r) { return r.status === 'menginap' && r.checkout <= hari; }).length;
   if (!datang && !pulang) return null;
   var isi = [];
   if (datang) isi.push(datang + ' tamu dijadwalkan datang tapi belum check-in');
   if (pulang) isi.push(pulang + ' tamu dijadwalkan pulang tapi belum check-out');
-  return { judul: 'Homestay tutup jam ' + jam + ': cek tamu hari ini', isi: isi.join(', ') + '. Catat check-in, check-out, dan pembayarannya sebelum hari berganti, atau ubah tanggalnya kalau rencananya berubah.' };
+  return { judul: 'Homestay lokasi ' + lokasi + ' tutup jam ' + jam + ': cek tamu hari ini', isi: isi.join(', ') + '. Catat check-in, check-out, dan pembayarannya sebelum hari berganti, atau ubah tanggalnya kalau rencananya berubah.' };
 }
 
 // ================= Notif.gs =================
@@ -4310,7 +4322,11 @@ function aksiNotif_(d, sesi) {
   if (adminRole_(sesi) || peranSesi_(sesi).some(function (p) { return PERAN_STAFF.indexOf(p) !== -1; })) {
     var rows = bacaEkor_('Notif', function (x) { return x.waktu < batas; }, null, 200);
     // Pemberitahuan khusus admin (misalnya pengingat tutup kasir) per usaha; 'admin' tanpa usaha = data lama, untuk admin ketiga usaha
-    if (adminRole_(sesi)) lokasi = lokasi.concat(unitSesi_(sesi).map(function (u) { return 'admin:' + u; }), adminSemua_(sesi) ? ['admin'] : []);
+    if (adminRole_(sesi)) {
+      lokasi = lokasi.concat(unitSesi_(sesi).map(function (u) { return 'admin:' + u; }), adminSemua_(sesi) ? ['admin'] : []);
+      // Pengingat closing homestay per lokasi: hanya lokasi homestay yang dipegang admin ini
+      if (unitSesi_(sesi).indexOf('homestay') !== -1) lokasi = lokasi.concat(lokasiSesi_(sesi).map(function (l) { return 'admin:homestay:' + l; }));
+    }
     lokasi = lokasi.concat(unitSesi_(sesi).map(function (u) { return 'unit:' + u; })); // stok habis, member hampir habis
     return { notif: rows.filter(function (x) { return lokasi.indexOf(x.lokasi) !== -1 && x.oleh !== sesi.u; }).reverse().slice(0, 50).map(function (x) {
       return { id: x.id, waktu: x.waktu, lokasi: x.lokasi, judul: x.judul, isi: x.isi, grup: x.grup, olehNama: x.olehNama };

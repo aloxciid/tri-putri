@@ -17,7 +17,8 @@ ok(api('aktivasi', { username: bos.user, kode: bos.kode, kunci: KB }));
 const sa0 = ok(api('masuk', { username: bos.user, kunci: KB })).token; ok(api('konfirmasi', { kunci: KB }, sa0));
 ok(api('aktifkan2fa', { kode: totp(ok(api('mulai2fa', {}, sa0)).rahasia) }, sa0));
 const AKUN = { admin: { role: 'admin' }, adminGym: { role: 'admin', unit: ['gym'] }, toko: { role: 'stafftoko' }, gym: { role: 'staffgym' },
-  hstoko: { role: 'staffhomestay', lokasi: 'toko' }, hsgym: { role: 'staffhomestay', lokasi: 'gym' } };
+  hstoko: { role: 'staffhomestay', lokasi: 'toko' }, hsgym: { role: 'staffhomestay', lokasi: 'gym' },
+  adminHsGym: { role: 'admin', unit: ['gym', 'homestay'], lokasi: 'gym' } }; // admin Gym + Homestay lokasi gym saja
 Object.keys(AKUN).forEach((k) => { const u = 'uji.' + k.toLowerCase(), r = ok(api('buatAkun', Object.assign({ username: u, nama: 'Uji ' + k }, AKUN[k]), sa0)); ok(api('aktivasi', { username: u, kode: r.kode, kunci: kunci('Sandi' + k + '!9', u) })); });
 const T = {}; const masuk = () => Object.keys(AKUN).forEach((k) => { const u = 'uji.' + k.toLowerCase(); T[k] = ok(api('masuk', { username: u, kunci: kunci('Sandi' + k + '!9', u) })).token; });
 masuk();
@@ -215,9 +216,11 @@ cek('gym: 21.30-22.00; dilewati kalau kasir gym hari itu sudah ditutup; admin kh
 cek('homestay: 23.30-00.00, hanya kalau ada tamu yang belum check-in / belum check-out hari itu', () => {
   assert.deepStrictEqual(jalankan('2027-06-21T23:35:00+08:00').filter((x) => x === 'homestay'), ['homestay']); // Anna & Budi check-out 19, belum check-out
   masuk();
-  const nh = ok(api('notif', {}, T.admin)).notif.find((x) => /^Homestay tutup jam 00\.00/.test(x.judul));
-  assert.ok(nh); assert.match(nh.isi, /tamu dijadwalkan pulang tapi belum check-out/);
-  assert.ok(!lonceng(T.adminGym).some((x) => /^Homestay tutup/.test(x)));
+  // Per lokasi: admin kedua homestay menerima keduanya (masing-masing 1 tamu), admin satu homestay hanya lokasinya
+  const nh = ok(api('notif', {}, T.admin)).notif.filter((x) => /^Homestay lokasi (toko|gym) tutup jam 00\.00/.test(x.judul));
+  assert.strictEqual(nh.length, 2); nh.forEach((x) => assert.match(x.isi, /^1 tamu dijadwalkan pulang tapi belum check-out/));
+  assert.deepStrictEqual(lonceng(T.adminHsGym).filter((x) => /^Homestay/.test(x)), ['Homestay lokasi gym tutup jam 00.00: cek tamu hari ini']);
+  assert.ok(!lonceng(T.adminGym).some((x) => /^Homestay/.test(x)));
   // Semua tamu beres: tidak diingatkan
   setJam('2027-06-22T10:00:00+08:00'); masuk();
   tabel('Hs_Reservasi').filter((r) => r.status === 'menginap').forEach((r) => { const tk = r.kamarNama === 'G1' ? T.hsgym : T.hstoko; ok(api('hsCheckout', { id: r.id, kembali: { jumlah: 0, alasan: 'uji' } }, tk)); });

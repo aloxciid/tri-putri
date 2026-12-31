@@ -251,13 +251,23 @@ function pengingatClosingIsi_() {
     var hariIt = tutup <= JAM_GANTI_HARI * 60 ? geserHari_(hari, -1) : hari;
     if (m < tutup - 30 || m >= tutup || sudah[u] === hariIt) return;
     sudah[u] = hariIt;
+    if (u === 'homestay') {
+      // Per lokasi homestay: admin yang memegang satu homestay hanya menerima lokasinya
+      var ada = false;
+      ['toko', 'gym'].forEach(function (l) {
+        var q = isiPengingatClosing_(u, hariIt, jt, l);
+        if (q) { kirimNotif_('admin:homestay:' + l, q.judul, q.isi, '', sistem); ada = true; }
+      });
+      if (ada) terkirim.push(u);
+      return;
+    }
     var p = isiPengingatClosing_(u, hariIt, jt);
     if (p) { kirimNotif_('admin:' + u, p.judul, p.isi, '', sistem); terkirim.push(u); }
   });
   props_().setProperty('PENGINGAT_CLOSING', JSON.stringify(sudah));
   return terkirim;
 }
-function isiPengingatClosing_(u, hari, jt) {
+function isiPengingatClosing_(u, hari, jt, lokasi) {
   var jam = jamTitik_(jt), susul = ' Yang lupa dicatat (juga dari hari sebelumnya yang belum ditutup) bisa ditambahkan dengan memilih tanggalnya di formulir.';
   if (u === 'toko') {
     if ((terakhirToko_().tanggal || '') >= hari) return null;
@@ -268,12 +278,14 @@ function isiPengingatClosing_(u, hari, jt) {
     return { judul: 'Gym tutup jam ' + jam + ': tutup kasir gym', isi: '30 menit lagi gym tutup. Sebelum tutup kasir gym, pastikan tamu harian, member, dan penjualan minuman hari ini sudah dicatat.' + susul };
   }
   // Homestay: tidak punya kasir sendiri (uang tunainya masuk laci toko atau gym); diingatkan kalau ada tamu yang menunggu dicatat
-  var res = bacaTabel_('Hs_Reservasi');
+  var kamar = {};
+  aturHs_('kamar').forEach(function (k) { kamar[k.id] = lokasiKamar_(k); });
+  var res = bacaTabel_('Hs_Reservasi').filter(function (r) { return kamar[r.kamar] === lokasi; });
   var datang = res.filter(function (r) { return r.status === 'pesan' && r.checkin <= hari; }).length;
   var pulang = res.filter(function (r) { return r.status === 'menginap' && r.checkout <= hari; }).length;
   if (!datang && !pulang) return null;
   var isi = [];
   if (datang) isi.push(datang + ' tamu dijadwalkan datang tapi belum check-in');
   if (pulang) isi.push(pulang + ' tamu dijadwalkan pulang tapi belum check-out');
-  return { judul: 'Homestay tutup jam ' + jam + ': cek tamu hari ini', isi: isi.join(', ') + '. Catat check-in, check-out, dan pembayarannya sebelum hari berganti, atau ubah tanggalnya kalau rencananya berubah.' };
+  return { judul: 'Homestay lokasi ' + lokasi + ' tutup jam ' + jam + ': cek tamu hari ini', isi: isi.join(', ') + '. Catat check-in, check-out, dan pembayarannya sebelum hari berganti, atau ubah tanggalnya kalau rencananya berubah.' };
 }

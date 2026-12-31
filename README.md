@@ -174,7 +174,7 @@ Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta
 - Catatan susulan masuk **tutup kasir tanggal yang dipilih**, bukan hari ini, dan diberi tanda **Susulan** (tanggalnya) di daftar. Kasir Gym menampilkan "Dicatat susulan hari ini". Di Kasir Minuman, tanggal ada di lipatan "Penjualan hari sebelumnya?".
 - Catatan biasa tetap seperti sebelumnya: yang dicatat sebelum jam 06.00 masuk hari usaha kemarin.
 - **Jam closing** (Pengaturan Toko → Kasir & WhatsApp, Pengaturan Gym → Jam closing, Pengaturan Homestay → Reservasi dan cetak): bawaan toko 21.00, gym 22.00, homestay 00.00.
-- **30 menit sebelum jam closing**, admin yang memegang usaha itu mendapat lonceng: toko dan gym "tutup kasir" (dilewati kalau kasir hari itu sudah ditutup), homestay kalau masih ada tamu yang belum check-in atau belum check-out. Lonceng membuka halaman Tutup Kasir atau Daftar Tamu.
+- **30 menit sebelum jam closing**, admin yang memegang usaha itu mendapat lonceng: toko dan gym "tutup kasir" (dilewati kalau kasir hari itu sudah ditutup), homestay kalau masih ada tamu yang belum check-in atau belum check-out (per lokasi: "Homestay lokasi toko/gym"; admin yang memegang satu homestay hanya menerima lokasinya). Lonceng membuka halaman Tutup Kasir atau Daftar Tamu.
 
 ## Check-out lebih awal dan batal setelah bayar
 
