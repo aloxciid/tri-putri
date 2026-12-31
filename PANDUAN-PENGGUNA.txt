@@ -673,6 +673,12 @@ backup. Log dikunci berantai sehingga tidak bisa diubah diam-diam.
     dikirim lewat email.
   - HITUNG ULANG REKAP: mencocokkan angka laporan dengan catatan
     aslinya. Hasil "Cocok" berarti aman.
+  - REBOOT (pilihan "Reboot: semua kecuali akun" di kartu Zona
+    berbahaya): semua data DAN semua pengaturan usaha (harga, paket,
+    mitra, kamar, motor, galon, minuman, dll.) dipindah ke file
+    LATIHAN di Drive. Yang tersisa hanya daftar akun (dengan password
+    masing-masing), log, dan email teknis. Ketik REBOOT lalu password.
+    Setelah itu isi ulang semua pengaturan dari awal.
   - KOSONGKAN DATA LATIHAN: dipakai sebelum mulai pemakaian sungguhan,
     setelah staff selesai mencoba. Semua catatan transaksi, member,
     tamu, bon, biaya, dan lonceng dipindah ke file LATIHAN di Drive.

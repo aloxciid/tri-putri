@@ -381,7 +381,7 @@
           return h('li.tamu-baris', h('span.avatar.log-sistem', { 'aria-hidden': 'true' }, x.bulan.slice(5, 7)),
             h('div.tamu-info', h('b', A.namaBulan(x.bulan)), h('span.redup', x.jumlah + ' baris · diarsip ' + A.waktu(x.dibuat))));
         })) : h('p.redup', 'Belum ada. Arsip pertama berjalan otomatis tanggal ' + r.tanggal + ' bulan depan.'),
-        !r.arsip.length && kosongkanLatihan());
+        kosongkanLatihan(r.arsip.length > 0));
     });
   } };
 
@@ -412,23 +412,47 @@
       }), hasil);
   }
 
-  /** Hanya tampil sebelum arsip bulanan pertama berjalan. */
-  function kosongkanLatihan() {
-    var ketik = h('input', { required: true, maxlength: 20, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'KOSONGKAN' });
-    return h('section.kartu.latihan', h('p.zona-bahaya', 'Zona berbahaya'), h('h2', 'Kosongkan data latihan'),
-      h('p', 'Pakai sekali, setelah staff selesai mencoba aplikasi dan sebelum dipakai sungguhan.'),
-      h('ul', h('li', h('b', 'Dipindah ke file LATIHAN di Drive: '), 'semua catatan toko, tutup kasir, bon, supplier, kunjungan dan member gym, penjualan minuman, tamu homestay, pembayaran, biaya, opname, rekap, dan pemberitahuan lonceng.'),
-        h('li', h('b', 'Tetap: '), 'akun, harga, stok, kamar, paket, layanan, foto, dan log.')),
-      h('p.redup', 'Database dibackup otomatis dulu. Fungsi ini tidak bisa dipakai lagi setelah arsip bulanan pertama berjalan.'),
-      A.form([A.kolom('Ketik KOSONGKAN untuk melanjutkan', ketik)], 'Kosongkan data latihan', function () {
-        return A.api('kosongkanLatihan', { konfirmasi: ketik.value }).then(function (x) {
-          A.dialog('Data latihan sudah dikosongkan', h('div', h('p', x.total + ' baris dipindah ke file ' + x.file + ' (folder TRI PUTRI/Arsip/Latihan).'),
-            h('p', h('b', 'Langkah berikutnya:')), h('ol',
+  /**
+   * Zona berbahaya: kosongkan data latihan (pengaturan tetap; hanya sebelum arsip pertama) atau reboot (semua kecuali akun).
+   * sudahArsip: arsip bulanan sudah pernah berjalan, jadi hanya reboot yang tersedia.
+   */
+  function kosongkanLatihan(sudahArsip) {
+    var jenis = A.pilihTombol('jenis-kosong', (sudahArsip ? [] : [['data', 'Data transaksi saja']]).concat([['semua', 'Reboot: semua kecuali akun']]), sudahArsip ? 'semua' : 'data', gambar);
+    var ketik = h('input', { required: true, maxlength: 20, autocomplete: 'off', autocapitalize: 'characters' });
+    var info = h('div'), label = h('span');
+    function gambar() {
+      var semua = jenis.nilai() === 'semua';
+      ketik.placeholder = semua ? 'REBOOT' : 'KOSONGKAN'; ketik.value = ''; label.textContent = 'Ketik ' + ketik.placeholder + ' untuk melanjutkan';
+      A.ganti(info, semua ? h('ul',
+          h('li', h('b', 'Dipindah ke file LATIHAN di Drive: '), 'semua catatan dan riwayat toko, gym, dan homestay (termasuk member, bon, tamu, tutup kasir, biaya, rekap, lonceng), daftar arsip bulanan, daftar foto, dan SEMUA pengaturan usaha: harga, stok galon dan minuman, paket gym, mitra, kamar, motor, layanan, kop formulir, bank, jam closing, kategori biaya.'),
+          h('li', h('b', 'Tetap: '), 'daftar akun (user, password, peran, perangkat), log keamanan, email teknis, dan batas angka.'),
+          h('li', 'Setelah reboot, pengaturan kembali ke bawaan aplikasi dan diisi ulang dari awal.'))
+        : h('ul',
+          h('li', h('b', 'Dipindah ke file LATIHAN di Drive: '), 'semua catatan toko, tutup kasir, bon, supplier, kunjungan dan member gym, penjualan minuman, tamu homestay, pembayaran, biaya, opname, rekap, dan pemberitahuan lonceng.'),
+          h('li', h('b', 'Tetap: '), 'akun, harga, stok, kamar, paket, layanan, foto, dan log.')));
+    }
+    gambar();
+    var kolom = h('label.kolom', label, ketik);
+    return h('section.kartu.latihan', h('p.zona-bahaya', 'Zona berbahaya'), h('h2', 'Kosongkan data / reboot aplikasi'),
+      h('p', 'Untuk memulai dari nol, misalnya setelah staff selesai mencoba aplikasi.'),
+      A.kolom('Yang dikosongkan', jenis), info,
+      h('p.redup', 'Database dibackup otomatis dulu, dan semua yang dipindah tersimpan di file LATIHAN (folder TRI PUTRI/Arsip/Latihan).' + (sudahArsip ? ' Arsip bulanan sudah pernah berjalan, jadi hanya reboot yang tersedia.' : '')),
+      A.form([kolom], 'Kosongkan sekarang', function () {
+        var semua = jenis.nilai() === 'semua';
+        return A.api('kosongkanLatihan', { konfirmasi: ketik.value, semua: semua }).then(function (x) {
+          A.dialog(semua ? 'Aplikasi sudah di-reboot' : 'Data latihan sudah dikosongkan', h('div', h('p', x.total + ' baris dipindah ke file ' + x.file + ' (folder TRI PUTRI/Arsip/Latihan).'),
+            h('p', h('b', 'Langkah berikutnya:')), h('ol', semua ? [
+              h('li', 'Pengaturan Toko: galon, bank, kasir & WhatsApp, uang kasir awal.'),
+              h('li', 'Pengaturan Gym: paket dan harga, minuman, mitra, jam closing, uang laci gym awal.'),
+              h('li', 'Pengaturan Homestay: kamar (dan fotonya), motor, layanan, kop formulir, jam check-out.'),
+              h('li', 'Biaya Operasional: kategori biaya kalau perlu.'),
+              h('li', 'Lalu masukkan data awal: bon lama, member aktif, tamu yang sedang menginap.')
+            ] : [
               h('li', 'Stok Galon dan Stok Minuman: hitung ulang lalu isi lewat Opname.'),
               h('li', 'Pengaturan Toko: isi uang kasir awal. Pengaturan Gym (tab Jam closing): isi uang laci gym awal.'),
               h('li', 'Bon Pelanggan: tambah bon lama yang belum lunas.'),
               h('li', 'Gym: daftarkan ulang member yang masih aktif.'),
-              h('li', 'Homestay: masukkan tamu yang sedang menginap dan pesanan yang sudah ada.'))));
+              h('li', 'Homestay: masukkan tamu yang sedang menginap dan pesanan yang sudah ada.')])));
           segarkan();
         });
       }, 'bahaya'));

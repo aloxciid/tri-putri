@@ -73,6 +73,23 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
     assert.match(await p.locator('dialog').last().innerText(), /Lama 6/);
   });
 
+  await cek('sinyal lambat: Simpan ditekan saat pencarian member lama masih berjalan -> tetap menunggu, member lama tidak dobel', async () => {
+    await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((x) => x.close()));
+    await p.route('**/api', async (route) => {
+      const isi = route.request().postDataJSON() || {};
+      if (isi.aksi === 'gymCariMember') await new Promise((ok) => setTimeout(ok, 3000));
+      route.continue();
+    });
+    await bukaHalaman(p, 'Kasir Gym'); await p.click('button:text-is("Daftar / perpanjang member")'); const d = p.locator('dialog').last();
+    await d.getByLabel('Nama member').fill('Lama 27');
+    await p.waitForTimeout(500); // pencarian latar sudah berangkat (jeda ketik 350 ms), jawabannya belum datang
+    assert.strictEqual(await p.locator('.muat-buka:not([hidden])').count(), 0, 'pencarian latar tidak menahan ketukan');
+    await d.locator('button:text-is("Simpan")').click({ timeout: 1500 }); // langsung bisa diketuk
+    await d.locator('text=sudah terdaftar sebagai member').waitFor({ timeout: 20000 });
+    assert.strictEqual(m.ctx.bacaTabel_('Gym_Member').filter((x) => x.nama === 'Lama 27').length, 1, 'tidak terdaftar dua kali');
+    await p.unroute('**/api');
+    await d.locator('.dialog-kepala button').click();
+  });
   assert.deepStrictEqual(galat, []);
   await br.close(); tutup();
   console.log(n + ' pengujian tampilan member lama lulus');

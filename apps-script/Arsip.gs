@@ -157,29 +157,34 @@ function buatBackup_(user) {
 var TABEL_LATIHAN = ['Toko_Transaksi', 'Toko_Tutup', 'Toko_Pelanggan', 'Toko_Supplier', 'Toko_Opname', 'Gym_Kunjungan', 'Gym_Member', 'Gym_Mitra',
   'Gym_Penjualan', 'Gym_Opname', 'Gym_Tutup', 'Hs_Reservasi', 'Hs_Tambahan', 'Hs_Rental', 'Hs_Bayar', 'Kas', 'Biaya', 'Rekap_Bulanan', 'Notif'];
 
+// Reboot (d.semua): semua kecuali akun. Pengaturan usaha (harga, kamar, motor, paket, minuman, galon, mitra, bank, kop, jam closing,
+// kategori biaya), daftar foto, dan daftar arsip ikut dipindah; yang tetap: akun, log keamanan, dan pengaturan sistem (email teknis, batas angka).
+var ATUR_SISTEM = /^(sistem|migrasi)\./;
 function aksiKosongkanLatihan_(d, sesi) {
-  if (String(d.konfirmasi || '').trim() !== 'KOSONGKAN') throw tolak_('Ketik KOSONGKAN (huruf besar) untuk melanjutkan.');
-  if (bacaTabel_('Arsip_Index').length) {
-    throw tolak_('Arsip bulanan sudah pernah berjalan, artinya aplikasi sudah dipakai sungguhan. Data tidak dikosongkan.');
+  var semua = d.semua === true, kata = semua ? 'REBOOT' : 'KOSONGKAN';
+  if (String(d.konfirmasi || '').trim() !== kata) throw tolak_('Ketik ' + kata + ' (huruf besar) untuk melanjutkan.');
+  if (!semua && bacaTabel_('Arsip_Index').length) {
+    throw tolak_('Arsip bulanan sudah pernah berjalan, artinya aplikasi sudah dipakai sungguhan. Data tidak dikosongkan. Pakai Reboot kalau memang ingin mulai dari nol.');
   }
   buatBackup_(sesi); // jaga-jaga: salinan lengkap sebelum dikosongkan
   var nama = 'LATIHAN Tri Putri ' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HHmm');
   var ss = SpreadsheetApp.create(nama);
   DriveApp.getFileById(ss.getId()).moveTo(subfolder_(subfolder_(folderUtama_(), 'Arsip'), 'Latihan'));
   _ssCache[ss.getId()] = ss;
-  var data = {}, jumlah = {};
-  TABEL_LATIHAN.forEach(function (t) {
+  var data = {}, jumlah = {}, tabel = TABEL_LATIHAN.concat(semua ? ['Foto', 'Arsip_Index', 'Pengaturan'] : []);
+  tabel.forEach(function (t) {
     data[t] = bacaTabel_(t);
+    if (t === 'Pengaturan') data[t] = data[t].filter(function (x) { return !ATUR_SISTEM.test(x.kunci); });
     siapkanSheet_(ss, t);
     tambahBaris_(t, data[t], ss);
   });
-  ss.getSheets().forEach(function (sh) { if (TABEL_LATIHAN.indexOf(sh.getName()) === -1 && sh.getLastRow() === 0) ss.deleteSheet(sh); });
+  ss.getSheets().forEach(function (sh) { if (tabel.indexOf(sh.getName()) === -1 && sh.getLastRow() === 0) ss.deleteSheet(sh); });
   SpreadsheetApp.flush();
   // Hapus dari database utama hanya kalau salinannya lengkap
-  TABEL_LATIHAN.forEach(function (t) {
+  tabel.forEach(function (t) {
     if (bacaTabel_(t, ss).length !== data[t].length) throw new Error('Salinan ' + t + ' tidak lengkap. Data utama tidak dikosongkan.');
   });
-  TABEL_LATIHAN.forEach(function (t) {
+  tabel.forEach(function (t) {
     hapusBaris_(t, data[t]);
     if (data[t].length) jumlah[t] = data[t].length;
   });
@@ -189,8 +194,9 @@ function aksiKosongkanLatihan_(d, sesi) {
   props_().deleteProperty('NOTIF_MEMBER'); // lonceng latihan ikut bersih; member baru diingatkan dari awal
   props_().deleteProperty('GYM_NOMOR');    // nomor kartu member sungguhan mulai dari 0001
   var total = Object.keys(jumlah).reduce(function (a, t) { return a + jumlah[t]; }, 0);
-  catat_(sesi, 'KOSONGKAN_LATIHAN', total + ' baris dipindah ke ' + nama + ': ' + Object.keys(jumlah).map(function (t) { return t + ' ' + jumlah[t]; }).join(', ').slice(0, 220));
-  return { total: total, jumlah: jumlah, file: nama };
+  if (semua) _aturCache = null;
+  catat_(sesi, semua ? 'REBOOT' : 'KOSONGKAN_LATIHAN', total + ' baris dipindah ke ' + nama + ': ' + Object.keys(jumlah).map(function (t) { return t + ' ' + jumlah[t]; }).join(', ').slice(0, 220));
+  return { total: total, jumlah: jumlah, file: nama, semua: semua };
 }
 
 function aksiDaftarArsip_() {

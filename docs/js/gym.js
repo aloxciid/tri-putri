@@ -140,14 +140,17 @@
     // Member lama (habis lebih dari setahun) tidak ikut dikirim ke HP: dicari di server saat nama diketik, supaya tidak terdaftar dua kali
     var daftarMember = h('datalist', { id: 'daftar-member' }, d.member.map(function (m) { return h('option', { value: label(m) }); }));
     var sudahDicari = {}, tunda = 0;
+    // Pencarian per nama diingat sebagai janji: Simpan yang ditekan saat pencarian latar masih berjalan menunggu hasilnya,
+    // supaya member lama tidak terdaftar dua kali kalau sinyal lambat
     function cariLama(q) {
       q = String(q || '').trim();
-      if (q.length < 2 || sudahDicari[q.toLowerCase()]) return Promise.resolve();
-      sudahDicari[q.toLowerCase()] = true;
-      return A.api('gymCariMember', { q: q }).then(function (r) {
+      var kunci = q.toLowerCase();
+      if (q.length < 2) return Promise.resolve();
+      if (sudahDicari[kunci]) return sudahDicari[kunci];
+      return sudahDicari[kunci] = A.api('gymCariMember', { q: q }).then(function (r) {
         r.member.forEach(function (m) { if (!d.member.some(function (x) { return x.id === m.id; })) { d.member.push(m); daftarMember.append(h('option', { value: label(m) })); } });
         pilihMember();
-      }, function () { delete sudahDicari[q.toLowerCase()]; });
+      }, function () { delete sudahDicari[kunci]; });
     }
     cari.addEventListener('input', function () {
       clearTimeout(tunda);

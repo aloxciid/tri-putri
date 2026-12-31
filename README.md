@@ -100,6 +100,7 @@ Penjualan tetap di iPos. Aplikasi mencatat semua yang membuat uang kasir berbeda
 - **Pindah kamar kapan saja:** malam sebelum tanggal pindah tetap di kamar lama, tagihan tetap satu, harga lama dipertahankan kecuali dipilih harga kamar baru.
 - **Cari dan unduh CSV** di Riwayat Toko, Riwayat Gym, dan Riwayat Homestay.
 - **Kosongkan data latihan** (Arsip & Backup, superadmin): setelah staff mencoba dengan data pura-pura, semua catatan transaksi, member, tamu, bon, biaya, dan rekap dipindah ke file `LATIHAN` di Drive. Lonceng ikut dibersihkan. Akun, pengaturan, stok, foto, dan log tetap. Database dibackup dulu, perlu password dan mengetik `KOSONGKAN`, dan hanya bisa dipakai sebelum arsip bulanan pertama.
+- **Reboot** (pilihan kedua di kartu yang sama): semua kecuali akun. Selain data di atas, daftar arsip bulanan, daftar foto, dan semua pengaturan usaha (harga, stok, paket gym, mitra, kamar, motor, layanan, kop, bank, jam closing, kategori biaya) ikut dipindah ke file `LATIHAN`, lalu pengaturan kembali ke bawaan. Yang tetap: akun (password, peran, perangkat), Log, email teknis, dan batas angka. Perlu password dan mengetik `REBOOT`; tetap tersedia setelah arsip bulanan berjalan. Nomor kartu member mulai lagi dari 0001.
 
 Setelah memperbarui ke versi ini, jalankan **setup** sekali: Google akan meminta izin baru (mengirim email atas nama Anda dan melihat alamat email akun) untuk email laporan bulanan.
 
@@ -342,6 +343,8 @@ node tests/mitra.test.js             # mitra gym: tamu mitra, paket bersama, tag
 node tests/e2e-mitra.js              # mitra gym di HP
 node tests/e2e-papan-pindah.js       # pindah ke kamar yang tamunya check-out hari ini: kedua tamu tampil di papan
 node tests/paket-hapus.test.js       # hapus paket gym: member aktif tetap, penjagaan paket 1 hari/mitra
+node tests/reboot.test.js            # reboot: hanya akun yang tersisa, aplikasi dipakai dari nol
+node tests/e2e-reboot.js             # reboot di HP
 node tests/e2e-sibuk.js             # server diperlambat, tombol diketuk dua kali: satu permintaan; lonceng latar tidak menahan
 node tests/harga-gym.test.js        # harga khusus tamu harian, member, minuman: alasan wajib, uang laci dan laporan
 node tests/e2e-harga-gym.js         # harga khusus gym di HP (formulir tamu, member, keranjang minuman)

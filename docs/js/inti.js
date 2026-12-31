@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var KUNCI = 'triputri_sesi';
-  var A = window.A = { VERSI: '2.27.2', user: null, halaman: {} };
+  var A = window.A = { VERSI: '2.28.0', user: null, halaman: {} };
 
   // ---------- Elemen ----------
   /** h('div.kartu', {onclick: fn}, 'teks', anak...). Teks selalu masuk sebagai teks, bukan HTML. */
@@ -391,7 +391,7 @@
     janji.then(selesai, selesai);
     return janji;
   };
-  var API_LATAR = { notif: 1 }; // dipanggil otomatis di latar, bukan karena ketukan
+  var API_LATAR = { notif: 1, gymCariMember: 1 }; // dipanggil otomatis di latar (lonceng, saran nama member saat mengetik), bukan karena ketukan
   var ketukTerakhir = 0, tombolTerakhir = null;
   // Tombol yang terakhir diketuk: selama permintaannya berjalan tombol itu memutar tanda memuat (terlihat juga di dalam popup)
   var catatKetuk = function (e) { ketukTerakhir = Date.now(); var b = e.target && e.target.closest && e.target.closest('button'); tombolTerakhir = b && b.type !== 'submit' ? b : null; };
