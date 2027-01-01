@@ -52,11 +52,14 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
   await cek('Bon Pelanggan: kartu Bon di iPos (saldo, bulan ini, belum pernah opname) lalu opname pertama = saldo awal', async () => {
     await bukaHalaman(p, 'Bon Pelanggan');
     const k = p.locator('section.bon-ipos'); await k.waitFor();
-    assert.match(await k.innerText(), /Sisa bon menurut aplikasi\s*Rp100\.000[\s\S]*bon baru Rp150\.000 · pelunasan Rp50\.000[\s\S]*Belum pernah opname bon/);
+    // Sebelum opname pertama: "Saldo awal belum diisi", bukan angka (yang bisa minus setelah pelunasan)
+    assert.match(await k.innerText(), /Sisa bon menurut aplikasi\s*Saldo awal belum diisi[\s\S]*bon baru Rp150\.000 · pelunasan Rp50\.000[\s\S]*Belum pernah opname bon/);
+    assert.ok(!/Saldo minus/.test(await k.innerText()));
     await p.screenshot({ path: path.join(OUT, 'bon-ipos-kartu.png'), fullPage: true });
     await k.locator('button:text-is("Opname bon")').click();
     await dlg().getByLabel('Total sisa bon (piutang) di iPos').fill('2.300.000');
-    assert.match(await dlg().locator('.kotak-hasil').innerText(), /Opname pertama/);
+    assert.match(await dlg().locator('.kotak-hasil').innerText(), /Opname pertama: angka ini menjadi saldo awal/);
+    assert.ok(!/Menurut aplikasi|Selisih/.test(await dlg().locator('.kotak-hasil').innerText()), 'opname pertama tanpa angka minus/selisih');
     assert.ok(await dlg().getByLabel('Penjelasan selisih').isHidden(), 'opname pertama tanpa penjelasan');
     await dlg().locator('button:text-is("Simpan opname")').click(); await p.waitForSelector('text=Saldo awal bon disimpan.');
     assert.strictEqual(saldo(), 2300000);

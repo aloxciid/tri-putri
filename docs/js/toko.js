@@ -511,11 +511,12 @@
     var b = d.bonIpos, perlu = A.perluOpnameBon(b, d.hariIni);
     return h('section.kartu.bon-ipos',
       h('h2', 'Bon di iPos'),
-      h('div.baris-ringkas.besar', h('span', 'Sisa bon menurut aplikasi'), h('b' + (b.saldo < 0 ? '.minus' : ''), A.rp(b.saldo))),
+      // Sebelum opname pertama saldo belum punya titik awal: angka (bisa minus setelah pelunasan) tidak berarti apa-apa, jadi tidak ditampilkan
+      h('div.baris-ringkas.besar', h('span', 'Sisa bon menurut aplikasi'), b.tanggal ? h('b' + (b.saldo < 0 ? '.minus' : ''), A.rp(b.saldo)) : h('b', 'Saldo awal belum diisi')),
       h('p.redup', 'Bulan ini: bon baru ' + A.rp(b.bulanIni.bon) + ' · pelunasan ' + A.rp(b.bulanIni.bayar) + '. Rincian per pelanggan ada di laporan piutang iPos.'),
       b.tanggal ? h('p' + (perlu ? '.peringatan-stok' : '.redup'), 'Opname bon terakhir ' + A.tglPanjang(b.tanggal) + ' oleh ' + b.oleh + (perlu ? '. Sudah lebih dari sebulan: lakukan opname bon.' : '.'))
-        : h('p.peringatan-stok', 'Belum pernah opname bon. Lakukan sekali sekarang: isi total sisa piutang di iPos sebagai saldo awal.'),
-      b.saldo < 0 && h('p.galat.kecil', 'Saldo minus: pelunasan yang dicatat lebih besar dari bon. Lakukan opname bon untuk mencocokkan dengan iPos.'),
+        : h('p.peringatan-stok', 'Belum pernah opname bon. Tekan "Opname bon" dan isi total sisa piutang semua pelanggan di iPos SEKARANG (setelah bon dan pelunasan hari ini dicatat di iPos). Angka itu menjadi saldo awal. Uang tunai pelunasan tetap masuk laci seperti biasa.'),
+      b.tanggal && b.saldo < 0 && h('p.galat.kecil', 'Saldo minus: pelunasan yang dicatat lebih besar dari bon. Lakukan opname bon untuk mencocokkan dengan iPos.'),
       h('div.aksi-mitra',
         h('button.utama', { type: 'button', onclick: function () { opnameBon(d); } }, 'Opname bon'),
         h('button', { type: 'button', onclick: function () { catat('bon'); } }, '+ Bon (total iPos)'),
@@ -533,6 +534,7 @@
     var hitung = function () {
       var v = ipos.nilai(), s = v - b.saldo, ada = ipos.value !== '';
       kolomCatatan.hidden = !ada || !s || pertama; catatan.required = ada && !!s && !pertama;
+      if (pertama) { A.ganti(hasil, h('p.redup', 'Opname pertama: angka ini menjadi saldo awal bon. Sejak itu saldo bergerak setiap ada bon baru dan pelunasan.')); return; }
       A.ganti(hasil, h('div.baris-hasil', h('span', 'Menurut aplikasi'), h('b', A.rp(b.saldo))),
         ada && h('div.baris-hasil', h('span', 'Selisih'), h('b' + (s ? '.minus' : ''), s ? (s > 0 ? '+' : '−') + A.rp(Math.abs(s)) : 'Cocok')),
         ada && s !== 0 && h('p.redup', pertama ? 'Opname pertama: angka iPos dipakai sebagai saldo awal.' : s > 0
